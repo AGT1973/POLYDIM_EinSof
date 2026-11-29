@@ -20,7 +20,11 @@ g++ -std=c++20 -O2 -Wall -Wextra tools/atelier_kernel/atelier_stiefel.cpp \
 ./tools/atelier_kernel/atelier_stiefel_cpp 1024 16
 
 echo "[3/5] Ejecutando suite completa pytest (ABI v1, memfd_create, 0600, MAC, QDWH, Rust/C++)..."
-python -m pytest tests -v
+if command -v rustc >/dev/null 2>&1; then
+    echo "[+] Pre-compilando atelier_stiefel_rs..."
+    rustc -O tools/atelier_kernel/atelier_stiefel.rs -o tools/atelier_kernel/atelier_stiefel_rs || true
+fi
+python -m pytest tests -v --timeout=60
 
 echo "[3.5/5] Compilando y ejecutando suite Rust de alta concurrencia y recuperacion zombie..."
 rustc -O tests/test_pmtp_hardened_all_items.rs -o /tmp/test_pmtp_hardened_rust

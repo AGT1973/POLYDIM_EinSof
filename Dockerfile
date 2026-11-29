@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 10001 pmtpuser && \
-    pip install --no-cache-dir numpy==2.1.3 pytest==8.3.4 psutil
+    pip install --no-cache-dir numpy==2.1.3 pytest==8.3.4 psutil pytest-timeout
 
 WORKDIR /workspace
 COPY . /workspace

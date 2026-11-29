@@ -72,6 +72,7 @@ jobs:
   docker-audit:
     name: Reproducible Docker Audit (ASan/UBSan + memfd_create + Pytest + Benchmarks)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -80,7 +81,9 @@ jobs:
         run: |
           docker build -t polydim-audit .
           docker run --rm \
+            --init \
             --ipc=private \
+            --shm-size=512m \
             --security-opt seccomp=unconfined \
-            -e ASAN_OPTIONS="detect_leaks=0:allocator_may_return_null=1" \
+            -e ASAN_OPTIONS="detect_leaks=0:allocator_may_return_null=1:disable_coredump=1:abort_on_error=1" \
             polydim-audit
