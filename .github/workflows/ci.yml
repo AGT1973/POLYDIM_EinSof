@@ -15,6 +15,7 @@ jobs:
   silicon-verification:
     name: Silicon & Stiefel Test (${{ matrix.os }} - Py ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
