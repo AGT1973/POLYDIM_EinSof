@@ -221,12 +221,23 @@ def phase5_control_x(seed: int = 20261130, dim: int = 64) -> Dict[str, Any]:
     }
 
 
+def _pkg_version(pkg_name: str) -> Optional[str]:
+    try:
+        import importlib.metadata as importlib_metadata
+        return importlib_metadata.version(pkg_name)
+    except Exception:
+        return None
+
+
 def env_report() -> Dict[str, Any]:
     return {
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "numpy": np.__version__,
         "torch": torch.__version__ if _HAS_TORCH else None,
+        "transformers": _pkg_version("transformers"),
+        "accelerate": _pkg_version("accelerate"),
+        "bitsandbytes": _pkg_version("bitsandbytes"),
         "cuda_available": bool(torch.cuda.is_available()) if _HAS_TORCH else False,
         "cuda_version": torch.version.cuda if (_HAS_TORCH and torch.cuda.is_available()) else None,
     }

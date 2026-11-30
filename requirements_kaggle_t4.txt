@@ -1,0 +1,9 @@
+# Kaggle Dual Tesla T4 (sm_75, CUDA 12.x, Python 3.10/3.11)
+# Note: On Turing sm_75, keep bfloat16 AMP disabled; use float16 model weights + float64 Stiefel retraction.
+numpy>=1.26.0,<3.0.0
+torch>=2.4.0
+transformers>=4.49.0
+accelerate>=1.0.0
+bitsandbytes>=0.44.0
+safetensors>=0.4.5
+huggingface_hub>=0.26.0
