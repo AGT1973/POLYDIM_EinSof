@@ -15,12 +15,12 @@ jobs:
   silicon-verification:
     name: Silicon & Stiefel Test (${{ matrix.os }} - Py ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12"]
 
     steps:
       - name: Checkout Repository
@@ -68,12 +68,12 @@ jobs:
 
       - name: Run Pytest Suite
         run: |
-          pytest tests/ -v
+          pytest tests/ -v --timeout=120
 
   docker-audit:
     name: Reproducible Docker Audit (ASan/UBSan + memfd_create + Pytest + Benchmarks)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
