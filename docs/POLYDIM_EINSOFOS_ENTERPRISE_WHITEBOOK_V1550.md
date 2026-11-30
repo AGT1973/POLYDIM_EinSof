@@ -444,3 +444,14 @@ En cumplimiento estricto del protocolo docente anti-sesgo y la demostración emp
    - **`Polydim-Einsof/einsof2-gemma4-31b-stiefel` (244.9 MB):** Adaptador de alta dimensionalidad sobre `google/gemma-4-31B-it` ($r=16, \alpha=32$), arquitectura densa completa preservando isometría de pesos.
    - **Flota Local Ollama (`D:\ollama\models\blobs`):** 5 instancias compiladas y verificadas con Exit Code 0 (`einsof2-deepseek-v4-stiefel`, `einsof2-glm4-9b-stiefel`, `einsof2-granite-8b-qiskit-stiefel`, `einsof2-kimi-16b-stiefel`, `einsof2-gemma4...`), garantizando soberanía operativa sin depender de endpoints de terceros.
 
+
+
+---
+
+## Addendum: Bounded MLM Swarms, Mathesis RAG (`pgvector`) & Reproducible Orchestration
+
+To eliminate 1D text serialization inside multi-agent pipelines, POLYDIM-EINSOF enforces a strict **Human / Silicon Boundary**:
+- **MLMs (0.5B–3B) Without Human Text:** Subagents read exclusively **Mathesis (`.mth`)** and **PMTP vectors** retrieved on demand from `pgvector` (HNSW + GraphRAG), separating lightweight reasoning weights ("soul") from externalized formal memory.
+- **Chain Error Suppression:** `tuning = 50` hardening cycles per MLM + Orchestrator DAG supervision + deterministic silicon gate (`mthc.py` + Control X `VETO_ABORT` in `0.001 ms`).
+- **Reproducible Artifacts (`E:\SUITE`):** `pmtp_mlm_orchestrator.py`, `aml_stiefel_sota_v2.mth`, `PmtpShmBus.clean_orphan_leases()`, and `benchmarks/run_phases_3_4_5_kaggle.py` (seed `20261130`, `D=64`, `stiefel_defect_frob = 5.69e-16`).
+- **Collaborator:** Rafael Loré (`rafalore@gmail.com`) — MLM fleet GPU benchmarking & Phase 3–5 validation.

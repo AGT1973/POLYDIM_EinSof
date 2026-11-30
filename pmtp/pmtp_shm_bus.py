@@ -819,3 +819,7 @@ class PmtpShmBus:
                                 pass
                         reaped += 1
         return reaped
+
+    def clean_orphan_leases(self) -> int:
+        """Public alias for reap_expired_leases(): collects, zeroizes, and unlinks expired SHM slabs."""
+        return self.reap_expired_leases()

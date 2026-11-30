@@ -545,3 +545,18 @@ El instalador inyecta automáticamente en el IDE del alumno (`.gemini/config/rul
 *Released under MIT License.*
 
 </div>
+
+
+---
+
+## Bounded MLM Swarms & Mathesis RAG (`pmtp_mlm_orchestrator.py`)
+
+POLYDIM-EINSOF separates the **human language boundary** (User $\leftrightarrow$ Orchestrator LLM) from the **internal silicon swarm**:
+
+- **Zero Human Text Inside the Swarm:** Micro Language Models (0.5B–3B) operate strictly on **Mathesis (`.mth`) + PMTP vectors** retrieved on demand from `pgvector` (HNSW + GraphRAG), eliminating `.txt`/`.md`/`.json` parsing overhead.
+- **Reproducible Orchestrator & Native `.mth` Kernel:**
+  - `pmtp_mlm_orchestrator.py`: Orchestrates public HF models (`Qwen/Qwen2.5-0.5B-Instruct`, `HuggingFaceTB/SmolLM3-3B`, `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`) with dynamic layer-clamped Stiefel residual hooks, trigger tokens (`<|mathesis|>`, `<|pmtp_gate|>`, `<|helena_seal|>`), and `PmtpShmBus.clean_orphan_leases()`.
+  - `aml_stiefel_sota_v2.mth`: Compiles natively via `python mthc.py aml_stiefel_sota_v2.mth` (`Exit Code 0`).
+  - `benchmarks/run_phases_3_4_5_kaggle.py`: Deterministic seed `20261130` (`D=64`, `k=4`, `stiefel_defect_frob = 5.69e-16`, `shm_cosine = 1.0`, `orphan_leases_reaped = 1`, `Control X` NaN/noise rejection).
+- **Measured Token Economics:** `4–9` tokens per Ghost SHM / Control X descriptor (`0.001–0.128 ms`), `258` fixed tokens via Helena PNG (`128×64`, `-98.95%` vs. 1D serialization).
+- **Collaborator:** Rafael Loré (`rafalore@gmail.com`) — MLM fleet GPU validation & Phase 3–5 benchmarking.

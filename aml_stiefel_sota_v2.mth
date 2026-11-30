@@ -1,0 +1,9 @@
+# POLYDIM-EINSOF: aml_stiefel_sota_v2.mth
+# Compilable nativamente con: python mthc.py aml_stiefel_sota_v2.mth
+# Retraccion Stiefel D=64 (Fase 3) + Verificacion Hardware + Colapso MMIO
+
+ROT_LIE_SO|DEST=0x1000|D=64|SAGES=EULER
+SYMPLECTIC_COVARIANT_UK|DEST=0x2000|A=0x1000|D=64|THETA=0.05|SAGES=POINCARE
+RETRACT_STIEFEL|DEST=0x2000|D=64
+COLLAPSE_MMIO|DEST=0x0000|A=0x2000|D=64
+HALT_EQUILIBRIUM|DEST=0x2000|D=64

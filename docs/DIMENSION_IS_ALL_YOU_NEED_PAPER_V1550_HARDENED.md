@@ -541,3 +541,13 @@ All code, C++20/Rust kernels, Lean 4 proofs, and the 8 Stiefel adapters are publ
 
 
 ---
+
+
+---
+
+## Addendum: Bounded MLM Swarms via Mathesis RAG & Reproducible Silicon Harness
+
+We extend the Stiefel manifold framework $\mathrm{St}(k, D)$ to **bounded Micro Language Model (0.5B–3B) swarms** operating strictly on **Mathesis (`.mth`)** and **PMTP vectors** without internal natural-language serialization:
+- **Mathesis RAG (`pgvector`):** Context for each bounded function is retrieved via HNSW + GraphRAG directly as `.mth` capsules and normalized vectors, mitigating Shannon DPI semantic loss while keeping VRAM minimal.
+- **Reproducible Implementation (`E:\SUITE`):** `pmtp_mlm_orchestrator.py` (dynamic layer-clamped Stiefel residual hooks + `<|mathesis|>`, `<|pmtp_gate|>`, `<|helena_seal|>`), `aml_stiefel_sota_v2.mth`, `PmtpShmBus.clean_orphan_leases()`, and `benchmarks/run_phases_3_4_5_kaggle.py` (seed `20261130`, $D=64$, $k=4$, Frobenius defect $5.69\times 10^{-16}$, Control X `REJECTED_NON_FINITE`).
+- **Acknowledgment:** Rafael Loré (`rafalore@gmail.com`) for GPU MLM fleet and Phase 3–5 reproducibility validation.

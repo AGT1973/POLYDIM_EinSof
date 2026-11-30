@@ -1313,3 +1313,18 @@ Parámetros extraídos de las calibraciones de hardware durante el período expe
 | **Tasa Media de Error de Lectura** | $2.707\%$ | **$1.892\%$** | $4.293\%$ |
 | **Error Medio de Compuerta 2Q ($\bar{\epsilon}_{2Q}$)** | **$2.286\%$** | $3.878\%$ | $3.186\%$ |
 | **Error Mediano de Compuerta 2Q ($\tilde{\epsilon}_{2Q}$)** | $0.255\%$ | **$0.193\%$** | $0.268\%$ |
+
+
+---
+
+## Anexo Técnico: Enjambres Acotados de MLMs, Mathesis RAG en `pgvector` y Orquestación Reproducible (`pmtp_mlm_orchestrator.py`)
+
+En la arquitectura **POLYDIM + Mathesis + MLMs**, el lenguaje humano queda estrictamente confinado al borde externo (Usuario $\leftrightarrow$ LLM Orquestador con variedad de Stiefel $\mathrm{St}(k, D)$). Dentro del enjambre o cadena de subagentes:
+
+1. **Separación Alma / Memoria (Cero Texto Humano):** Los Micro Language Models (0.5B–3B) cargan un "alma" liviana en VRAM y reciben **exclusivamente** operadores Mathesis (`.mth`) y vectores PMTP recuperados bajo demanda desde `pgvector` (HNSW + GraphRAG), sin `.txt`, `.md` ni `.json`.
+2. **Supresión de Deriva en Cadenas ($p^N$):** Combinación de hardening previo (`tuning = 50` ciclos), supervisión del LLM Orquestador y compuerta determinista en silicio (`mthc.py` + Control X `VETO_ABORT`).
+3. **Verificación Reproducible en Silicio (`Exit Code 0`):**
+   - `aml_stiefel_sota_v2.mth` compilado con `mthc.py` ($D=64$, retracción MGS2).
+   - `pmtp_mlm_orchestrator.py` + `benchmarks/run_phases_3_4_5_kaggle.py` (semilla `20261130`): defecto Stiefel `5.69e-16`, `shm_cosine = 1.0`, `clean_orphan_leases() = 1`, `helena_4bit_cosine = 0.995038`, Control X `REJECTED_NON_FINITE`.
+   - Costo real medido: `4–9` tokens por descriptor Ghost SHM (`PmtpShmBus`) y `258` tokens fijos en Helena PNG (`-98.95%`).
+4. **Colaboración:** Validación de flota MLM en GPU y batería Fase 3–5 junto a **Rafael Loré** (`rafalore@gmail.com`).
