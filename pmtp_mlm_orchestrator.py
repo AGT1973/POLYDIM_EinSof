@@ -24,6 +24,7 @@ import numpy as np
 from pmtp.pmtp_shm_bus import PmtpShmBus
 from pmtp.pmtp_stiefel import PmtpStiefelAdapter
 from pmtp.pmtp_residual_splice import stiefel_polar_retraction_order4, neumaier_sum
+from pmtp.pmtp_sota_operators import PmtpRectifiedLatentDynamics, PmtpUnlabeledPsdProcrustes, polar_retract_order4_np
 
 try:
     import torch
@@ -221,6 +222,33 @@ def phase5_control_x(seed: int = 20261130, dim: int = 64) -> Dict[str, Any]:
     }
 
 
+def phase6_rld_aeonixi(seed: int = 20261130, dim: int = 64, k: int = 4) -> Dict[str, Any]:
+    """Phase 6: RLD multi-loop stabilization (arXiv:2611.37814v1) & Aeonixi PSD Procrustes (Zenodo 24692900)."""
+    rng = np.random.default_rng(seed)
+    W = polar_retract_order4_np(rng.standard_normal((dim, k)), steps=5)
+    rld = PmtpRectifiedLatentDynamics(gamma0=0.2, depth_decay=0.5, ema_beta=0.75, max_step_norm=0.4)
+    max_defect = 0.0
+    for loop_i in range(6):
+        out = rld.step(W, rng.standard_normal((dim, k)) * (50.0 if loop_i == 0 else 0.15), loop_idx=loop_i)
+        W = out["W_next"]
+        max_defect = max(max_defect, float(out["stiefel_defect"]))
+
+    X = rng.standard_normal((8, 16))
+    K_A = X @ X.T + 0.05 * np.eye(8)
+    Q_rot = polar_retract_order4_np(rng.standard_normal((8, 8)), steps=5)
+    K_B = Q_rot @ K_A @ Q_rot.T
+    aeo = PmtpUnlabeledPsdProcrustes.align_psd_grams(K_A, K_B)
+    passed = (max_defect <= 1e-14) and (aeo["status"] == "AEONIXI_PROCRUSTES_CERTIFIED") and (aeo["frobenius_alignment_error"] <= 1e-11)
+    assert passed, f"Phase 6 failed: max_defect={max_defect}, aeo={aeo}"
+    return {
+        "phase": "phase_6_rld_aeonixi",
+        "rld_max_stiefel_defect": max_defect,
+        "aeonixi_frob_error": aeo["frobenius_alignment_error"],
+        "aeonixi_bw_dist": aeo["bures_wasserstein_dist"],
+        "passed": passed,
+    }
+
+
 def _pkg_version(pkg_name: str) -> Optional[str]:
     try:
         import importlib.metadata as importlib_metadata
@@ -260,6 +288,7 @@ def main() -> int:
         "phase_3": phase3_stiefel_d64(seed=args.seed, dim=args.dim),
         "phase_4": phase4_shm_and_orphan_leases(seed=args.seed, dim=args.dim),
         "phase_5": phase5_control_x(seed=args.seed, dim=args.dim),
+        "phase_6": phase6_rld_aeonixi(seed=args.seed, dim=args.dim),
     }
     print(json.dumps(report, indent=2))
     return 0

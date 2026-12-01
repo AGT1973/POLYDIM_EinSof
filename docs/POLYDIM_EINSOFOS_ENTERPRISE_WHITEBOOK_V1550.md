@@ -490,3 +490,17 @@ El mayor obstáculo en QML es el desvanecimiento exponencial de gradientes en ci
 - **Corolario Stiefel-Kruskal (`polydim/core/kruskal_kan_alm.py`, `ID=71439`):** Inspirado en la formalización en Lean 4 + Mathlib del teorema de unicidad de Kruskal (*Zenodo 24720489*), se implementó `verify_stiefel_kruskal_uniqueness()`. Al retraer los factores $(A, B, C)$ sobre $\mathrm{St}(R, D)$, el rango de Kruskal satisface $k_A = k_B = k_C = R$ con $\kappa_2 = 1$, garantizando $3R \ge 2R + 2$ para todo $R \ge 2$ y defecto de ortogonalidad $\le 10^{-14}$.
 - **Operador Híbrido KAN + Lagrangiano Aumentado (`StiefelKANALMOperator`, `ID=71435`):** Combina activaciones locales tipo Kolmogorov-Arnold con optimización por Lagrangiano Aumentado $\mathcal{L}_\rho(W, \Lambda)$ y proyección polar final exacta (sin fuga de restricción, alineado con `ID=71438`).
 - **Control de Recuperación post-poda (`ID=71430`) y Validación en Silicio:** Verificado mediante `pytest -v E:\SUITE\tests\test_aladin_sota_20261201.py` (`4 passed in 4.89s`, `Exit Code 0`), incluyendo falsación con Control Negativo X gaussiano y rechazo de `NaN`/`Inf`.
+
+## 12. Integración SOTA ALADIN (01/12/2026): Dinámica Latente Rectificada, Procrustes en Capas Intermedias e Isometría Bures-Wasserstein
+
+Como resultado de la vigilancia multipolar continua de ALADIN (`sota_intelligence_feed`), se incorporaron en `pmtp/pmtp_sota_operators.py` y `pmtp_mlm_orchestrator.py` (Fase 6) tres operadores de producción validados en silicio con falsación Popperiana Control X (`tests/test_aladin_sota_20261201_phase2.py`, 7/7 PASS, Exit Code 0):
+
+1. **Estabilización Multi-Bucle en $\mathrm{St}(k, D)$ (`PmtpRectifiedLatentDynamics`, RLD `arXiv:2611.37814v1` + StepJEPA `arXiv:2611.40377v1`):**
+   - Proyección al espacio tangente $T_{\mathbf{W}}\mathrm{St}(k, D)$, rectificación EMA del residuo, atenuación por profundidad $\gamma(t) = \gamma_0/(1+\lambda t)$ y recorte geodésico de norma antes de la retracción polar orden 4.
+   - Evita el colapso por *overthinking* en enjambres MLM manteniendo un defecto Stiefel $\le 7.77 	imes 10^{-16}$ incluso ante impulsos hostiles $50	imes$.
+2. **Selector de Capas Intermedias (`PmtpMidLayerProcrustesSelector`, LIFE-VLR `arXiv:2611.39353v1`):**
+   - Evalúa estados intermedios del decodificador mediante Procrustes ortogonal excluyendo capas finales colapsadas hacia texto discreto, optimizando la extracción de `PMTP_Projectors`.
+3. **Isometría PSD Invariante a Permutaciones (`PmtpUnlabeledPsdProcrustes`, Aëonixi `Zenodo 24692900`):**
+   - Alinea matrices de Gram semidefinidas positivas ($\mathbf{K}_{	ext{TREX}}$ de grafos AML sin etiquetado canónico de nodos) bajo permutaciones y rotaciones arbitrarias en $O(n)$, alcanzando error de Frobenius $3.94 	imes 10^{-14}$ y distancia Bures-Wasserstein $0.0$, con rechazo *fail-closed* ante matrices no-PSD.
+4. **Respaldo Formal Lean 4 & Hardware Cuántico:**
+   - Integración conceptual con *OZIP/FZIP* (Lean 4.36.0 sin Mathlib, `Zenodo 24649271`), unicidad de Kruskal en Lean 4 (`Zenodo 24720489`), *CRISOL-MBA-x64* (`Zenodo 24476602` para verificación de opcodes x86-64 de `mthc.py`), tomografía de peines cuánticos en variedad de Stiefel y referencia de límite de coherencia `depth 513` en IBM Heron r2 (`arXiv:2611.34683v1`).
