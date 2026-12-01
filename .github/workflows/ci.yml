@@ -78,13 +78,26 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Build and Run Reproducible Container Audit
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Reproducible Container (GHA Cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: polydim-audit:latest
+          cache-from: type=gha,scope=polydim-audit
+          cache-to: type=gha,scope=polydim-audit,mode=max
+
+      - name: Run Reproducible Container Audit
         run: |
-          docker build -t polydim-audit .
           docker run --rm \
             --init \
             --ipc=private \
             --shm-size=512m \
             --security-opt seccomp=unconfined \
+            -e OPENBLAS_NUM_THREADS=1 \
+            -e OMP_NUM_THREADS=1 \
             -e ASAN_OPTIONS="detect_leaks=0:allocator_may_return_null=1:disable_coredump=1:abort_on_error=1" \
-            polydim-audit
+            polydim-audit:latest

@@ -9,32 +9,32 @@ echo "=================================================================="
 export PMTP_SHM_KEY="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 echo "[+] Generada clave efimera PMTP_SHM_KEY para sesion de auditoria segura."
 
-echo "[1/5] Compilando y ejecutando fuzzing C++20 con ASan + UBSan..."
+echo "[1/5] ($(date -u +%H:%M:%S)) Compilando y ejecutando fuzzing C++20 con ASan + UBSan..."
 g++ -std=c++20 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
     tests/fuzz_abi_asan_ubsan.cpp -I tools/atelier_kernel -o /tmp/fuzz_abi_asan_ubsan
-/tmp/fuzz_abi_asan_ubsan
+timeout 120 /tmp/fuzz_abi_asan_ubsan
 
-echo "[2/5] Compilando y ejecutando kernel C++20 QDWH + memfd_create + 0600..."
+echo "[2/5] ($(date -u +%H:%M:%S)) Compilando y ejecutando kernel C++20 QDWH + memfd_create + 0600..."
 g++ -std=c++20 -O2 -Wall -Wextra tools/atelier_kernel/atelier_stiefel.cpp \
     -o tools/atelier_kernel/atelier_stiefel_cpp -lrt
-./tools/atelier_kernel/atelier_stiefel_cpp 1024 16
+timeout 120 ./tools/atelier_kernel/atelier_stiefel_cpp 1024 16
 
-echo "[3/5] Ejecutando suite completa pytest (ABI v1, memfd_create, 0600, MAC, QDWH, Rust/C++)..."
+echo "[3/5] ($(date -u +%H:%M:%S)) Ejecutando suite completa pytest (ABI v1, memfd_create, 0600, MAC, QDWH, Rust/C++)..."
 if command -v rustc >/dev/null 2>&1; then
     echo "[+] Pre-compilando atelier_stiefel_rs..."
     rustc -O tools/atelier_kernel/atelier_stiefel.rs -o tools/atelier_kernel/atelier_stiefel_rs || true
 fi
-python -m pytest tests -v --timeout=60
+timeout 300 python -m pytest tests -v --timeout=60
 
-echo "[3.5/5] Compilando y ejecutando suite Rust de alta concurrencia y recuperacion zombie..."
+echo "[3.5/5] ($(date -u +%H:%M:%S)) Compilando y ejecutando suite Rust de alta concurrencia y recuperacion zombie..."
 rustc -O tests/test_pmtp_hardened_all_items.rs -o /tmp/test_pmtp_hardened_rust
-/tmp/test_pmtp_hardened_rust
+timeout 120 /tmp/test_pmtp_hardened_rust
 
-echo "[4/5] Ejecutando ablacion HumanEval+ / silicio St(16, 1024) con QDWH primario..."
-python benchmarks/humaneval_plus_ablation_164_real.py
+echo "[4/5] ($(date -u +%H:%M:%S)) Ejecutando ablacion HumanEval+ / silicio St(16, 1024) con QDWH primario..."
+timeout 240 python benchmarks/humaneval_plus_ablation_164_real.py
 
-echo "[5/5] Ejecutando benchmark end-to-end T_total = T_proj + T_sync + T_copy..."
-python benchmarks/benchmark_matriz_con_vs_sin_pmtp.py
+echo "[5/5] ($(date -u +%H:%M:%S)) Ejecutando benchmark end-to-end T_total = T_proj + T_sync + T_copy..."
+timeout 240 python benchmarks/benchmark_matriz_con_vs_sin_pmtp.py
 
 echo "=================================================================="
 echo "AUDITORIA REPRODUCIBLE COMPLETADA CON EXITO (EXIT CODE 0)"
