@@ -4,6 +4,8 @@ Allows 2-line loading of certified Stiefel Manifold continuous adapters.
 Author: Ariel García Traba (Independent Research / POLYDIM-EINSOF Initiative)
 """
 
+from __future__ import annotations
+
 import os
 
 try:
