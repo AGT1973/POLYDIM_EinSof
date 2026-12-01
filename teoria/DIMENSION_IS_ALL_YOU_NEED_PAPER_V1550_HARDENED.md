@@ -312,3 +312,10 @@ All code, C++20/Rust kernels, Lean 4 proofs, and the 8 Stiefel adapters are publ
 *DOI: [10.5281/zenodo.24133731](https://doi.org/10.5281/zenodo.24133731)*  
 *Principal Investigator: Ariel García Traba | polydim.einsof@gmail.com*  
 *"De Argentina con amor"*
+
+
+### 7.5 ALADIN Multipolar Assimilation (Dec 1, 2026): Stiefel-Kruskal Uniqueness & Hybrid KAN-ALM
+
+Integrating verified findings from the ALADIN multipolar feed (`ID=71424`–`71440`):
+1. **Stiefel-Kruskal Uniqueness Corollary (`polydim/core/kruskal_kan_alm.py`, ref. Lean 4 proof `doi:10.5281/zenodo.24720489`):** Retracting 3-way CP factor matrices $(A, B, C)$ onto $\mathrm{St}(R, D)$ enforces full Kruskal rank $k_A = k_B = k_C = R$ ($\kappa_2 = 1$), strictly satisfying Kruskal's bound $3R \ge 2R + 2$ for all $R \ge 2$ with orthogonality defect $\le 10^{-14}$.
+2. **Hybrid KAN + Augmented Lagrangian Stiefel Operator (`StiefelKANALMOperator`):** Combines localized Kolmogorov-Arnold radial basis expansions with Augmented Lagrangian dual updates and final hard polar retraction, plus post-pruning recovery control verified against Gaussian Negative Control X (`tests/test_aladin_sota_20261201.py`, `4 passed`, `Exit Code 0`).

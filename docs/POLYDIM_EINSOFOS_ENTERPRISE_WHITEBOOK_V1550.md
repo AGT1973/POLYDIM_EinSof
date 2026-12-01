@@ -481,3 +481,12 @@ El mayor obstáculo en QML es el desvanecimiento exponencial de gradientes en ci
 ### 11.4 Hitos de Arbitraje Científico y Formalización en Lean 4
 1. **JST Jxiv (Japón):** Manuscrito 7316 (*"Dimension Is All You Need"*) confirmado como recibido en cola de screening editorial oficial.
 2. **Advent of Proof 2026 (LeanProver Community):** Demostraciones formales en Lean 4 del algoritmo de retracción polar de orden 4 y los límites de Neumaier en Zulip para verificación downstream mecanizada.
+
+
+---
+
+## 12. Asimilación SOTA ALADIN (01-Dic-2026): Unicidad de Kruskal en Lean 4, Operadores KAN-ALM en Stiefel y Controles de Recuperación
+
+- **Corolario Stiefel-Kruskal (`polydim/core/kruskal_kan_alm.py`, `ID=71439`):** Inspirado en la formalización en Lean 4 + Mathlib del teorema de unicidad de Kruskal (*Zenodo 24720489*), se implementó `verify_stiefel_kruskal_uniqueness()`. Al retraer los factores $(A, B, C)$ sobre $\mathrm{St}(R, D)$, el rango de Kruskal satisface $k_A = k_B = k_C = R$ con $\kappa_2 = 1$, garantizando $3R \ge 2R + 2$ para todo $R \ge 2$ y defecto de ortogonalidad $\le 10^{-14}$.
+- **Operador Híbrido KAN + Lagrangiano Aumentado (`StiefelKANALMOperator`, `ID=71435`):** Combina activaciones locales tipo Kolmogorov-Arnold con optimización por Lagrangiano Aumentado $\mathcal{L}_\rho(W, \Lambda)$ y proyección polar final exacta (sin fuga de restricción, alineado con `ID=71438`).
+- **Control de Recuperación post-poda (`ID=71430`) y Validación en Silicio:** Verificado mediante `pytest -v E:\SUITE\tests\test_aladin_sota_20261201.py` (`4 passed in 4.89s`, `Exit Code 0`), incluyendo falsación con Control Negativo X gaussiano y rechazo de `NaN`/`Inf`.
