@@ -12,7 +12,11 @@ echo "[+] Generada clave efimera PMTP_SHM_KEY para sesion de auditoria segura."
 echo "[1/5] ($(date -u +%H:%M:%S)) Compilando y ejecutando fuzzing C++20 con ASan + UBSan..."
 g++ -std=c++20 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
     tests/fuzz_abi_asan_ubsan.cpp -I tools/atelier_kernel -o /tmp/fuzz_abi_asan_ubsan
-timeout 120 /tmp/fuzz_abi_asan_ubsan
+if command -v setarch >/dev/null 2>&1 && setarch "$(uname -m)" -R true >/dev/null 2>&1; then
+    timeout 120 setarch "$(uname -m)" -R /tmp/fuzz_abi_asan_ubsan
+else
+    timeout 120 /tmp/fuzz_abi_asan_ubsan
+fi
 
 echo "[2/5] ($(date -u +%H:%M:%S)) Compilando y ejecutando kernel C++20 QDWH + memfd_create + 0600..."
 g++ -std=c++20 -O2 -Wall -Wextra tools/atelier_kernel/atelier_stiefel.cpp \
