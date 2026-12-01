@@ -1,0 +1,34 @@
+{
+  "gateway_url": "http://127.0.0.1:11435",
+  "openai_v1_url": "http://127.0.0.1:11435/v1",
+  "anthropic_url": "http://127.0.0.1:11435",
+  "ollama_url": "http://127.0.0.1:11434",
+  "default_standard_model": "einsof-qwen-comm-slm:latest",
+  "custom_loader_required": false,
+  "hf_standard_gguf_catalog": [
+    {
+      "alias": "polydim-gemma4-31b",
+      "hf_repo": "Polydim-Einsof/einsof2-gemma4-31b-stiefel-gguf",
+      "quant": "Q4_K_M",
+      "ollama_pull": "ollama run hf.co/Polydim-Einsof/einsof2-gemma4-31b-stiefel-gguf:Q4_K_M"
+    },
+    {
+      "alias": "polydim-deepseek-v4",
+      "hf_repo": "Polydim-Einsof/einsof2-deepseek-v4-lite-stiefel-gguf",
+      "quant": "Q4_K_M",
+      "ollama_pull": "ollama run hf.co/Polydim-Einsof/einsof2-deepseek-v4-lite-stiefel-gguf:Q4_K_M"
+    },
+    {
+      "alias": "polydim-qwen38-27b",
+      "hf_repo": "Polydim-Einsof/einsof2-qwen3.8-27b-stiefel-gguf",
+      "quant": "Q4_K_M",
+      "ollama_pull": "ollama run hf.co/Polydim-Einsof/einsof2-qwen3.8-27b-stiefel-gguf:Q4_K_M"
+    },
+    {
+      "alias": "polydim-glm4-9b",
+      "hf_repo": "Polydim-Einsof/einsof2-glm4-9b-stiefel-gguf",
+      "quant": "Q4_K_M",
+      "ollama_pull": "ollama run hf.co/Polydim-Einsof/einsof2-glm4-9b-stiefel-gguf:Q4_K_M"
+    }
+  ]
+}

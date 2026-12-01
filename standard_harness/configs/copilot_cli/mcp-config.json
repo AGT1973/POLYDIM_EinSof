@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "polydim-einsof": {
+      "type": "local",
+      "command": "python",
+      "args": [
+        "-m",
+        "standard_harness.polydim_standard_cli",
+        "doctor"
+      ]
+    }
+  }
+}

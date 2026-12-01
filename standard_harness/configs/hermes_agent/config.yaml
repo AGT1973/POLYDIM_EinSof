@@ -1,0 +1,5 @@
+model:
+  provider: custom
+  default: einsof-qwen-comm-slm:latest
+  base_url: http://127.0.0.1:11435/v1
+  api_key_env: OPENAI_API_KEY

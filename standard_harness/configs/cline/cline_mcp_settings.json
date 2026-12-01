@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "polydim-standard": {
+      "command": "python",
+      "args": [
+        "-m",
+        "standard_harness.polydim_standard_cli",
+        "doctor"
+      ],
+      "disabled": false
+    }
+  }
+}

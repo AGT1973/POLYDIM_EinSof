@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "polydim": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "POLYDIM Standard (GGUF/safetensors)",
+      "options": {
+        "baseURL": "http://127.0.0.1:11435/v1",
+        "apiKey": "polydim-local"
+      },
+      "models": {
+        "einsof-qwen-comm-slm:latest": {
+          "name": "POLYDIM Standard (einsof-qwen-comm-slm:latest)",
+          "limit": {
+            "context": 32768,
+            "output": 4096
+          }
+        }
+      }
+    }
+  },
+  "model": "polydim/einsof-qwen-comm-slm:latest"
+}

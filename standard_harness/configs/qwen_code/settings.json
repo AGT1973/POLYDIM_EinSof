@@ -1,0 +1,15 @@
+{
+  "security": {
+    "auth": {
+      "selectedType": "openai"
+    }
+  },
+  "model": {
+    "name": "einsof-qwen-comm-slm:latest"
+  },
+  "env": {
+    "OPENAI_BASE_URL": "http://127.0.0.1:11435/v1",
+    "OPENAI_API_KEY": "polydim-local",
+    "OPENAI_MODEL": "einsof-qwen-comm-slm:latest"
+  }
+}

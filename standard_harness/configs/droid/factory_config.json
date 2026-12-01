@@ -1,0 +1,12 @@
+{
+  "custom_models": [
+    {
+      "model_display_name": "POLYDIM Standard (einsof-qwen-comm-slm:latest)",
+      "model": "einsof-qwen-comm-slm:latest",
+      "base_url": "http://127.0.0.1:11435/v1",
+      "api_key": "polydim-local",
+      "provider": "generic-chat-completion-api",
+      "max_tokens": 4096
+    }
+  ]
+}

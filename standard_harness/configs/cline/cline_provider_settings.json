@@ -1,0 +1,11 @@
+{
+  "apiProvider": "openai",
+  "openAiBaseUrl": "http://127.0.0.1:11435/v1",
+  "openAiApiKey": "polydim-local",
+  "openAiModelId": "einsof-qwen-comm-slm:latest",
+  "ollamaAlternative": {
+    "apiProvider": "ollama",
+    "ollamaBaseUrl": "http://127.0.0.1:11434",
+    "ollamaModelId": "einsof-qwen-comm-slm:latest"
+  }
+}

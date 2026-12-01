@@ -105,6 +105,15 @@ size_categories:
 > * **Protocolo Helena (Cero Tokens en ChatGPT / Claude / Gemini):** Transporta vectores continuos de alta dimensión mediante imágenes PNG 128x64 a chats web comerciales sin quemar tokens de texto.
 > 
 > 📖 **Guía completa y detallada:** Consulta [`docs/GUIA_MODELOS_PUBLICOS_OLLAMA_GROQ_OPENROUTER.md`](docs/GUIA_MODELOS_PUBLICOS_OLLAMA_GROQ_OPENROUTER.md).
+
+> #### 🔌 3. Cualquier Harness Estándar (GGUF / safetensors, Cero Cargadores Personalizados)
+> Si tu agente o terminal no soporta cargadores custom (`trust_remote_code=False`), usa [`standard_harness/`](standard_harness/) para ejecutar modelos POLYDIM en formato 100% estándar en **16 harnesses** (Ollama, Claude Code, Codex CLI, OpenClaw, OpenCode, Hermes Agent/Desktop, Droid, Pi, Oh My Pi, Cline, Copilot CLI, DeepSeek Harness, Qwen Code, Terminal y Antigravity):
+> ```bash
+> python -m standard_harness.polydim_standard_cli doctor
+> python -m standard_harness.polydim_standard_cli generate-configs --out ./standard_harness/configs
+> python -m standard_harness.polydim_standard_cli serve --port 11435 --backend http://127.0.0.1:11434
+> ```
+> Ver matriz completa en [`standard_harness/configs/STANDARD_HARNESS_MATRIX.md`](standard_harness/configs/STANDARD_HARNESS_MATRIX.md).
 > 
 > **Inicio rápido para alumnos:**
 > ```bash

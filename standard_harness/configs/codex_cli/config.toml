@@ -1,0 +1,8 @@
+model = "einsof-qwen-comm-slm:latest"
+model_provider = "polydim"
+
+[model_providers.polydim]
+name = "POLYDIM Standard (GGUF/safetensors)"
+base_url = "http://127.0.0.1:11435/v1"
+env_key = "POLYDIM_API_KEY"
+wire_api = "responses"

@@ -1,0 +1,12 @@
+{
+  "providerName": "POLYDIM Standard (Zero Custom Loader)",
+  "protocol": "openai-compatible",
+  "baseUrl": "http://127.0.0.1:11435/v1",
+  "ollamaDirectUrl": "http://127.0.0.1:11434",
+  "apiKey": "polydim-local",
+  "defaultModel": "einsof-qwen-comm-slm:latest",
+  "supportedFormats": [
+    "gguf",
+    "safetensors"
+  ]
+}

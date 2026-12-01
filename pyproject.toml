@@ -36,4 +36,4 @@ full = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["pmtp*"]
+include = ["pmtp*", "polydim*", "standard_harness*"]

@@ -1,0 +1,17 @@
+{
+  "providers": {
+    "polydim": {
+      "baseUrl": "http://127.0.0.1:11435/v1",
+      "apiKey": "polydim-local",
+      "api": "openai-completions",
+      "models": [
+        {
+          "id": "einsof-qwen-comm-slm:latest",
+          "name": "POLYDIM Standard (einsof-qwen-comm-slm:latest)",
+          "contextWindow": 32768,
+          "maxTokens": 4096
+        }
+      ]
+    }
+  }
+}
