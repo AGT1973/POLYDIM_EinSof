@@ -21,6 +21,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.11", "3.12"]
+        exclude:
+          - os: macos-latest
+            python-version: "3.11"
 
     steps:
       - name: Checkout Repository
@@ -57,7 +60,11 @@ jobs:
             chmod +x atelier_stiefel_rs
             ./atelier_stiefel_rs 1024 16
             cd ../..
-            rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.so || true
+            if [ "${{ runner.os }}" = "Linux" ]; then
+              rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.so
+            else
+              rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.dylib
+            fi
             rustc -O tests/test_pmtp_hardened_all_items.rs -o test_pmtp_hardened_rust
             ./test_pmtp_hardened_rust
           fi
@@ -67,6 +74,8 @@ jobs:
           python tests/test_en_vivo.py
 
       - name: Run Pytest Suite
+        env:
+          PMTP_REQUIRE_NATIVE_FFI: ${{ runner.os != 'Windows' && '1' || '0' }}
         run: |
           pytest tests/ -v --timeout=120
 

@@ -126,7 +126,8 @@ def run_ablation_164_silicon() -> dict:
         "ipc_backend": backend,
         "trials_silicon": n_trials,
         "manifold": f"St({k_rank}, {d_dim})",
-        "cerebras_pilot20_verified": {
+        "historical_cerebras_pilot20_reference": {
+            "note": "Historical reference from PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json (not live LLM inference in this script)",
             "source_json": "benchmarks/PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json",
             "models": pilot_raw["models"],
             "hardware": pilot_raw["hardware"],

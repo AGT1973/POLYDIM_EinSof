@@ -175,18 +175,24 @@ def _load_native_siphash():
     for ext in ("atelier_siphash.dll", "libatelier_siphash.so", "libatelier_siphash.dylib"):
         candidate = os.path.join(base_dir, ext)
         if os.path.exists(candidate):
-            try:
-                lib = ctypes.CDLL(candidate)
-                fn = lib.pmtp_siphash24_u64
-                fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
-                fn.restype = ctypes.c_uint64
-                return fn
-            except Exception:
-                pass
+            lib = ctypes.CDLL(candidate)
+            fn = lib.pmtp_siphash24_u64
+            fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
+            fn.restype = ctypes.c_uint64
+            return fn
+    if os.environ.get("PMTP_REQUIRE_NATIVE_FFI", "0") == "1":
+        raise RuntimeError(
+            f"Native FFI SipHash library required (PMTP_REQUIRE_NATIVE_FFI=1) but not found in {base_dir}"
+        )
     return None
 
 
 _NATIVE_SIPHASH24 = _load_native_siphash()
+
+
+def is_native_siphash_loaded() -> bool:
+    """Retorna True si la biblioteca compartida Rust/C++ SipHash-2-4 está cargada vía ctypes."""
+    return _NATIVE_SIPHASH24 is not None
 
 
 def siphash24_u64(key16: bytes, data: bytes) -> int:

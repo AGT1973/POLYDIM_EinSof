@@ -19,11 +19,10 @@ g++ -std=c++20 -O2 -Wall -Wextra tools/atelier_kernel/atelier_stiefel.cpp \
     -o tools/atelier_kernel/atelier_stiefel_cpp -lrt
 timeout 120 ./tools/atelier_kernel/atelier_stiefel_cpp 1024 16
 
-echo "[3/5] ($(date -u +%H:%M:%S)) Ejecutando suite completa pytest (ABI v1, memfd_create, 0600, MAC, QDWH, Rust/C++)..."
-if command -v rustc >/dev/null 2>&1; then
-    echo "[+] Pre-compilando atelier_stiefel_rs..."
-    rustc -O tools/atelier_kernel/atelier_stiefel.rs -o tools/atelier_kernel/atelier_stiefel_rs || true
-fi
+echo "[3/5] ($(date -u +%H:%M:%S)) Ejecutando suite completa pytest (ABI v1, memfd_create, 0600, MAC, QDWH, Rust/C++, QLoRA)..."
+rustc -O tools/atelier_kernel/atelier_stiefel.rs -o tools/atelier_kernel/atelier_stiefel_rs
+rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.so
+export PMTP_REQUIRE_NATIVE_FFI=1
 timeout 300 python -m pytest tests -v --timeout=60
 
 echo "[3.5/5] ($(date -u +%H:%M:%S)) Compilando y ejecutando suite Rust de alta concurrencia y recuperacion zombie..."

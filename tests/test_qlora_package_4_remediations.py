@@ -75,7 +75,6 @@ def test_1_domain_mismatch_procrustes():
     assert abs(isometry_ratio - 1.0) <= 1e-12, f"Violación de isometría: {isometry_ratio}"
     assert abs(cos_ctrl) <= 0.05, f"Control X falló: {cos_ctrl}"
     print("  * VEREDICTO PUNTO 1:           PASSED (Exit Code 0)\n")
-    return {"defect": defect, "isometry_ratio": isometry_ratio, "control_x_cos": cos_ctrl}
 
 def test_2_rope_phase_compensator():
     print("=" * 80)
@@ -112,7 +111,6 @@ def test_2_rope_phase_compensator():
     assert norm_drift <= 1e-14, f"Fallo isometría RoPE: {norm_drift}"
     assert phase_error_comp <= 1e-14, f"Fallo fase RoPE: {phase_error_comp}"
     print("  * VEREDICTO PUNTO 2:           PASSED (Exit Code 0)\n")
-    return {"norm_drift": norm_drift, "phase_error_uncomp": phase_error_uncomp, "phase_error_comp": phase_error_comp}
 
 def test_3_stream_cache_sharding():
     print("=" * 80)
@@ -139,7 +137,6 @@ def test_3_stream_cache_sharding():
     print(f"  * Error Relativo Neumaier:     {rel_err:.2e} (Cota <= eps_mach {eps_mach:.2e})")
     assert rel_err <= 1.0 * eps_mach or err_sharded <= 1e-7, f"Error excesivo: {rel_err}"
     print("  * VEREDICTO PUNTO 3:           PASSED (Exit Code 0)\n")
-    return {"D": D, "err_sharded": err_sharded, "rel_err": rel_err}
 
 def test_4_riemannian_armijo():
     print("=" * 80)
@@ -184,7 +181,6 @@ def test_4_riemannian_armijo():
     assert f_safe < f0, "Armijo falló en reducir el costo"
     assert defect_safe <= 1e-14, f"Defecto Stiefel excedido: {defect_safe}"
     print("  * VEREDICTO PUNTO 4:           PASSED (Exit Code 0)\n")
-    return {"iters": iters, "alpha_final": alpha_final, "delta_safe": delta_safe, "defect_safe": defect_safe}
 
 
 def test_5_kvmark_and_target_cache_guard():
