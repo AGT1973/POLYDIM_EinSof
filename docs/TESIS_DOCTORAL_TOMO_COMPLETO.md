@@ -1369,3 +1369,17 @@ En cumplimiento del consenso `/deep-council` (**12/12 Opción A** + verificació
 3. **Puente Estándar Sin Cargadores Personalizados (`standard_harness`, `E:\SUITE@585b962`):**
    - Empaquetado estándar en `safetensors` (`trust_remote_code=False`, `auto_map` eliminado) con escalado $\gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$ (ablación pareada contra QLoRA pendiente), auditoría binaria `GGUF` v2/v3 y pasarela universal para 16 harnesses.
 
+---
+
+### Apéndice H: Definición Formal de `MVM` (*Micro Vector Model*) y Mini IA Vectorial (*Hormigas Digitales*)
+
+La denominación tradicional *MLM (Micro Language Model)* resulta imprecisa para describir las unidades internas de **POLYDIM-EinsofOS + Mathesis + PMTP**, dado que dichas unidades **no procesan ni intercambian lenguaje natural humano** en su operación interna. Se formaliza la taxonomía en dos niveles:
+
+1. **MVM (*Micro Vector Model*) — La Pieza Neuronal (`Nivel Alto`):**
+   Red neuronal compacta ($0.5\text{B}\text{–}3\text{B}$ parámetros) acoplada a una proyección ortogonal en la variedad de Stiefel $\mathrm{St}(k, D)$ y al compilador nativo **Mathesis (`.mth`)**. Su entrada y salida internas son exclusivamente **vectores continuos en $\mathbb{S}^{D-1}$** e instrucciones máquina nativas (`0` tokens de lenguaje humano en el núcleo).
+2. **Micro-Agente Vectorial / Mini IA Vectorial (*Hormiga Digital*) — La Unidad en Ejecución (`Nivel Bajo`):**
+   Cuando un **MVM** se conecta al bus de memoria compartida **`PmtpShmBus`** y ejecuta un bucle acotado de $1\text{–}2$ tareas especializadas (lectura/validación de datos, verificación de invariantes, enrutamiento), pasando el relevo por puntero de 64 bytes (`SLAB_ID`) sin serialización 1D, constituye un **Micro-Agente Vectorial** (divulgativamente: **Mini IA Vectorial** o **Hormiga Digital**).
+3. **Frontera Lingüística Externa (`standard_harness`):**
+   La traducción hacia lenguaje humano ocurre únicamente en la frontera externa (cuando interactúa un usuario o un *harness* 1D como Ollama, Claude Code, Codex CLI, OpenCode, Cline o Terminal) mediante modelos estándar en `GGUF` o `safetensors` (`trust_remote_code=False`).
+
+

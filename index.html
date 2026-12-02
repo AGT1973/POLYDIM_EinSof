@@ -920,6 +920,39 @@ teorema IsometriaStiefel {
         <a href="https://doi.org/10.5281/zenodo.21209973" target="_blank" class="btn" style="text-decoration: none; background: var(--accent-emerald); color: #000;">📜 Paper &amp; DOI Zenodo (10.5281/zenodo.21209973)</a>
       </div>
     </section>
+
+    <!-- MVM (MICRO VECTOR MODEL) / MINI IA VECTORIAL (HORMIGAS DIGITALES) & STANDARD HARNESS -->
+    <section id="mvm-hormigas-digitales" class="decision-card" style="border-color: rgba(16, 185, 129, 0.55); margin-bottom: 3rem;">
+      <div class="decision-header">
+        <div>
+          <span style="font-size: 0.75rem; font-family: var(--font-mono); color: var(--accent-emerald); text-transform: uppercase; font-weight: 700;">MVM (Micro Vector Model) &bull; Mini IA Vectorial (Hormigas Digitales) &bull; Cero Cargadores Custom</span>
+          <h3 class="decision-title">🐜 Cómo Bajar, Usar e Invocar las Mini IAs Vectoriales (Formato Estándar GGUF / safetensors)</h3>
+        </div>
+      </div>
+      <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1rem;">
+        Por dentro, cada <strong>MVM (<em>Micro Vector Model</em>)</strong> o <strong>Mini IA Vectorial (<em>Hormiga Digital</em>)</strong> no procesa lenguaje humano: opera con vectores continuos en memoria compartida (<code style="color: var(--accent-cyan);">SLAB_ID</code>) y microcódigo nativo Mathesis (<code style="color: var(--accent-cyan);">.mth</code>) a 0 tokens. Hacia afuera, se entregan en formato <strong>100% estándar</strong> (<code style="color: var(--accent-emerald);">GGUF</code> y <code style="color: var(--accent-emerald);">safetensors</code> con <code style="color: var(--accent-emerald);">trust_remote_code=False</code>) compatibles con <strong>16 herramientas</strong> (Ollama, Claude Code, Codex CLI, OpenCode, Cline, Copilot CLI, Terminal, Antigravity, etc.).
+      </p>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+        <div style="background: rgba(0,0,0,0.35); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
+          <strong style="color: var(--accent-cyan);">1. Cómo bajarlos ($0 USD, Ollama GGUF)</strong>
+          <pre style="margin-top: 0.5rem; font-size: 0.75rem; color: #e2e8f0; overflow-x: auto;">ollama run hf.co/Polydim-Einsof/einsof2-glm4-9b-stiefel-gguf:Q4_K_M</pre>
+        </div>
+        <div style="background: rgba(0,0,0,0.35); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
+          <strong style="color: var(--accent-emerald);">2. Cómo invocarlos en 16 harnesses</strong>
+          <pre style="margin-top: 0.5rem; font-size: 0.75rem; color: #e2e8f0; overflow-x: auto;">python -m standard_harness.polydim_standard_cli doctor
+python -m standard_harness.polydim_standard_cli serve --port 11435</pre>
+        </div>
+        <div style="background: rgba(0,0,0,0.35); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
+          <strong style="color: var(--accent-violet);">3. Auditoría estándar (sin custom loader)</strong>
+          <pre style="margin-top: 0.5rem; font-size: 0.75rem; color: #e2e8f0; overflow-x: auto;">python -m standard_harness.polydim_standard_cli audit-gguf modelo.gguf
+python -m standard_harness.polydim_standard_cli audit-safetensors ./modelo/</pre>
+        </div>
+      </div>
+      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <a href="docs/GUIA_USO_MVM_MINI_IA_VECTORIAL.md" target="_blank" class="btn" style="text-decoration: none;">📖 Guía Completa MVM / Hormigas Digitales</a>
+        <a href="standard_harness/configs/STANDARD_HARNESS_MATRIX.md" target="_blank" class="btn" style="text-decoration: none; background: var(--accent-cyan); color: #000;">🔌 Matriz de 16 Harnesses Estándar</a>
+      </div>
+    </section>
   </main>
 
   <footer>
