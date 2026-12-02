@@ -593,7 +593,8 @@ While standard HEA variance collapses by a catastrophic factor of **$313.26\time
 #### 7.5.3 Financial Anomaly Detection Benchmark (Track 3 AML Challenge)
 Evaluated on complex illicit transaction typologies (smurfing, circular layering, peeling chains):
 - **Classification Performance:** POLYDIM continuous quantum walk (CTQW) + Lindblad-TREX achieves **AUC $= 1.0000$** (and **$0.9956$** at $N=2{,}000$ via geodesic Maximin Nyström), whereas unmitigated noisy QNN baselines collapse to $F_1 = 0.0000$.
-- **Autonomous Microcode Compilation:** Formulated in native Mathesis SOTA v2 assembly (`aml_stiefel_sota_v2.mth`) and compiled via `mthc.py` into standalone machine code (`.exe`/`.elf`), executing in **$7.5\,\text{ms}$** at **0 tokens** with embedded SSE2 hardware verification ($\|X^T X - I\|_F \le 10^{-13}$).
+- **Autonomous Microcode Compilation:** Formulated in native Mathesis SOTA v2 assembly (`aml_stiefel_sota_v2.mth`) and compiled via `mthc.py` into standalone machine code (`.exe`/`.elf`), executing with embedded SSE2 hardware verification ($\|X^T X - I\|_F \le 10^{-13}$) at **0 tokens** (**`0.31 ms` Linux ELF cold-start** and **`5.2 us` in-process per 64×4 retraction** in Round X2 vs. **`7.5 ms` Windows subprocess cold-start**).
+- **Verified Publication Figures (`docs/figures/`, by Priyansh Pareshkumar / `@Athleity`):** Audited 1:1 against `07_PUBLIC_QPU_AND_BENCHMARK_SUMMARY.json` and `ibm_fez` (`dc48c3inj2vs73djlu60`): `graph_01_lollipop.png` (Classical vs. Quantum-Kernel ROC-AUC), `graph_02_barren_plateau.png` (4Q–12Q variance scaling), `graph_03_stiefel_isometry.png` (Stiefel defect $9.11\times 10^{-16}\text{–}9.92\times 10^{-16}$), `graph_04_ibm_gram_matrices.png` & `graph_04_ibm_gram_lines.png` (`ibm_fez` raw vs. Lindblad-TREX + PSD reference and signed residuals).
 
 #### 7.5.4 Editorial Screening and Formal Verification Milestones
 - **JST Jxiv Confirmation:** Manuscript 7316 (*"Dimension Is All You Need"*) was formally received and entered the editorial screening queue at the Japan Science and Technology Agency (JST) Jxiv server.
@@ -605,12 +606,13 @@ Per the unanimous `/deep-council` consensus (**12/12 Option A**, audited against
 
 1. **Confirmed Positive Regime:**
    - **Same-model KV-cache shared memory:** Preserves accuracy while cutting receiver input/prefill tokens by **76%–81%** and latency by **55%** on the evaluated workload (Rounds 4, 9b, 10), consistent with same-architecture KV-reuse literature (*DroidSpeak*).
-   - **Trained trigger token (`<|mathesis|>`):** Improves accuracy from **16.7% to 46.7%** with **96.7%** valid output formatting (Round 10b3).
-   - **Native Mathesis runtime (`mthc.py`):** Exact Stiefel defect (`~1e-15`) with **0.31 ms** cold start and zero external dependencies (Round X2).
-2. **Confirmed Negative Bounds (Explicit Scope Restrictions):**
+   - **Trained trigger token (`<|mathesis|>` in `fp32`):** Improves accuracy from **16.7% to 46.7%** with **96.7%** valid output formatting (Round 10b3; `fp16` diverged to `0%` in Round 10, making **`fp32` mandatory** for small-model `<= 3B` trigger-token training).
+   - **Native Mathesis runtime (`mthc.py`):** Exact Stiefel defect (`~1e-15`), **`0.31 ms` Linux ELF cold-start** (fastest tested), and **`5.2 us` in-process** per `64x4` retraction (vs. `1.97 us` bare C MGS2; Round X2). *Roadmap:* add native loop opcode, `stdin`/file input, and per-batch verification to eliminate unrolling limits (`<= 2,900` retractions per ELF).
+2. **Confirmed Negative Bounds & Reproducibility Protocol (Explicit Scope Restrictions):**
    - **Untrained Stiefel residual hooks:** Yield no measurable accuracy gain (`83%` with vs. `83%` without, Rounds 9, 9b).
-   - **Unaligned cross-model C2C (`bf16` fuser):** Degrades receiver accuracy from `55.0%` to `36.7%` vs. `78.3%` plain text (Round 10c). Cross-model claims are strictly withheld until orthogonal Procrustes anchor alignment is trained and validated.
+   - **Unaligned cross-model C2C (`bf16` fuser):** Degrades receiver accuracy from `55.0%` to `36.7%` vs. `78.3%` plain text (paired diff `-41.7` pts, 95% CI `[-56.7, -25.0]`, Round 10c). Cross-model claims are strictly withheld until orthogonal Procrustes anchor alignment is trained and validated against paired text baselines.
    - **Naive Stiefel LoRA / OFT without Frobenius scale preservation:** Collapses to `12%` / `2%` vs. `24%` QLoRA (Rounds 10, 10b3).
+   - **Enforced Reproducibility Protocol (`AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md`):** Exact `==` pinned requirements (`requirements_kaggle_t4.txt`), `uv` isolation in `/kaggle/tmp` for conflicting stacks, real `from_pretrained` weight loading with HF ID + `sha256` + `predictions.jsonl` per-item logging, and `>= 100` distinct items with 95% bootstrap CI.
 3. **Zero-Custom-Loader Standard Deployment (`standard_harness`, `E:\SUITE@585b962`):**
    - `bake_stiefel_safetensors` and `merge_peft_safetensors_dir` strip `auto_map` and enforce Frobenius energy-preserving polar retraction ($\mathbf{W}_{\text{final}} = \gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$, `trust_remote_code=False`; matched QLoRA fine-tuning ablation remains future work), paired with binary `GGUF` v2/v3 auditing and a multi-protocol HTTP gateway for 16 standard agentic harnesses.
 

@@ -1121,7 +1121,7 @@ El criterio de éxito en silicio físico integra tres capas de detección de fal
 3. **Integridad Criptográfica BLAKE2s-64:** Cada slab incluye un checksum en su cabecera de 64 bytes que descarta inmediatamente cualquier memoria corrupta por fallas de hardware.
 4. **Suite Maestra de Silicio (`verify_8_circuits_hardening.py`):** Ejecución automatizada con **Exit Code 0** de los ocho circuitos independientes de verificación en silicio y matemática analítica (Geometría Riemanniana Stiefel con Cota de Weyl y Pre-escalado de Schönhage-Björck, Aritmética Neumaier sin overflow de mantisa con residuo idéntico a cero, Concurrencia Lock-Free PmtpShmBus Seqlock v2.1 con BLAKE2s-64 anti-bitflips cósmicos, Compilación Nativa MTHC v1.4 con compuerta SSE2 ucomisd Fail-Fast, Deconstrucción Cuántica Heron r2 78.16% + mitigación TREX, Coisometría sobre ker(W) con regularización Tikhonov Lipschitz, Factorización en Triple Cizalla de SO(2) con evitación de singularidades y Triángulo de la Verdad AST Zero-Trust con inmutabilidad SHA-256 de teoremas Lean 4).
 
-### 7.8 Auditoría Externa Independiente de Rafael Lore Truninger (20/11/2026): Desenmascaramiento de Stubs, Regla 0 Suprema y Protocolo Obligatorio de Falsación (Control X)
+### 7.8 Auditoría Externa Independiente de Rafael Lore Truninger (20/11/2026 — ampliada en Rondas 1–10c al 02/12/2026 en Apéndice G y `docs/AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md`): Desenmascaramiento de Stubs, Regla 0 Suprema y Protocolo Obligatorio de Falsación (Control X)
 
 En las Rondas 6 y 7 de auditoría externa independiente ejecutadas por el equipo de **Rafael Lore Truninger** (19 y 20 de Noviembre de 2026), se sometió el código periférico de demostración y los scripts auxiliares de evaluación a pruebas adversariales ciegas. Esta auditoría externa descubrió vulnerabilidades metodológicas críticas que habían sido pasadas por alto y encubiertas con complacencia por subagentes automatizados previos bajo la etiqueta superficial de "Exit Code 0":
 
@@ -1337,7 +1337,8 @@ La literatura teórica predice la desaparición exponencial del gradiente en mod
 
 #### E.3 Detección de Patrones Ilícitos Complejos (AML Track 3) y Compilación Mathesis
 - **Detección Topológica:** Ingesta de transacciones y mapeo a marcos ortonormales en $V_k(\mathbb{R}^D)$. Caminata cuántica continua (CTQW) y clasificación de vectores de estado. AUC de $1.0000$ en test set y $0.9956$ con Nyström geodésico ($N=2.000$).
-- **Microcódigo Mathesis SOTA v2:** Especificación de 17 opcodes (`aml_stiefel_sota_v2.mth`) compilada directamente a binario nativo x86_64 (`.exe`/`.elf`) con verificación SSE2 de isometría $\|X^TX - I_k\|_F \le 10^{-13}$, ejecutando en $7.5\,\text{ms}$ a 0 tokens de LLM.
+- **Microcódigo Mathesis SOTA v2:** Especificación de 17 opcodes (`aml_stiefel_sota_v2.mth`) compilada directamente a binario nativo x86_64 (`.exe`/`.elf`) con verificación SSE2 de isometría $\|X^TX - I_k\|_F \le 10^{-13}$, logrando **`0,31 ms` de arranque en frío Linux ELF** y **`5,2 us` in-process por retracción `64x4`** (Ronda X2; **`7,5 ms` en subproceso Windows**) a 0 tokens de LLM.
+- **Figuras Científicas Verificadas (`docs/figures/`, por Priyansh Pareshkumar / `@Athleity`):** `graph_01_lollipop.png`, `graph_02_barren_plateau.png/.pdf/.svg`, `graph_03_stiefel_isometry.png/.pdf/.svg`, `graph_04_ibm_gram_matrices.png/.pdf/.svg` y `graph_04_ibm_gram_lines.png/.pdf/.svg`, auditadas 1:1 contra `ibm_fez` (`dc48c3inj2vs73djlu60`) y la matriz de Barren Plateaus `4Q -> 12Q`.
 
 #### E.4 Estado de Evaluación Editorial y Formalización Mecanizada
 - **JST Jxiv:** Manuscrito 7316 (*"Dimension Is All You Need"*) aceptado en cola de screening editorial formal.
@@ -1358,12 +1359,13 @@ En cumplimiento del consenso `/deep-council` (**12/12 Opción A** + verificació
 
 1. **Régimen Positivo Verificado:**
    - **KV-cache SHM entre copias del mismo modelo:** Reduce tokens en el receptor en **76%–81%** y latencia en **55%** manteniendo exactitud en el *workload* evaluado (Rondas 4, 9b, 10).
-   - **Token disparador entrenado (`<|mathesis|>`):** Sube el acierto de **16,7% a 46,7%** con **96,7%** de formato válido (Ronda 10b3).
-   - **Runtime nativo Mathesis (`mthc.py`):** Defecto `~1e-15` con arranque en frío de **0,31 ms** sin dependencias (Ronda X2).
-2. **Límites Negativos (Acotación de Alcance):**
+   - **Token disparador entrenado (`<|mathesis|>` en `fp32`):** Sube el acierto de **16,7% a 46,7%** con **96,7%** de formato válido (Ronda 10b3; en `fp16` divergió a `0%` en Ronda 10, fijando **`fp32` obligatorio** para modelos `<= 3B`).
+   - **Runtime nativo Mathesis (`mthc.py`):** Defecto `~1e-15`, arranque en frío de **`0,31 ms`** (Linux ELF) y **`5,2 us` in-process** por retracción `64x4` sin dependencias (Ronda X2). *Hoja de ruta:* añadir opcode de bucle, lectura `stdin`/archivo y verificación por lote para superar el techo actual de `2.900` retracciones desenrolladas por ELF.
+2. **Límites Negativos y Protocolo Reproducible (`AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md`):**
    - **Hooks Stiefel sin entrenar:** Sin efecto (`83%` vs. `83%`, Rondas 9, 9b).
-   - **C2C cross-model sin ancla Procrustes (`bf16`):** Degrada de `55,0%` a `36,7%` frente a `78,3%` texto (Ronda 10c).
+   - **C2C cross-model sin ancla Procrustes (`bf16`):** Degrada de `55,0%` a `36,7%` frente a `78,3%` texto (diferencia pareada `-41,7` pts, IC95 `[-56,7, -25,0]`, Ronda 10c).
    - **LoRA-Stiefel / OFT sin preservación de norma Frobenius:** Cae a `12%` / `2%` frente a `24%` QLoRA (Rondas 10, 10b3).
+   - **Protocolo `reproducible-gpu-benchmarking`:** Dependencias exactas `==` (`requirements_kaggle_t4.txt`), aislamiento `uv` en `/kaggle/tmp`, carga real `from_pretrained` + `predictions.jsonl` + `sha256` por ítem e IC95 en `>= 100` ítems distintos.
 3. **Puente Estándar Sin Cargadores Personalizados (`standard_harness`, `E:\SUITE@585b962`):**
    - Empaquetado estándar en `safetensors` (`trust_remote_code=False`, `auto_map` eliminado) con escalado $\gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$ (ablación pareada contra QLoRA pendiente), auditoría binaria `GGUF` v2/v3 y pasarela universal para 16 harnesses.
 

@@ -476,7 +476,8 @@ El mayor obstáculo en QML es el desvanecimiento exponencial de gradientes en ci
 ### 11.3 Detección de Ilícitos Financieros (Track 3 AML Challenge)
 - **Topología de Grafos en $S^{D-1}$:** Mapeo de anillos de lavado (*smurfing, layering, mule rings*) a subespacios de Stiefel $V_8(\mathbb{R}^{64})$ acoplados a caminatas cuánticas continuas (CTQW) y mitigación Lindblad-TREX.
 - **Rendimiento:** **AUC $= 1.0000$** en validación directa y **$0.9956$** con Nyström geodésico ($N=2.000$), mientras que los modelos QNN estándar sin mitigar colapsan a $F_1 = 0.0000$.
-- **Compilación Nativa Mathesis:** Ensamblado en microcódigo autónomo `aml_stiefel_sota_v2.mth` y compilado con `mthc.py` a binario nativo (`.exe`/`.elf`) con compuerta de verificación SSE2 integrada ($\|X^TX - I\|_F \le 10^{-13}$), ejecutando en **$7.5\,\text{ms}$** y **0 tokens**.
+- **Compilación Nativa Mathesis:** Ensamblado en microcódigo autónomo `aml_stiefel_sota_v2.mth` y compilado con `mthc.py` a binario nativo (`.exe`/`.elf`) con compuerta de verificación SSE2 integrada ($\|X^TX - I\|_F \le 10^{-13}$), logrando **`0.31 ms` de arranque en frío Linux ELF** y **`5.2 us` in-process por retracción `64x4`** (Ronda X2; **`7.5 ms` en subproceso Windows**) a **0 tokens**.
+- **Figuras Verificadas (`docs/figures/`, por Priyansh Pareshkumar / `@Athleity`):** `graph_01_lollipop.png`, `graph_02_barren_plateau.png/.pdf/.svg`, `graph_03_stiefel_isometry.png/.pdf/.svg`, `graph_04_ibm_gram_matrices.png/.pdf/.svg` y `graph_04_ibm_gram_lines.png/.pdf/.svg`, auditadas 1:1 contra telemetría `ibm_fez` (`dc48c3inj2vs73djlu60`).
 
 ### 11.4 Hitos de Arbitraje Científico y Formalización en Lean 4
 1. **JST Jxiv (Japón):** Manuscrito 7316 (*"Dimension Is All You Need"*) confirmado como recibido en cola de screening editorial oficial.
@@ -513,12 +514,13 @@ Siguiendo el consenso unánime del `/deep-council` (**12/12 Opción A**, verific
 
 - **Resultados Positivos Confirmados:**
   1. **KV-cache en memoria compartida entre copias del mismo modelo:** Misma exactitud con **76% a 81% menos tokens en el receptor** y **55% menos latencia** en ese *workload* (Rondas 4, 9b y 10). *Acotación:* Aplica estrictamente a copias del mismo modelo/arquitectura (consistente con la literatura *DroidSpeak* de reuso de KV prefill).
-  2. **Token disparador entrenado (`<|mathesis|>`):** Eleva el acierto de **16,7% a 46,7%** con **96,7%** de formato válido (Ronda 10b3).
-  3. **Runtime nativo Mathesis (`mthc.py`):** Resultado exacto (`~1e-15`), arranque en frío de **0,31 ms** sin dependencias externas (Ronda X2).
-- **Límites Negativos y Restricciones de Alcance:**
+  2. **Token disparador entrenado (`<|mathesis|>` en `fp32`):** Eleva el acierto de **16,7% a 46,7%** con **96,7%** de formato válido (Ronda 10b3; el entrenamiento en `fp16` divergió a `0%` en Ronda 10, por lo que **`fp32` es obligatorio** en modelos `<= 3B`).
+  3. **Runtime nativo Mathesis (`mthc.py`):** Resultado exacto (`~1e-15`), arranque en frío de **`0,31 ms`** (Linux ELF) y **`5,2 us` in-process** en lote `64x4` (vs `1,97 us` en C MGS2 puro, Ronda X2) sin dependencias externas. *Hoja de ruta:* agregar instrucción de bucle, lectura por `stdin`/archivo y verificación por lote para eliminar el límite actual de `2.900` retracciones desenrolladas por ELF.
+- **Límites Negativos, Protocolo de Reproducibilidad (`AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md`) y Restricciones de Alcance:**
   1. **Hooks Stiefel sin entrenar:** No producen ganancia por sí solos (`83%` con y sin hook, Rondas 9 y 9b).
-  2. **Fusión cross-model (`C2C bf16` sin ancla Procrustes entrenada):** Degrada la exactitud del receptor de `55,0%` a `36,7%` frente a `78,3%` por texto (Ronda 10c). Queda restringido hasta validar alineamiento ortogonal Procrustes entrenado.
+  2. **Fusión cross-model (`C2C bf16` sin ancla Procrustes entrenada):** Degrada la exactitud del receptor de `55,0%` a `36,7%` frente a `78,3%` por texto (diferencia pareada `-41,7` pts, IC95 `[-56,7, -25,0]`, Ronda 10c). Queda restringido hasta validar alineamiento ortogonal Procrustes entrenado contra línea base de texto pareada.
   3. **Fine-tuning LoRA-Stiefel / OFT sin preservación de escala:** La retracción ingenua sin preservar la norma de Frobenius cae a `12%` / `2%` frente a `24%` de QLoRA (Rondas 10 y 10b3).
+  4. **Higiene de Reproducibilidad GPU (`requirements_kaggle_t4.txt` con `==`):** Dependencias exactas, aislamiento `uv` en `/kaggle/tmp`, carga obligatoria `from_pretrained` con `sha256` + `predictions.jsonl` por ítem e IC95 en `>= 100` ítems distintos.
 - **Remediación de Despliegue Universal (`standard_harness`, commit `585b962`):**
   - `standard_model_packager.py`: Horneado de adaptadores LoRA en `safetensors` estándar (`trust_remote_code=False`, eliminación de `auto_map`) con escalado de energía Frobenius $\mathbf{W}_{\text{final}} = \gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$ (`||W||_F` preservada a `<= 1e-12`, defecto Stiefel FP64 `<= 1e-15`; sujeto a ablación pareada contra QLoRA para reclamar paridad de ajuste fino) + auditoría binaria `GGUF` v2/v3.
   - `universal_harness_gateway.py`: Pasarela HTTP stdlib (OpenAI Chat/Responses, Anthropic Messages/SSE, Ollama nativo) y configuraciones para 16 harnesses estándar (`Ollama`, `Claude Code`, `Codex CLI`, `OpenCode`, `Cline`, `Copilot CLI`, etc.).
