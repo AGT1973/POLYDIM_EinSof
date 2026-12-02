@@ -50,6 +50,7 @@ from hybrid_bm25_rrf import kag_graph_latent_search
 
 try:
     from mathesis2python import mathesis_publish_seqlock, mathesis_read_seqlock
+    from pmtp.pmtp_seqlock_abi import PmtpSeqlockBuffer as _SeqlockProbe  # noqa: F401
 
     SEQLOCK_AVAILABLE = True
 except Exception:

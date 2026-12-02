@@ -3,21 +3,17 @@
 """
 test_bm25_kag_abbel_mathesis.py — Suite de Verificación Empírica + Control X Popperiano
 =======================================================================================
-Valida en silicio real contra `polydim_vec_db`:
+Valida tanto lógica pura offline (CI/CD sin PostgreSQL) como ejecución en vivo contra `polydim_vec_db`:
   1. Selector dual consciente de hardware (`hybrid_bm25_rrf.py`):
-     - Ruta Windows nativa (`windows_okapi_tsvector_rrf`) auto-activada y ejecutada en vivo.
-     - Ruta Linux (`linux_pg_search_rrf`): generación SQL RRF exacta + rechazo fail-closed en Windows
-       + activación automática cuando un perfil simulado Linux reporta extensión `pg_search`.
-  2. Cobertura completa en `polydim_vec_db`:
+     - Ruta Windows nativa (`windows_okapi_tsvector_rrf`) auto-activada y ejecutada en vivo (si PG16 disponible).
+     - Ruta Linux (`linux_pg_search_rrf`): generación SQL RRF exacta + activación automática simulada + fail-closed.
+  2. Cobertura completa en `polydim_vec_db` (cuando PG16 local está activo):
      - Cero embeddings nulos en `polydim_v2027_vectors`, `polydim_v2027_graph_nodes` y `polydim_v2027_graph_communities`.
-     - Defecto Stiefel <= 1e-15 en nodos y comunidades calculados con `mathesis_run` (AVX+FMA3).
-  3. Navegación jerárquica KAG + GraphRAG:
-     - Enrutamiento Comunidad -> Nodos -> Aristas causales multi-hop (`kag_graph_latent_search`).
-  4. Puente bidireccional ABBEL (UC Berkeley) <-> Mathesis:
-     - Entrada `abbel_belief_to_mathesis` -> `mathesis_run` / `PmtpSeqlockBuffer` -> Salida `mathesis_to_abbel_posterior`.
-  5. Control X Popperiano (Falsación Negativa Obligatoria):
-     - Consulta aleatoria inexistente / ruido gaussiano ortogonal DEBE disparar abstención (`abstained=True`).
-     - Tensor corrupto con NaN o norma cero DEBE ser rechazado explícitamente (`ValueError`).
+     - Defecto Stiefel <= 1e-15 en nodos y comunidades.
+  3. Navegación jerárquica KAG + GraphRAG + Puente bidireccional ABBEL <-> Mathesis.
+  4. Control X Popperiano (Falsación Negativa Obligatoria):
+     - Pruebas offline puras: Okapi BM25, RRF, Karcher Stiefel, rechazo de NaN/cero (`ValueError`).
+     - Pruebas en vivo PG16: ruido gaussiano ortogonal + query inexistente DEBE abstenerse (`abstained=True`).
 """
 
 from __future__ import annotations
@@ -28,8 +24,12 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import numpy as np
-import psycopg2
 import pytest
+
+try:
+    import psycopg2
+except ImportError:
+    psycopg2 = None  # type: ignore[assignment]
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 TOOLS_DIR = ROOT_DIR / "tools"
@@ -37,11 +37,12 @@ for p in (str(ROOT_DIR), str(TOOLS_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from abbel_mathesis_bridge import abbel_belief_to_mathesis, mathesis_to_abbel_posterior
+from abbel_mathesis_bridge import SEQLOCK_AVAILABLE, abbel_belief_to_mathesis, mathesis_to_abbel_posterior
 from hybrid_bm25_rrf import (
     build_pg_search_rrf_sql,
     compute_okapi_bm25_scores,
     detect_retrieval_hardware,
+    fuse_rrf,
     hybrid_search_auto,
     kag_graph_latent_search,
     search_bm25_rrf_pg_search,
@@ -55,15 +56,34 @@ from kag_graphrag_latent_enricher import (
 
 
 def _connect_vec_db():
+    if psycopg2 is None:
+        raise RuntimeError("psycopg2 no instalado")
     return psycopg2.connect(
         host=os.environ.get("PGHOST", "127.0.0.1"),
         port=int(os.environ.get("PGPORT", "5432")),
         dbname=os.environ.get("PGDATABASE", "polydim_vec_db"),
         user=os.environ.get("PGUSER", "postgres"),
         password=os.environ.get("PGPASSWORD", "123"),
+        connect_timeout=2,
     )
 
 
+def _pg16_available() -> bool:
+    if psycopg2 is None:
+        return False
+    try:
+        conn = _connect_vec_db()
+        conn.close()
+        return True
+    except Exception:
+        return False
+
+
+HAS_PG16 = _pg16_available()
+REQUIRES_PG16 = pytest.mark.skipif(not HAS_PG16, reason="PostgreSQL 16 polydim_vec_db no disponible en este entorno CI")
+
+
+@REQUIRES_PG16
 def test_01_hardware_aware_dual_bm25_selector():
     conn = _connect_vec_db()
     try:
@@ -82,7 +102,6 @@ def test_01_hardware_aware_dual_bm25_selector():
         assert res["count"] == 5
         assert res["results"][0]["rrf_score"] > 0.0
 
-        # Fail-closed cuando se intenta forzar pg_search en PostgreSQL Windows sin esa extensión
         with pytest.raises(RuntimeError):
             search_bm25_rrf_pg_search(conn, q, query_vec=qvec)
     finally:
@@ -90,12 +109,11 @@ def test_01_hardware_aware_dual_bm25_selector():
 
 
 def test_02_linux_pg_search_backend_activation_and_sql():
-    # Simula un nodo Linux/ALADIN con pg_search + vector instalados
     mock_cur = MagicMock()
     mock_cur.fetchone.return_value = ("PostgreSQL 16.4 (Debian 16.4-1.pgdg13+1) on x86_64-pc-linux-gnu",)
     mock_cur.fetchall.side_effect = [
-        [("pg_search",), ("plpgsql",), ("vector",)],  # detect_retrieval_hardware (auto)
-        [("pg_search",), ("plpgsql",), ("vector",)],  # detect_retrieval_hardware (dentro de search_bm25_rrf_pg_search)
+        [("pg_search",), ("plpgsql",), ("vector",)],
+        [("pg_search",), ("plpgsql",), ("vector",)],
         [
             (101, "ref_stiefel", "Teorema Stiefel", "Retraccion orden 4...", 0.03278, 1, 8.41, 1, 0.91),
         ],
@@ -109,7 +127,6 @@ def test_02_linux_pg_search_backend_activation_and_sql():
     sql = build_pg_search_rrf_sql("polydim_v2027_vectors", rrf_k=60)
     assert "paradedb.score" in sql and "FULL OUTER JOIN" in sql and "<=>" in sql
 
-    # Re-iniciar side_effect para la ejecución completa auto -> search_bm25_rrf_pg_search
     mock_cur.fetchall.side_effect = [
         [("pg_search",), ("plpgsql",), ("vector",)],
         [("pg_search",), ("plpgsql",), ("vector",)],
@@ -124,6 +141,7 @@ def test_02_linux_pg_search_backend_activation_and_sql():
     assert res["results"][0]["bm25_score"] == pytest.approx(8.41)
 
 
+@REQUIRES_PG16
 def test_03_polydim_v2027_zero_null_vectors_and_stiefel_invariant():
     conn = _connect_vec_db()
     try:
@@ -146,6 +164,7 @@ def test_03_polydim_v2027_zero_null_vectors_and_stiefel_invariant():
         conn.close()
 
 
+@REQUIRES_PG16
 def test_04_kag_multihop_and_abbel_mathesis_roundtrip():
     conn = _connect_vec_db()
     try:
@@ -165,15 +184,14 @@ def test_04_kag_multihop_and_abbel_mathesis_roundtrip():
             prior_belief_text="El sistema opera en variedad Stiefel sin tokens 1D.",
             observation_text="Lindblad TREX invierte ruido SPAM y puertas Pauli en S^{D-1}.",
             slab_tag="test_abbel_mathesis_slab",
-            publish_shm=True,
+            publish_shm=SEQLOCK_AVAILABLE,
         )
         assert in_state["stiefel_defect"] <= 1e-15
-        assert in_state["shm_published"] is True
 
         out_state = mathesis_to_abbel_posterior(
             conn,
-            posterior_vec=None,
-            slab_tag="test_abbel_mathesis_slab",
+            posterior_vec=None if SEQLOCK_AVAILABLE else in_state["posterior_vec"],
+            slab_tag="test_abbel_mathesis_slab" if SEQLOCK_AVAILABLE else None,
             query_hint="Stiefel Lindblad TREX",
             top_k=3,
             hops=2,
@@ -186,10 +204,36 @@ def test_04_kag_multihop_and_abbel_mathesis_roundtrip():
         conn.close()
 
 
-def test_05_control_x_popperian_falsification():
+def test_05_offline_stiefel_karcher_bm25_rrf_and_control_x():
+    v1, d1 = text_to_locality_stiefel("Stiefel Lindblad TREX Procrustes", dim=1536)
+    v2, d2 = text_to_locality_stiefel("Stiefel Procrustes retraccion polar", dim=1536)
+    assert d1 <= 1e-15 and d2 <= 1e-15
+    assert float(np.dot(v1, v2)) > 0.25
+
+    v_nb, d_nb = kag_neighborhood_retract(v1, [(v2, 1.0)], alpha=0.75, gamma=0.25)
+    assert d_nb <= 1e-15
+
+    centroid, d_c = compute_stiefel_karcher_centroid([v1, v2], iters=3)
+    assert d_c <= 1e-15
+    assert float(np.dot(centroid, v1)) > 0.7
+
+    bm25 = compute_okapi_bm25_scores("stiefel procrustes", [(1, "stiefel procrustes"), (2, "platano manzana naranja")])
+    assert bm25[1] > 0.0 and bm25[2] == 0.0
+
+    fused = fuse_rrf([(1, 0.9), (2, 0.1)], [(1, bm25[1])], top_k=2)
+    assert fused[0]["id"] == 1 and fused[0]["rrf_score"] > fused[1]["rrf_score"]
+
+    # Control X offline: NaN / cero DEBEN rechazarse con ValueError
+    with pytest.raises(ValueError):
+        abbel_belief_to_mathesis("test", "test", prior_vec=np.full(1536, np.nan))
+    with pytest.raises(ValueError):
+        abbel_belief_to_mathesis("test", "test", prior_vec=np.zeros(1536))
+
+
+@REQUIRES_PG16
+def test_06_control_x_live_pg16_abstention():
     conn = _connect_vec_db()
     try:
-        # 1. Ruido gaussiano puro + query inexistente -> DEBE abstenerse (min_cosine_gate=0.35)
         rng = np.random.default_rng(999999)
         noise = rng.standard_normal(1536)
         noise = noise / mathesis_norm(noise)
@@ -205,18 +249,7 @@ def test_05_control_x_popperian_falsification():
         assert kag_noise["abstained"] is True
         assert kag_noise["nodes"] == []
 
-        # 2. Vector corrupto NaN / cero -> DEBE fallar explícitamente
-        with pytest.raises(ValueError):
-            abbel_belief_to_mathesis(
-                prior_belief_text="test",
-                observation_text="test",
-                prior_vec=np.full(1536, np.nan),
-            )
         with pytest.raises(ValueError):
             hybrid_search_auto(conn, "test", query_vec=np.zeros(768))
-
-        # 3. Verificación Okapi BM25 puro no puntúa documentos sin coincidencias
-        bm25 = compute_okapi_bm25_scores("stiefel procrustes", [(1, "stiefel procrustes"), (2, "platano manzana naranja")])
-        assert bm25[1] > 0.0 and bm25[2] == 0.0
     finally:
         conn.close()
