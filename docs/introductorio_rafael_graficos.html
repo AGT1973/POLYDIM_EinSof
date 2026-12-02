@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>POLYDIM — Guía Introductoria Visual (Rondas 1–10c)</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0a0f1c; color: #f1f5f9; line-height: 1.6; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 2rem 1.25rem; }
+    h1 { color: #00e5ff; font-size: 2rem; margin-bottom: 0.4rem; }
+    h2 { color: #10b981; margin-top: 2rem; }
+    .card { background: #121c30; border: 1px solid #334155; border-radius: 12px; padding: 1.25rem; margin: 1.25rem 0; }
+    img { width: 100%; border-radius: 8px; border: 1px solid #334155; margin-top: 0.75rem; }
+    pre { background: #020408; padding: 0.9rem; border-radius: 8px; overflow-x: auto; color: #10b981; border: 1px solid #1e293b; }
+    .muted { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Mini IAs Vectoriales ("Hormigas Digitales") — Guía Visual Introductoria</h1>
+    <p class="muted">Basada en la auditoría independiente de Rafael Loré (Kaggle Tesla T4, Rondas 1–10c, semilla 20261130) y pensada para alumnos y colegas sin experiencia previa en IA.</p>
+
+    <div class="card">
+      <h2>1. Ahorro Real en Memoria Compartida (Copias del Mismo Modelo)</h2>
+      <p>Cuando dos copias del mismo modelo comparten su memoria de trabajo en lugar de reescribir texto largo, envían <strong>76% a 81% menos tokens</strong> y responden <strong>55% más rápido</strong> con el mismo acierto.</p>
+      <img src="assets_intro_rafael/grafico1_ahorro_kv_shm.png" alt="Gráfico 1: Ahorro KV-SHM">
+    </div>
+
+    <div class="card">
+      <h2>2. Señal Entrenada y Motor Nativo Ultra-Rápido (0,31 ms)</h2>
+      <p>Una señal entrenada en precisión completa (<code>&lt;|mathesis|&gt;</code>) eleva el acierto de <strong>16,7% a 46,7%</strong> (con <strong>96,7%</strong> de formato válido), y el motor nativo Mathesis arranca en <strong>0,31 ms</strong>.</p>
+      <img src="assets_intro_rafael/grafico2_mathesis_y_disparador.png" alt="Gráfico 2: Mathesis y disparador">
+    </div>
+
+    <div class="card">
+      <h2>3. Transparencia Total: Qué Queda en Laboratorio</h2>
+      <p>Para cuidar a los alumnos, las técnicas experimentales que todavía pierden precisión (mezclar modelos distintos sin alinear o proyectar sin preservar escala) <strong>no</strong> se incluyen en las herramientas de uso diario.</p>
+      <img src="assets_intro_rafael/grafico3_limites_honestos.png" alt="Gráfico 3: Límites honestos">
+    </div>
+
+    <div class="card">
+      <h2>4. Cómo Bajarlo y Usarlo Hoy ($0 USD, Formato Estándar)</h2>
+      <pre>ollama run hf.co/Polydim-Einsof/einsof2-glm4-9b-stiefel-gguf:Q4_K_M</pre>
+      <p class="muted">O desde <code>standard_harness</code> para Claude Code, Codex CLI, OpenCode, Cline y 12 herramientas más: <code>python -m standard_harness.polydim_standard_cli serve --port 11435</code></p>
+    </div>
+  </div>
+</body>
+</html>
