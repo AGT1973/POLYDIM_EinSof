@@ -1349,3 +1349,21 @@ La literatura teórica predice la desaparición exponencial del gradiente en mod
 2. **Selección Espectral de Capas Intermedias (`PmtpMidLayerProcrustesSelector`):** Inspirado en LIFE-VLR (`arXiv:2611.39353v1`), optimiza el empalme residual sobre capas intermedias no colapsadas maximizando la fidelidad Procrustes contra anclas formales o multimodales.
 3. **Alineamiento Ortogonal de Operadores PSD No Etiquetados (`PmtpUnlabeledPsdProcrustes`):** Basado en Aëonixi (`Zenodo 24692900`), resuelve $\min_{\mathbf{Q} \in O(n)} \|\mathbf{K}_A - \mathbf{Q}\mathbf{K}_B\mathbf{Q}^T\|_F$ sobre matrices de Gram $\mathbf{K}_{\text{TREX}}$ invariante a permutaciones, logrando error $3.94 \times 10^{-14}$ y distancia Bures-Wasserstein $0.0$ con rechazo estricto de matrices no-PSD (Control X Popperiano, `tests/test_aladin_sota_20261201_phase2.py`, 7/7 PASS, Exit Code 0).
 4. **Convergencia Formal en Lean 4 y Silicio Cuántico:** Articula la estrategia de verificación sin Mathlib (OZIP/FZIP Lean 4.36.0), verificación de opcodes x86-64 (`CRISOL-MBA-x64`), tomografía cuántica sobre productos de Stiefel y la cota física de coherencia Heavy-Hex en `depth 513` sobre IBM Heron r2 (`arXiv:2611.34683v1`).
+
+---
+
+### Apéndice G: Cotas Empíricas Simétricas (Rondas 1–10c, Tesla T4) y Puente Estándar Zero-Custom-Loader (`standard_harness`)
+
+En cumplimiento del consenso `/deep-council` (**12/12 Opción A** + verificación Perplexity `sonar-pro`), se documentan con simetría los resultados confirmados y los límites negativos independientes (Rafael Loré, Kaggle Tesla T4, Rondas 1–10c, semilla `20261130`, commit `c3abf9c`):
+
+1. **Régimen Positivo Verificado:**
+   - **KV-cache SHM entre copias del mismo modelo:** Reduce tokens en el receptor en **76%–81%** y latencia en **55%** manteniendo exactitud en el *workload* evaluado (Rondas 4, 9b, 10).
+   - **Token disparador entrenado (`<|mathesis|>`):** Sube el acierto de **16,7% a 46,7%** con **96,7%** de formato válido (Ronda 10b3).
+   - **Runtime nativo Mathesis (`mthc.py`):** Defecto `~1e-15` con arranque en frío de **0,31 ms** sin dependencias (Ronda X2).
+2. **Límites Negativos (Acotación de Alcance):**
+   - **Hooks Stiefel sin entrenar:** Sin efecto (`83%` vs. `83%`, Rondas 9, 9b).
+   - **C2C cross-model sin ancla Procrustes (`bf16`):** Degrada de `55,0%` a `36,7%` frente a `78,3%` texto (Ronda 10c).
+   - **LoRA-Stiefel / OFT sin preservación de norma Frobenius:** Cae a `12%` / `2%` frente a `24%` QLoRA (Rondas 10, 10b3).
+3. **Puente Estándar Sin Cargadores Personalizados (`standard_harness`, `E:\SUITE@585b962`):**
+   - Empaquetado estándar en `safetensors` (`trust_remote_code=False`, `auto_map` eliminado) con escalado $\gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$ (ablación pareada contra QLoRA pendiente), auditoría binaria `GGUF` v2/v3 y pasarela universal para 16 harnesses.
+

@@ -491,16 +491,35 @@ El mayor obstáculo en QML es el desvanecimiento exponencial de gradientes en ci
 - **Operador Híbrido KAN + Lagrangiano Aumentado (`StiefelKANALMOperator`, `ID=71435`):** Combina activaciones locales tipo Kolmogorov-Arnold con optimización por Lagrangiano Aumentado $\mathcal{L}_\rho(W, \Lambda)$ y proyección polar final exacta (sin fuga de restricción, alineado con `ID=71438`).
 - **Control de Recuperación post-poda (`ID=71430`) y Validación en Silicio:** Verificado mediante `pytest -v E:\SUITE\tests\test_aladin_sota_20261201.py` (`4 passed in 4.89s`, `Exit Code 0`), incluyendo falsación con Control Negativo X gaussiano y rechazo de `NaN`/`Inf`.
 
-## 12. Integración SOTA ALADIN (01/12/2026): Dinámica Latente Rectificada, Procrustes en Capas Intermedias e Isometría Bures-Wasserstein
+## 13. Integración SOTA ALADIN (01/12/2026): Dinámica Latente Rectificada, Procrustes en Capas Intermedias e Isometría Bures-Wasserstein
 
 Como resultado de la vigilancia multipolar continua de ALADIN (`sota_intelligence_feed`), se incorporaron en `pmtp/pmtp_sota_operators.py` y `pmtp_mlm_orchestrator.py` (Fase 6) tres operadores de producción validados en silicio con falsación Popperiana Control X (`tests/test_aladin_sota_20261201_phase2.py`, 7/7 PASS, Exit Code 0):
 
 1. **Estabilización Multi-Bucle en $\mathrm{St}(k, D)$ (`PmtpRectifiedLatentDynamics`, RLD `arXiv:2611.37814v1` + StepJEPA `arXiv:2611.40377v1`):**
    - Proyección al espacio tangente $T_{\mathbf{W}}\mathrm{St}(k, D)$, rectificación EMA del residuo, atenuación por profundidad $\gamma(t) = \gamma_0/(1+\lambda t)$ y recorte geodésico de norma antes de la retracción polar orden 4.
-   - Evita el colapso por *overthinking* en enjambres MLM manteniendo un defecto Stiefel $\le 7.77 	imes 10^{-16}$ incluso ante impulsos hostiles $50	imes$.
+   - Evita el colapso por *overthinking* en enjambres MLM manteniendo un defecto Stiefel $\le 7.77 \times 10^{-16}$ incluso ante impulsos hostiles $50\times$.
 2. **Selector de Capas Intermedias (`PmtpMidLayerProcrustesSelector`, LIFE-VLR `arXiv:2611.39353v1`):**
    - Evalúa estados intermedios del decodificador mediante Procrustes ortogonal excluyendo capas finales colapsadas hacia texto discreto, optimizando la extracción de `PMTP_Projectors`.
 3. **Isometría PSD Invariante a Permutaciones (`PmtpUnlabeledPsdProcrustes`, Aëonixi `Zenodo 24692900`):**
-   - Alinea matrices de Gram semidefinidas positivas ($\mathbf{K}_{	ext{TREX}}$ de grafos AML sin etiquetado canónico de nodos) bajo permutaciones y rotaciones arbitrarias en $O(n)$, alcanzando error de Frobenius $3.94 	imes 10^{-14}$ y distancia Bures-Wasserstein $0.0$, con rechazo *fail-closed* ante matrices no-PSD.
+   - Alinea matrices de Gram semidefinidas positivas ($\mathbf{K}_{\text{TREX}}$ de grafos AML sin etiquetado canónico de nodos) bajo permutaciones y rotaciones arbitrarias en $O(n)$, alcanzando error de Frobenius $3.94 \times 10^{-14}$ y distancia Bures-Wasserstein $0.0$, con rechazo *fail-closed* ante matrices no-PSD.
 4. **Respaldo Formal Lean 4 & Hardware Cuántico:**
    - Integración conceptual con *OZIP/FZIP* (Lean 4.36.0 sin Mathlib, `Zenodo 24649271`), unicidad de Kruskal en Lean 4 (`Zenodo 24720489`), *CRISOL-MBA-x64* (`Zenodo 24476602` para verificación de opcodes x86-64 de `mthc.py`), tomografía de peines cuánticos en variedad de Stiefel y referencia de límite de coherencia `depth 513` en IBM Heron r2 (`arXiv:2611.34683v1`).
+
+---
+
+## 14. Auditoría Empírica Independiente (Rondas 1–10c, Tesla T4) y Puente Estándar Zero-Custom-Loader (`standard_harness`)
+
+Siguiendo el consenso unánime del `/deep-council` (**12/12 Opción A**, verificación hostil Perplexity `sonar-pro`), se incorporan con igual rigor los resultados reproducidos y los límites negativos medidos en Kaggle Tesla T4 (Rafael Loré, Rondas 1–10c, semilla `20261130`, commit `c3abf9c`, IC 95% bootstrap):
+
+- **Resultados Positivos Confirmados:**
+  1. **KV-cache en memoria compartida entre copias del mismo modelo:** Misma exactitud con **76% a 81% menos tokens en el receptor** y **55% menos latencia** en ese *workload* (Rondas 4, 9b y 10). *Acotación:* Aplica estrictamente a copias del mismo modelo/arquitectura (consistente con la literatura *DroidSpeak* de reuso de KV prefill).
+  2. **Token disparador entrenado (`<|mathesis|>`):** Eleva el acierto de **16,7% a 46,7%** con **96,7%** de formato válido (Ronda 10b3).
+  3. **Runtime nativo Mathesis (`mthc.py`):** Resultado exacto (`~1e-15`), arranque en frío de **0,31 ms** sin dependencias externas (Ronda X2).
+- **Límites Negativos y Restricciones de Alcance:**
+  1. **Hooks Stiefel sin entrenar:** No producen ganancia por sí solos (`83%` con y sin hook, Rondas 9 y 9b).
+  2. **Fusión cross-model (`C2C bf16` sin ancla Procrustes entrenada):** Degrada la exactitud del receptor de `55,0%` a `36,7%` frente a `78,3%` por texto (Ronda 10c). Queda restringido hasta validar alineamiento ortogonal Procrustes entrenado.
+  3. **Fine-tuning LoRA-Stiefel / OFT sin preservación de escala:** La retracción ingenua sin preservar la norma de Frobenius cae a `12%` / `2%` frente a `24%` de QLoRA (Rondas 10 y 10b3).
+- **Remediación de Despliegue Universal (`standard_harness`, commit `585b962`):**
+  - `standard_model_packager.py`: Horneado de adaptadores LoRA en `safetensors` estándar (`trust_remote_code=False`, eliminación de `auto_map`) con escalado de energía Frobenius $\mathbf{W}_{\text{final}} = \gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$ (`||W||_F` preservada a `<= 1e-12`, defecto Stiefel FP64 `<= 1e-15`; sujeto a ablación pareada contra QLoRA para reclamar paridad de ajuste fino) + auditoría binaria `GGUF` v2/v3.
+  - `universal_harness_gateway.py`: Pasarela HTTP stdlib (OpenAI Chat/Responses, Anthropic Messages/SSE, Ollama nativo) y configuraciones para 16 harnesses estándar (`Ollama`, `Claude Code`, `Codex CLI`, `OpenCode`, `Cline`, `Copilot CLI`, etc.).
+

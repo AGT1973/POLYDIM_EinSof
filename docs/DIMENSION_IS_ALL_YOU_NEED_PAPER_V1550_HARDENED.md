@@ -598,3 +598,19 @@ Evaluated on complex illicit transaction typologies (smurfing, circular layering
 #### 7.5.4 Editorial Screening and Formal Verification Milestones
 - **JST Jxiv Confirmation:** Manuscript 7316 (*"Dimension Is All You Need"*) was formally received and entered the editorial screening queue at the Japan Science and Technology Agency (JST) Jxiv server.
 - **Lean 4 Advent of Proof 2026:** Formalization of the Order-4 Stiefel polar retraction and compensated Neumaier summation bounds is actively participating in the LeanProver Community challenge on Zulip throughout December 2026.
+
+### 7.6 Symmetric Empirical Bounds (Kaggle T4 Rounds 1–10c) & Zero-Custom-Loader Standard Bridge (`standard_harness`)
+
+Per the unanimous `/deep-council` consensus (**12/12 Option A**, audited against Perplexity `sonar-pro`), we explicitly bound our claims using independent Kaggle Tesla T4 reproduction telemetry (Rafael Loré, Rounds 1–10c, seed `20261130`, commit `c3abf9c`, 95% bootstrap CI):
+
+1. **Confirmed Positive Regime:**
+   - **Same-model KV-cache shared memory:** Preserves accuracy while cutting receiver input/prefill tokens by **76%–81%** and latency by **55%** on the evaluated workload (Rounds 4, 9b, 10), consistent with same-architecture KV-reuse literature (*DroidSpeak*).
+   - **Trained trigger token (`<|mathesis|>`):** Improves accuracy from **16.7% to 46.7%** with **96.7%** valid output formatting (Round 10b3).
+   - **Native Mathesis runtime (`mthc.py`):** Exact Stiefel defect (`~1e-15`) with **0.31 ms** cold start and zero external dependencies (Round X2).
+2. **Confirmed Negative Bounds (Explicit Scope Restrictions):**
+   - **Untrained Stiefel residual hooks:** Yield no measurable accuracy gain (`83%` with vs. `83%` without, Rounds 9, 9b).
+   - **Unaligned cross-model C2C (`bf16` fuser):** Degrades receiver accuracy from `55.0%` to `36.7%` vs. `78.3%` plain text (Round 10c). Cross-model claims are strictly withheld until orthogonal Procrustes anchor alignment is trained and validated.
+   - **Naive Stiefel LoRA / OFT without Frobenius scale preservation:** Collapses to `12%` / `2%` vs. `24%` QLoRA (Rounds 10, 10b3).
+3. **Zero-Custom-Loader Standard Deployment (`standard_harness`, `E:\SUITE@585b962`):**
+   - `bake_stiefel_safetensors` and `merge_peft_safetensors_dir` strip `auto_map` and enforce Frobenius energy-preserving polar retraction ($\mathbf{W}_{\text{final}} = \gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$, `trust_remote_code=False`; matched QLoRA fine-tuning ablation remains future work), paired with binary `GGUF` v2/v3 auditing and a multi-protocol HTTP gateway for 16 standard agentic harnesses.
+
