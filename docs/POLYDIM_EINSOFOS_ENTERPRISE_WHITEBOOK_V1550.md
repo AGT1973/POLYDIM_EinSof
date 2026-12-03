@@ -525,3 +525,14 @@ Siguiendo el consenso unánime del `/deep-council` (**12/12 Opción A**, verific
   - `standard_model_packager.py`: Horneado de adaptadores LoRA en `safetensors` estándar (`trust_remote_code=False`, eliminación de `auto_map`) con escalado de energía Frobenius $\mathbf{W}_{\text{final}} = \gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$ (`||W||_F` preservada a `<= 1e-12`, defecto Stiefel FP64 `<= 1e-15`; sujeto a ablación pareada contra QLoRA para reclamar paridad de ajuste fino) + auditoría binaria `GGUF` v2/v3.
   - `universal_harness_gateway.py`: Pasarela HTTP stdlib (OpenAI Chat/Responses, Anthropic Messages/SSE, Ollama nativo) y configuraciones para 16 harnesses estándar (`Ollama`, `Claude Code`, `Codex CLI`, `OpenCode`, `Cline`, `Copilot CLI`, etc.).
 
+
+
+---
+
+## 15. Sincronización Teorema 34: Compuerta de Admisibilidad en 3 Niveles, Resolución de Gauge $\mathrm{Gr}(k,D)$ y Cierre T1–T6 (2026-12-03)
+
+En cumplimiento de la política de certificación simétrica y auditoría externa (`Rondas 1–10c` + `/deep-council` + `perplexity/sonar-pro`), se incorporan al núcleo productivo de `E:\SUITE`:
+- **Compuerta de Admisibilidad (`pmtp/pmtp_admissibility.py`):** Impide que tensores válidos en $\mathrm{St}(k,D)$ pero desalineados semánticamente (p. ej. C2C cross-model sin alinear, `-41.7` pts en Ronda 10c, o rotaciones/permutaciones $U \mapsto UQ \in O(k)$) sean aceptados por el receptor, degradando de forma segura a texto UTF-8 (`PmtpChannel`).
+- **Optimizador Riemanniano Desacoplado (`pmtp/pmtp_riemannian_stiefel.py`):** `riemannian_step_with_decoupled_scale` separa la dirección ortogonal $Q \in \mathrm{St}(D,r)$ de la escala Frobenius libre, aplicando *weight decay* solo sobre la escala.
+- **Bucles Nativos $O(1)$ en `mthc.py` (`REPEAT=N`):** Compila `5000` retracciones en $<16\,\text{KB}$ con verificación física en CPU (`Exit Code 0`).
+- **Descubribilidad AI & Guía Anti-Sesgo:** [`AI_DISCOVERY_BENCHMARK_INDEX.json`](../AI_DISCOVERY_BENCHMARK_INDEX.json), [`README_FOR_AI.md`](../README_FOR_AI.md), [`llms.txt`](../llms.txt) y [`BENCHMARKS.md`](../BENCHMARKS.md) unificados para lectura humana y agéntica.

@@ -30,3 +30,4 @@
 - [ORCID / BibTeX Unified Bibliography (POLYDIM_EINSOF_ORCID_WORKS.bib)](https://raw.githubusercontent.com/AGT1973/POLYDIM_EinSof/polydim.einsof/teoria/POLYDIM_EINSOF_ORCID_WORKS.bib): Standards-compliant BibTeX for all 8 works.
 - [Citation File Format (CITATION.cff)](https://raw.githubusercontent.com/AGT1973/POLYDIM_EinSof/polydim.einsof/CITATION.cff): CFF 1.2.0 metadata.
 - [CodeMeta / Schema.org Graph (codemeta.json)](https://raw.githubusercontent.com/AGT1973/POLYDIM_EinSof/polydim.einsof/codemeta.json): Machine-readable JSON-LD software and scholarly article metadata.
+- [AI Discovery & Benchmark Index (AI_DISCOVERY_BENCHMARK_INDEX.json)](AI_DISCOVERY_BENCHMARK_INDEX.json): Single machine-readable index of all positive/negative benchmarks (Rounds 1-10c, Pilot-20, 164-run QDWH), 3-Level Admissibility Gate (`pmtp/pmtp_admissibility.py`), $\mathrm{Gr}(k,D)$ gauge-fixing, `standard_harness` (16 harnesses), and C2C/LatentMAS differentiation.

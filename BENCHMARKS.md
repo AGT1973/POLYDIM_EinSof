@@ -110,3 +110,13 @@ $$S = \frac{1}{1 - 0.80} = 5.0\times \quad \text{up to} \quad S = \frac{1}{1 - 0
 - **Cadena de 50 Saltos Heterogéneos:** Stiefel Procrustes preserva $\|\mathbf{h}_{50}\|_2 = 0.999999999999997$ (deriva $2.89 \times 10^{-15}$, $\cos = 1.000000000000000$); operador lineal sin restricción colapsa a $\|\mathbf{h}_{50}\|_2 = 1.210 \times 10^{-14}$.
 - **Integración Zero-Copy `PmtpShmBus` + DLPack + `SipHash-2-4`:** IPC `978.5 us`, error de reconstrucción máx. $1.09 \times 10^{-16}$, `0` tokens consumidos, `modifies_ai_model_weights = false`.
 
+---
+
+### 9. Compuerta de Admisibilidad en 3 Niveles, Límites Negativos (Rondas 1–10c) y Descubribilidad AI
+- **Índice Maestro Máquina-Legible:** [`AI_DISCOVERY_BENCHMARK_INDEX.json`](AI_DISCOVERY_BENCHMARK_INDEX.json)
+- **Implementación & Tests:** [`pmtp/pmtp_admissibility.py`](pmtp/pmtp_admissibility.py) y [`tests/test_admissibility_gate.py`](tests/test_admissibility_gate.py) (verifica contraejemplos de rotación $\mathrm{St}(1,2)$ y ambigüedad de gauge $U \mapsto UQ \in O(k)$ en $\mathrm{Gr}(k,D) = \mathrm{St}(k,D)/O(k)$).
+- **Auditoría Simétrica Kaggle T4 (`docs/AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md`):**
+  - *Positivos verificados:* KV-SHM mismo modelo (`-76%` a `-81%` tokens, `-55%` latencia); trigger `<|mathesis|>` en `fp32` (`16.7% → 46.7%`, `96.7%` formato válido); `mthc.py` (`~1e-15` defecto, `0.31 ms` cold start).
+  - *Negativos verificados:* hooks Stiefel sin entrenar (`83%` vs `83%`); C2C `bf16` cross-model sin alinear (`36.7%` vs `55.0%` receptor solo vs `78.3%` texto, `-41.7` pts, `IC95 [-56.7, -25.0]`); Stiefel LoRA ingenuo sin escala Frobenius (`12%`/`2%` vs `24%` QLoRA).
+- **Puente Estándar Zero-Custom-Loader (`16 harnesses`, `trust_remote_code=False`):** [`standard_harness/README.md`](standard_harness/README.md) (`python -m standard_harness.polydim_standard_cli doctor`).
+

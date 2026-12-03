@@ -186,3 +186,41 @@ class PmtpRiemannianStiefel:
         gram = np.dot(W.T, W)
         eye = np.eye(r, dtype=np.float64)
         return float(np.max(np.abs(gram - eye)))
+
+    @classmethod
+    def riemannian_step_with_decoupled_scale(
+        cls,
+        Q: np.ndarray,
+        scale: np.ndarray,
+        grad_Q: np.ndarray,
+        grad_scale: np.ndarray,
+        momentum_Q: np.ndarray,
+        lr_Q: float = 1e-3,
+        lr_scale: float = 1e-3,
+        beta1: float = 0.9,
+        weight_decay_scale: float = 1e-2,
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, str]:
+        """
+        Paso Riemanniano desacoplado (Remediación T2 de Rondas 10/10b3 + Perplexity sonar-pro):
+        - Mantiene dirección Q in St(D, r) sin aplicar weight decay sobre Q (evita expulsión de variedad).
+        - Aplica weight decay AdamW exclusivamente sobre el factor de escala libre `scale`.
+        - Proyecta grad_Q al espacio tangente T_Q St(D, r), actualiza momento con transporte paralelo
+          al nuevo punto retraído R_Q y preserva ortogonalidad a nivel de máquina.
+        """
+        if Q.shape != grad_Q.shape or Q.shape != momentum_Q.shape:
+            raise ValueError("Q, grad_Q y momentum_Q deben tener la misma forma (D, r)")
+
+        # 1. Proyección tangente euclídea Pi_TQ(grad_Q) y actualización de momento en T_Q
+        g_tan = cls.project_tangent(Q, grad_Q)
+        m_cur = beta1 * cls.project_tangent(Q, momentum_Q) + (1.0 - beta1) * g_tan
+
+        # 2. Retracción adaptativa Cayley-Woodbury / QR sobre St(D, r) (sin weight decay en Q)
+        Q_next, solver_tag = cls.adaptive_retraction(Q, -m_cur, alpha=lr_Q)
+
+        # 3. Transporte paralelo aproximado del momento al nuevo espacio tangente T_{Q_next} St(D, r)
+        m_transported = cls.project_tangent(Q_next, m_cur)
+
+        # 4. Actualización con weight decay desacoplado SOLO sobre la escala Frobenius libre
+        scale_next = scale * (1.0 - lr_scale * weight_decay_scale) - lr_scale * grad_scale
+
+        return Q_next, scale_next, m_transported, solver_tag

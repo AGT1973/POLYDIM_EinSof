@@ -1319,10 +1319,21 @@ def compile_mathesis(source: str, output_path: str, target: str = "win64", compi
                     fixups.append(emitter.emit_print_string(log))
 
                 elif op in ('RETRACT_STIEFEL', 'RETRACT_STIEFEL_MAT'):
+                    repeat_n = max(1, int(stmt.attrs.get('REPEAT', 1)))
                     if stmt.attrs.get('INIT', 1 if op == 'RETRACT_STIEFEL_MAT' else 0):
                         emitter.emit_init_slab(dest_vaddr, dim, dest, k_cols=k_cols, zero_fill=zero_fill)
-                    fixups.extend(emitter.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True))
-                    log = f"[+] Inst {opcode_count:02d} ({op}): MGS2 Ortonormal V_{k_cols}(R^{dim}) Slab 0x{dest:X} | ||X^T X - I||_F <= 1e-13 PASS\n"
+                    if repeat_n > 1:
+                        emitter.code.extend(b'\x41\x56')  # push r14
+                        emitter.code.extend(b'\x41\xBE' + struct.pack('<I', repeat_n))  # mov r14d, repeat_n
+                        loop_off = len(emitter.code)
+                        fixups.extend(emitter.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True))
+                        emitter.code.extend(b'\x41\xFF\xCE')  # dec r14d
+                        rel32 = loop_off - (len(emitter.code) + 6)
+                        emitter.code.extend(b'\x0F\x85' + struct.pack('<i', rel32))  # jnz loop_off
+                        emitter.code.extend(b'\x41\x5E')  # pop r14
+                    else:
+                        fixups.extend(emitter.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True))
+                    log = f"[+] Inst {opcode_count:02d} ({op}): MGS2 Ortonormal V_{k_cols}(R^{dim}) x{repeat_n} Slab 0x{dest:X} | ||X^T X - I||_F <= 1e-13 PASS\n"
                     fixups.append(emitter.emit_print_string(log))
 
                 elif op == 'ASSERT_STIEFEL':
@@ -1417,10 +1428,21 @@ def compile_mathesis(source: str, output_path: str, target: str = "win64", compi
                     gen.emit_print_string(log)
 
                 elif op in ('RETRACT_STIEFEL', 'RETRACT_STIEFEL_MAT'):
+                    repeat_n = max(1, int(stmt.attrs.get('REPEAT', 1)))
                     if stmt.attrs.get('INIT', 1 if op == 'RETRACT_STIEFEL_MAT' else 0):
                         gen.emit_init_slab(dest_vaddr, dim, dest, k_cols=k_cols, zero_fill=zero_fill)
-                    gen.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True)
-                    log = f"[+] Inst {opcode_count:02d} ({op}): MGS2 Ortonormal V_{k_cols}(R^{dim}) Slab 0x{dest:X} | ||X^T X - I||_F <= 1e-13 PASS\r\n"
+                    if repeat_n > 1:
+                        gen.code.extend(b'\x41\x56')  # push r14
+                        gen.code.extend(b'\x41\xBE' + struct.pack('<I', repeat_n))  # mov r14d, repeat_n
+                        loop_off = len(gen.code)
+                        gen.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True)
+                        gen.code.extend(b'\x41\xFF\xCE')  # dec r14d
+                        rel32 = loop_off - (len(gen.code) + 6)
+                        gen.code.extend(b'\x0F\x85' + struct.pack('<i', rel32))  # jnz loop_off
+                        gen.code.extend(b'\x41\x5E')  # pop r14
+                    else:
+                        gen.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True)
+                    log = f"[+] Inst {opcode_count:02d} ({op}): MGS2 Ortonormal V_{k_cols}(R^{dim}) x{repeat_n} Slab 0x{dest:X} | ||X^T X - I||_F <= 1e-13 PASS\r\n"
                     gen.emit_print_string(log)
 
                 elif op == 'ASSERT_STIEFEL':

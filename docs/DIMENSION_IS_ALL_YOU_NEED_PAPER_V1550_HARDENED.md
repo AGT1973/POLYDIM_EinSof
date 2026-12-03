@@ -616,3 +616,14 @@ Per the unanimous `/deep-council` consensus (**12/12 Option A**, audited against
 3. **Zero-Custom-Loader Standard Deployment (`standard_harness`, `E:\SUITE@585b962`):**
    - `bake_stiefel_safetensors` and `merge_peft_safetensors_dir` strip `auto_map` and enforce Frobenius energy-preserving polar retraction ($\mathbf{W}_{\text{final}} = \gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$, `trust_remote_code=False`; matched QLoRA fine-tuning ablation remains future work), paired with binary `GGUF` v2/v3 auditing and a multi-protocol HTTP gateway for 16 standard agentic harnesses.
 
+
+
+---
+
+### 7.7 Formal 3-Level Admissibility Gate, Grassmannian Gauge-Fixing ($\mathrm{Gr}(k,D)$), and Native Loop/Riemannian Hardening (Theorem 34)
+
+Following external reproduction audits (Rounds 1–10c) and hostile mathematical review (`perplexity/sonar-pro`), POLYDIM formalizes **Theorem 34** ([`teoria/TEOREMA_34_ADMISIBILIDAD_GAUGE_GRASSMANN.md`](../teoria/TEOREMA_34_ADMISIBILIDAD_GAUGE_GRASSMANN.md)) and ships three verified architectural upgrades:
+1. **3-Level Admissibility Gate (`pmtp/pmtp_admissibility.py`):** Explicitly decouples `.mth` compilability ($\text{Gate 1}$) and Stiefel validity $R(X)\in\mathrm{St}(k,D)$ ($\text{Gate 2}$) from receiver-side semantic preservation ($\text{Gate 3}$), resolving $O(k)$ gauge ambiguity ($U \mapsto UQ$) via `canonical_gauge_fix` (`basis_fixed`) or Grassmann quotient evaluation $\mathrm{Gr}(k,D) = \mathrm{St}(k,D)/O(k)$ (`grassmann_quotient`). Verified against $\mathrm{St}(1,2)$ and $O(k)$ counterexamples in `tests/test_admissibility_gate.py`.
+2. **Decoupled Riemannian Optimization (`pmtp/pmtp_riemannian_stiefel.py`):** `riemannian_step_with_decoupled_scale` restricts AdamW weight decay strictly to unconstrained Frobenius scale factors while transporting tangent momentum across Cayley-Woodbury/QR retractions on $\mathrm{St}(D,r)$.
+3. **Native $O(1)$ Loop Compilation (`mthc.py`):** `REPEAT=N` compiles $N=5000$ Stiefel retractions into a $<16\,\text{KB}$ native PE32+/ELF64 binary with hardware-verified `Exit Code 0` (`tests/test_riemannian_and_mthc_loop.py`), eliminating flat ELF unrolling failures.
+4. **Machine-Readable AI Discovery:** All positive/negative benchmarks, counterexamples, and C2C/LatentMAS boundaries are indexed in [`AI_DISCOVERY_BENCHMARK_INDEX.json`](../AI_DISCOVERY_BENCHMARK_INDEX.json).

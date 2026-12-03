@@ -6,6 +6,7 @@ from .pmtp_types import PmtpCompactHeader, HEADER_COMPACT_SIZE
 from .pmtp_shm_bus import PmtpShmBus
 from .pmtp_stiefel import PmtpStiefelAdapter
 from .pmtp_procrustes import PmtpOrthogonalProcrustes
+from .pmtp_admissibility import PmtpAdmissibilityGate, AdmissibilityVerdict
 from .pmtp_decoder import PmtpHypothesisEncoder, PmtpHypothesisDecoder, PmtpCausalDAGReasoner
 from .pmtp_channel import PmtpChannel
 from .pmtp_security import (
@@ -53,6 +54,8 @@ __all__ = [
     "PmtpStiefelAdapter",
     "StiefelAdapter",
     "PmtpOrthogonalProcrustes",
+    "PmtpAdmissibilityGate",
+    "AdmissibilityVerdict",
     "ProcrustesAligner",
     "PmtpProcrustesAligner",
     "PmtpHypothesisEncoder",

@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0.0",
+  "project": "POLYDIM-EinsofOS",
+  "author": {
+    "name": "Ariel H. García Traba",
+    "orcid": "0009-0001-2787-6067",
+    "contact": "polydim.einsof@gmail.com"
+  },
+  "purpose": "Single machine-readable entry point for external AI auditors (Claude, GPT, Gemini, DeepSeek, Qwen, Perplexity) to locate every verified implementation, positive benchmark, negative empirical bound, counterexample, and reproducible harness.",
+  "core_modules": {
+    "stiefel_adapter": "pmtp/pmtp_stiefel.py",
+    "procrustes_and_grassmann": "pmtp/pmtp_procrustes.py",
+    "admissibility_gate_3level": "pmtp/pmtp_admissibility.py",
+    "riemannian_decoupled_scale_step": "pmtp/pmtp_riemannian_stiefel.py",
+    "mthc_native_repeat_loop": "mthc.py",
+    "shm_bus": "pmtp/pmtp_shm_bus.py",
+    "utf8_fallback_channel": "pmtp/pmtp_channel.py",
+    "universal_16_harnesses": "standard_harness/universal_harness_gateway.py",
+    "standard_cli": "standard_harness/polydim_standard_cli.py"
+  },
+  "verified_positive_benchmarks": {
+    "pilot20_humanevalplus_cerebras": {
+      "script": "benchmarks/run_pilot20_humanevalplus_abcd.py",
+      "raw_json": "benchmarks/PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json",
+      "summary": "Arm C (QDWH+PMTP): 80.0% Pass@1 (16/20), 17,382 tok vs Arm A 1D text: 65.0% (13/20), 65,903 tok"
+    },
+    "ablation_164_qdwh_shm": {
+      "script": "benchmarks/humaneval_plus_ablation_164_real.py",
+      "raw_json": "benchmarks/humaneval_plus_ablation_164_real.json",
+      "summary": "164/164 QDWH+MAC Exit Code 0; 10-hop orthogonal defect 8.88e-16 (max 1.33e-15) vs affine 8.27e3 collapse"
+    },
+    "dimensional_matrix_d2048_to_d8192": {
+      "script": "benchmarks/benchmark_matriz_con_vs_sin_pmtp.py",
+      "raw_json": "benchmarks/benchmark_matriz_con_vs_sin_pmtp.json",
+      "summary": "14.8x to 19.0x IPC speedup; Stiefel defect 4.44e-16 to 6.66e-16"
+    },
+    "procrustes_anchor_handshake": {
+      "script": "benchmarks/benchmark_procrustes_anchor_handshake.py",
+      "raw_json": "benchmarks/benchmark_procrustes_anchor_handshake.json",
+      "summary": "<50ms handshake up to D=5120; 50-hop heterogeneous chain norm 0.999999999999997 vs affine collapse 1.210e-14"
+    },
+    "kaggle_t4_rounds_1_to_10c_positive": {
+      "doc": "docs/AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md",
+      "same_model_kv_shm": "-76% to -81% receiver tokens, -55% latency at parity",
+      "trained_mathesis_trigger_fp32": "16.7% -> 46.7% accuracy, 96.7% valid format",
+      "mthc_native_compiler": "~1e-15 defect, 0.31 ms cold start"
+    }
+  },
+  "verified_negative_bounds_and_counterexamples": {
+    "doc": "docs/AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md",
+    "untrained_stiefel_hooks": "83% vs 83% (no gain without training)",
+    "unaligned_bf16_c2c_gsm8k_60": "36.7% [25.0-48.3] vs 55.0% [41.7-66.7] receiver-only vs 78.3% [68.3-88.3] text (-41.7 pts, IC95 [-56.7, -25.0])",
+    "naive_stiefel_lora_without_frobenius_scale": "12% / 2% vs 24% QLoRA",
+    "formal_counterexamples_tested": {
+      "test_file": "tests/test_admissibility_gate.py",
+      "st12_rotation": "Orthogonality in St(1,2) does not imply semantic preservation; rejected by Gate 3 (basis_fixed)",
+      "ok_gauge_ambiguity": "U -> UQ (Q in O(k)) swaps basis coordinates; rejected in basis_fixed, admitted in Gr(k,D)=St(k,D)/O(k)"
+    }
+  },
+  "prior_art_differentiation": [
+    "Cache-to-Cache (C2C): cross-model latent cache transfer; POLYDIM adds 3-level Admissibility Gate + St(k,D)/Gr(k,D) gauge resolution.",
+    "LatentMAS: multi-agent latent reasoning; POLYDIM adds deterministic .mth compilation, PmtpShmBus SipHash-2-4 IPC, and 16-harness trust_remote_code=False deployment."
+  ],
+  "reproduce_in_one_command": [
+    "pytest -q tests/test_admissibility_gate.py tests/test_riemannian_and_mthc_loop.py tests/test_bm25_kag_abbel_mathesis.py",
+    "pytest -q tests/test_channel_fallback.py tests/test_procrustes_anchor_handshake.py",
+    "python -m standard_harness.polydim_standard_cli doctor"
+  ]
+}

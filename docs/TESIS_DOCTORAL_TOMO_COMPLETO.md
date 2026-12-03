@@ -1383,3 +1383,14 @@ La denominación tradicional *MLM (Micro Language Model)* resulta imprecisa para
    La traducción hacia lenguaje humano ocurre únicamente en la frontera externa (cuando interactúa un usuario o un *harness* 1D como Ollama, Claude Code, Codex CLI, OpenCode, Cline o Terminal) mediante modelos estándar en `GGUF` o `safetensors` (`trust_remote_code=False`).
 
 
+
+
+---
+
+## Anexo Teorema 34 (2026-12-03): Compuerta de Admisibilidad en 3 Niveles, Cociente de Grassmann $\mathrm{Gr}(k,D)$ y Remediación T1–T6
+
+Integrando la deliberación `/deep-council` (consenso `10/13 = 76.92%`), la auditoría empírica simétrica `Rondas 1–10c` (Kaggle T4) y la verificación hostil de `perplexity/sonar-pro`, se formaliza el **Teorema 34** ([`teoria/TEOREMA_34_ADMISIBILIDAD_GAUGE_GRASSMANN.md`](../teoria/TEOREMA_34_ADMISIBILIDAD_GAUGE_GRASSMANN.md)):
+1. **Separación de Compuertas (`pmtp/pmtp_admissibility.py`):** Compilabilidad `.mth` ($\text{Gate 1}$) $\land$ pertenencia a $\mathrm{St}(k,D)$ ($\text{Gate 2}$) $\not\Rightarrow$ preservación semántica en receptor ($\text{Gate 3}$). Se incorporan como contraejemplos formales verificados en `tests/test_admissibility_gate.py` la rotación $\mathrm{St}(1,2)$ y la ambigüedad de gauge $U \mapsto UQ$ ($Q \in O(k)$), resuelta mediante `basis_fixed` o proyección al cociente $\mathrm{Gr}(k,D) = \mathrm{St}(k,D)/O(k)$.
+2. **Desacoplamiento Riemanniano (`pmtp/pmtp_riemannian_stiefel.py`):** `riemannian_step_with_decoupled_scale` aplica *weight decay* solo a la escala Frobenius libre y transporta el momento tangente tras cada retracción Cayley-Woodbury/QR.
+3. **Bucle Nativo $O(1)$ en `mthc.py`:** `REPEAT=N` ejecuta hasta $5000+$ retracciones Stiefel en binario PE32+/ELF64 $<16\,\text{KB}$ (`tests/test_riemannian_and_mthc_loop.py`, `13 passed in 14.56s`, `Exit Code 0`).
+4. **Descubribilidad Universal AI:** Índice maestro [`AI_DISCOVERY_BENCHMARK_INDEX.json`](../AI_DISCOVERY_BENCHMARK_INDEX.json) enlazado desde `llms.txt`, `BENCHMARKS.md` y `README_FOR_AI.md`.
