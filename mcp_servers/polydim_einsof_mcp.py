@@ -212,18 +212,42 @@ TOOLS = [
     },
     {
         "name": "ask_student_api_pool",
-        "description": "Ejecuta inferencia usando API Keys gratuitas de alumnos/carrusel (Google AI Studio gemini-3.8-flash, Groq, Cerebras, OpenRouter) sin OAuth de navegador. Rota automaticamente ante 429.",
+        "description": "Ejecuta inferencia usando API Keys gratuitas de alumnos/carrusel (Google AI Studio gemini-3.8-flash/gemini-3.5-flash-lite, Groq, Cerebras, OpenRouter) sin OAuth de navegador. Rota automaticamente ante 429/503.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "prompt": {"type": "string", "description": "Consulta tecnica, educativa o de codigo."},
                 "provider": {"type": "string", "description": "Proveedor: auto, gemini, groq, cerebras, openrouter (por defecto auto).", "default": "auto"},
-                "model": {"type": "string", "description": "Modelo opcional (ej: gemini-3.8-flash, openai/gpt-oss-120b, qwen-3.8-27b)."},
+                "model": {"type": "string", "description": "Modelo opcional (ej: gemini-3.8-flash, gemini-3.5-flash-lite, openai/gpt-oss-120b, qwen-3.8-27b)."},
                 "student_alias": {"type": "string", "description": "Alias o email opcional del alumno en metadata del carrusel para usar su API Key primero."},
                 "api_key": {"type": "string", "description": "API Key explicita opcional para esta llamada (no se registra en logs)."},
                 "temperature": {"type": "number", "description": "Temperatura 0.0 a 1.0 (por defecto 0.2).", "default": 0.2}
             },
             "required": ["prompt"]
+        }
+    },
+    {
+        "name": "list_student_api_pool",
+        "description": "Lista enmascarado el estado de todas las API Keys gratuitas de alumnos y hubs en mcp_carousel_state.json (activas vs enfriamiento).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "provider": {"type": "string", "description": "Filtro opcional: gemini, groq, cerebras, openrouter o vacio para todos.", "default": ""}
+            }
+        }
+    },
+    {
+        "name": "add_student_api_key",
+        "description": "Registra o reactiva una API Key gratuita de alumno (ej: AQ. de Google AI Studio o gsk_ de Groq) en mcp_carousel_state.json sin exponer secretos.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "hub": {"type": "string", "description": "Hub destino: gemini, groq, cerebras, openrouter."},
+                "alias": {"type": "string", "description": "Nombre o identificador del alumno (ej: alumno_13)."},
+                "api_key": {"type": "string", "description": "API Key a guardar localmente en mcp_carousel_state.json."},
+                "recharge_hours": {"type": "number", "description": "Horas de enfriamiento ante 429 (defecto 24).", "default": 24.0}
+            },
+            "required": ["hub", "alias", "api_key"]
         }
     }
 ]
@@ -539,6 +563,71 @@ def call_student_api_pool(
     return "Pool de API keys sin respuesta exitosa (" + "; ".join(errors) + ").", True
 
 
+def list_student_api_pool(provider: str = "") -> dict:
+    matrix = _load_carousel_matrix()
+    now = time.time()
+    target_hubs = list(_PROVIDER_DEFAULTS[provider.lower().strip()]["hubs"]) if provider and provider.lower().strip() in _PROVIDER_DEFAULTS else list(matrix.keys())
+    items = []
+    ready_count = 0
+    for hub in target_hubs:
+        for entry in matrix.get(hub, []):
+            raw_k = (entry.get("api_key") or "").strip()
+            if not raw_k:
+                continue
+            consumed = entry.get("fecha_consumo")
+            recharge = float(entry.get("tiempo_recarga_segundos") or 3600)
+            ready = bool(entry.get("is_active", True)) or (consumed is not None and now >= float(consumed) + recharge)
+            if ready:
+                ready_count += 1
+            meta = entry.get("metadata") or {}
+            alias = str(meta.get("alias") or meta.get("alumno") or entry.get("email") or hub)
+            masked = f"{raw_k[:10]}...{raw_k[-4:]}" if len(raw_k) > 14 else "***"
+            items.append({
+                "hub": hub,
+                "alias": alias,
+                "key_masked": masked,
+                "ready": ready,
+                "exhaust_count": int(entry.get("veces_agotada") or 0),
+                "last_reason": entry.get("ultimo_motivo_paro", ""),
+            })
+    return {
+        "state_file": str(_CAROUSEL_STATE_PATH),
+        "total_keys": len(items),
+        "ready_keys": ready_count,
+        "keys": items,
+    }
+
+
+def add_student_api_key(hub: str, alias: str, api_key: str, recharge_hours: float = 24.0) -> dict:
+    hub = hub.lower().strip()
+    key = api_key.strip()
+    if hub not in _PROVIDER_DEFAULTS or not key:
+        return {"status": "ERROR", "error": "Hub invalido o API key vacia."}
+    matrix = _load_carousel_matrix()
+    entries = matrix.setdefault(hub, [])
+    recharge_sec = int(float(recharge_hours) * 3600)
+    for entry in entries:
+        if entry.get("api_key") == key:
+            entry["is_active"] = True
+            entry["fecha_consumo"] = None
+            entry["tiempo_recarga_segundos"] = recharge_sec
+            entry["metadata"] = {"alias": alias.strip(), "tier": "free_student"}
+            _save_carousel_matrix(matrix)
+            return {"status": "UPDATED", "hub": hub, "alias": alias.strip(), "key_masked": f"{key[:10]}...{key[-4:]}"}
+    entries.append({
+        "hub": hub,
+        "api_key": key,
+        "fecha_consumo": None,
+        "tiempo_recarga_segundos": recharge_sec,
+        "is_active": True,
+        "peticiones_hoy": 0,
+        "veces_agotada": 0,
+        "metadata": {"alias": alias.strip(), "tier": "free_student"},
+    })
+    _save_carousel_matrix(matrix)
+    return {"status": "ADDED", "hub": hub, "alias": alias.strip(), "key_masked": f"{key[:10]}...{key[-4:]}"}
+
+
 def call_ollama_list() -> dict:
     endpoint, models = resolve_ollama_endpoint()
     if endpoint:
@@ -820,6 +909,18 @@ def handle_json_rpc(line: str):
                 temp=float(args.get("temperature", 0.2)),
             )
             result_content = [{"type": "text", "text": res_text}]
+        elif tool_name == "list_student_api_pool":
+            data = list_student_api_pool(provider=args.get("provider", ""))
+            result_content = [{"type": "text", "text": json.dumps(data, indent=2, ensure_ascii=False)}]
+        elif tool_name == "add_student_api_key":
+            data = add_student_api_key(
+                hub=args.get("hub", ""),
+                alias=args.get("alias", ""),
+                api_key=args.get("api_key", ""),
+                recharge_hours=float(args.get("recharge_hours", 24.0)),
+            )
+            is_error = data.get("status") == "ERROR"
+            result_content = [{"type": "text", "text": json.dumps(data, indent=2, ensure_ascii=False)}]
         else:
             send_response({
                 "jsonrpc": "2.0",
