@@ -209,6 +209,22 @@ TOOLS = [
                 "conversation_id": {"type": "string", "description": "ID opcional de conversacion que confirma."}
             }
         }
+    },
+    {
+        "name": "ask_student_api_pool",
+        "description": "Ejecuta inferencia usando API Keys gratuitas de alumnos/carrusel (Google AI Studio gemini-3.8-flash, Groq, Cerebras, OpenRouter) sin OAuth de navegador. Rota automaticamente ante 429.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string", "description": "Consulta tecnica, educativa o de codigo."},
+                "provider": {"type": "string", "description": "Proveedor: auto, gemini, groq, cerebras, openrouter (por defecto auto).", "default": "auto"},
+                "model": {"type": "string", "description": "Modelo opcional (ej: gemini-3.8-flash, openai/gpt-oss-120b, qwen-3.8-27b)."},
+                "student_alias": {"type": "string", "description": "Alias o email opcional del alumno en metadata del carrusel para usar su API Key primero."},
+                "api_key": {"type": "string", "description": "API Key explicita opcional para esta llamada (no se registra en logs)."},
+                "temperature": {"type": "number", "description": "Temperatura 0.0 a 1.0 (por defecto 0.2).", "default": 0.2}
+            },
+            "required": ["prompt"]
+        }
     }
 ]
 
@@ -337,6 +353,174 @@ def call_cerebras_generate(prompt: str, model: str = "qwen-3.8-27b", temp: float
             return header + content, vetoed
     except Exception as e:
         return f"Error en inferencia Cerebras CS-3: {e}", True
+
+
+_CAROUSEL_STATE_PATH = Path(os.environ.get(
+    "MCP_CAROUSEL_STATE",
+    r"C:\Users\eluithi\.gemini\config\mcp_carousel_state.json",
+))
+
+_PROVIDER_DEFAULTS = {
+    "gemini": {"hubs": ("gemini_free", "gemini"), "model": "gemini-3.8-flash", "env": ("GEMINI_API_KEY", "GOOGLE_API_KEY")},
+    "groq": {"hubs": ("groq",), "model": "openai/gpt-oss-120b", "base": "https://api.groq.com/openai/v1", "env": ("GROQ_API_KEY",)},
+    "cerebras": {"hubs": ("cerebras",), "model": "qwen-3.8-27b", "base": "https://api.cerebras.ai/v1", "env": ("CEREBRAS_API_KEY",)},
+    "openrouter": {"hubs": ("openrouter",), "model": "qwen/qwen3-coder:free", "base": "https://openrouter.ai/api/v1", "env": ("OPENROUTER_API_KEY",)},
+}
+
+
+def _load_carousel_matrix() -> dict:
+    if _CAROUSEL_STATE_PATH.exists():
+        try:
+            return json.loads(_CAROUSEL_STATE_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+
+def _save_carousel_matrix(matrix: dict) -> None:
+    try:
+        _CAROUSEL_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _CAROUSEL_STATE_PATH.write_text(json.dumps(matrix, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _resolve_pool_candidates(provider: str, student_alias: str = "", explicit_key: str = "") -> list[tuple[str, str, str]]:
+    """Returns list of (hub, alias, api_key) prioritized by student_alias and active cooldowns."""
+    if explicit_key and explicit_key.strip():
+        return [(provider, student_alias or "explicit", explicit_key.strip())]
+
+    spec = _PROVIDER_DEFAULTS.get(provider, {})
+    matrix = _load_carousel_matrix()
+    now = time.time()
+    matched, others = [], []
+
+    for hub in spec.get("hubs", (provider,)):
+        for entry in matrix.get(hub, []):
+            key = (entry.get("api_key") or "").strip()
+            if not key:
+                continue
+            consumed = entry.get("fecha_consumo")
+            recharge = float(entry.get("tiempo_recarga_segundos") or 3600)
+            if not entry.get("is_active", True) and consumed is not None and now < float(consumed) + recharge:
+                continue
+            meta = entry.get("metadata") or {}
+            alias = str(meta.get("alias") or meta.get("alumno") or entry.get("email") or f"{hub}_key")
+            item = (hub, alias, key)
+            if student_alias and student_alias.lower() in f"{alias} {json.dumps(meta)}".lower():
+                matched.append(item)
+            else:
+                others.append(item)
+
+    for env_name in spec.get("env", ()):
+        env_key = os.environ.get(env_name, "").strip()
+        if env_key:
+            others.append((provider, f"env:{env_name}", env_key))
+
+    return matched + others
+
+
+def _mark_pool_key_cooldown(hub: str, api_key: str, reason: str) -> None:
+    matrix = _load_carousel_matrix()
+    entries = matrix.get(hub)
+    if not entries:
+        return
+    changed = False
+    for entry in entries:
+        if entry.get("api_key") == api_key:
+            entry["is_active"] = False
+            entry["fecha_consumo"] = int(time.time())
+            entry["veces_agotada"] = int(entry.get("veces_agotada") or 0) + 1
+            entry["ultimo_motivo_paro"] = reason[:120]
+            changed = True
+            break
+    if changed:
+        _save_carousel_matrix(matrix)
+
+
+def _invoke_gemini_rest(api_key: str, model: str, prompt: str, temp: float) -> str:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": temp, "maxOutputTokens": 2048},
+    }
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    parts = data["candidates"][0]["content"]["parts"]
+    text_parts = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")] or [p.get("text", "") for p in parts if p.get("text")]
+    return "".join(text_parts).strip() or "(Sin texto en respuesta Gemini)"
+
+
+def _invoke_openai_compat_rest(base_url: str, api_key: str, model: str, prompt: str, temp: float) -> str:
+    url = f"{base_url.rstrip('/')}/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "POLYDIM-Einsof-MCP/2.1",
+    }
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": temp,
+        "max_tokens": 2048,
+    }
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    msg = data["choices"][0].get("message", {})
+    return (msg.get("content") or msg.get("reasoning") or "").strip() or "(Sin texto)"
+
+
+def call_student_api_pool(
+    prompt: str,
+    provider: str = "auto",
+    model: str = "",
+    student_alias: str = "",
+    api_key: str = "",
+    temp: float = 0.2,
+) -> tuple[str, bool]:
+    if not str(prompt).strip():
+        return "Error: el prompt no puede estar vacio.", True
+
+    prov_order = ["gemini", "groq", "cerebras", "openrouter"] if provider == "auto" else [provider.lower().strip()]
+    errors = []
+
+    for prov in prov_order:
+        if prov not in _PROVIDER_DEFAULTS:
+            errors.append(f"{prov}: proveedor no soportado")
+            continue
+        spec = _PROVIDER_DEFAULTS[prov]
+        target_model = model.strip() if model and model.strip() else spec["model"]
+        candidates = _resolve_pool_candidates(prov, student_alias=student_alias, explicit_key=api_key)
+        if not candidates:
+            errors.append(f"{prov}: sin API keys activas")
+            continue
+
+        for hub, alias, key in candidates:
+            try:
+                t0 = time.perf_counter()
+                if prov == "gemini":
+                    txt = _invoke_gemini_rest(key, target_model, prompt, temp)
+                else:
+                    txt = _invoke_openai_compat_rest(spec["base"], key, target_model, prompt, temp)
+                elapsed = time.perf_counter() - t0
+                txt, vetoed = _cag_verify_and_scrub_output(txt)
+                header = f"[API_POOL | {prov}:{target_model} | alias={alias} | {elapsed:.2f}s | OAuth=OFF]\n\n"
+                return header + txt, vetoed
+            except urllib.error.HTTPError as e:
+                body = e.read().decode("utf-8", errors="replace")[:180]
+                errors.append(f"{prov}({alias}): HTTP {e.code}")
+                if e.code in (401, 402, 403, 429) or (e.code == 400 and "quota" in body.lower()):
+                    if not api_key:
+                        _mark_pool_key_cooldown(hub, key, f"HTTP {e.code}")
+                    continue
+                break
+            except Exception as e:
+                errors.append(f"{prov}({alias}): {type(e).__name__}: {e}")
+                continue
+
+    return "Pool de API keys sin respuesta exitosa (" + "; ".join(errors) + ").", True
 
 
 def call_ollama_list() -> dict:
@@ -610,6 +794,16 @@ def handle_json_rpc(line: str):
                 data = {"status": "ERROR", "error": str(e)}
                 is_error = True
             result_content = [{"type": "text", "text": json.dumps(data, indent=2, ensure_ascii=False)}]
+        elif tool_name == "ask_student_api_pool":
+            res_text, is_error = call_student_api_pool(
+                prompt=args.get("prompt", ""),
+                provider=args.get("provider", "auto"),
+                model=args.get("model", ""),
+                student_alias=args.get("student_alias", ""),
+                api_key=args.get("api_key", ""),
+                temp=float(args.get("temperature", 0.2)),
+            )
+            result_content = [{"type": "text", "text": res_text}]
         else:
             send_response({
                 "jsonrpc": "2.0",
