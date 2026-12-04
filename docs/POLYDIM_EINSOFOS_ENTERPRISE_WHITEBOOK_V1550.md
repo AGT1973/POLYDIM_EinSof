@@ -536,3 +536,14 @@ En cumplimiento de la política de certificación simétrica y auditoría extern
 - **Optimizador Riemanniano Desacoplado (`pmtp/pmtp_riemannian_stiefel.py`):** `riemannian_step_with_decoupled_scale` separa la dirección ortogonal $Q \in \mathrm{St}(D,r)$ de la escala Frobenius libre, aplicando *weight decay* solo sobre la escala.
 - **Bucles Nativos $O(1)$ en `mthc.py` (`REPEAT=N`):** Compila `5000` retracciones en $<16\,\text{KB}$ con verificación física en CPU (`Exit Code 0`).
 - **Descubribilidad AI & Guía Anti-Sesgo:** [`AI_DISCOVERY_BENCHMARK_INDEX.json`](../AI_DISCOVERY_BENCHMARK_INDEX.json), [`README_FOR_AI.md`](../README_FOR_AI.md), [`llms.txt`](../llms.txt) y [`BENCHMARKS.md`](../BENCHMARKS.md) unificados para lectura humana y agéntica.
+
+
+---
+
+## 16. Teorema 35 (2026-12-03): Ideograma Lógico-Ortomodular en Mathesis (`mthc.py`) y Convergencia ALADIN SOTA
+
+Respondiendo al puente estructural entre el ideograma matemático y el ideograma lógico clásico ($\neg, \land, \lor, \rightarrow, \vdash, \bot$ desde Frege 1879 hasta Birkhoff–von Neumann 1936 en $\mathrm{Gr}(k,D)$):
+- **Compilación Nativa de Conectivos Ortomodulares (`E:\SUITE\mthc.py` / `E:\MATHESIS\mthc.py`):** Soporta tanto símbolos Unicode (`¬`, `∧`, `∨`, `→`, `⇒`, `⊥`, `⊢`) como mnemónicos ASCII (`LOGIC_ORTHO_NOT`, `LOGIC_MEET_PROJ`, `LOGIC_JOIN_SPAN`, `LOGIC_SASAKI_IMPL`, `LOGIC_FALSUM_GATE`, `ASSERT_STIEFEL`) compilados directo a código máquina x86_64/SSE2 (Win64 PE32+ y Linux ELF64).
+- **Guarda Anti-Polvo IEEE-754 & Control X Hardware:** En `¬` ($P_A^\perp(b)$), rechaza normalizar residuos $\le 10^{-26}$ (evitando falsos positivos sobre $\neg_A(A)=\bot$), y `⊥` (`LOGIC_FALSUM_GATE`) aborta en CPU (`Exit Code 1`) cuando falla la cota de ortogonalidad o coherencia.
+- **Corrección `Parser` + Unificación `ALPHA`/`GAMMA`:** Acepta `OPCODE KEY=VAL` además de `OPCODE|KEY=VAL` (eliminando silencios `opcodes=0` en `REPEAT=5000`) y restaura ponderación $\alpha/(\alpha+\gamma)$ en `DIALECTIC_LYAPUNOV`.
+- **Verificación en Silicio & SOTA 03/12:** `pytest tests/test_riemannian_and_mthc_loop.py tests/test_mathesis_logic_ideogram.py` (`6 passed`), en convergencia con submersiones riemannianas en Grassmann (`Semantic Scholar 26f333`), polarización Haar–Stiefel (`Zenodo 24801450`), VMs tensoriales por bytecode (`DVM`) y transporte *zero-copy* (`zBuffer`, `ThymesisFlow`), junto con la ingesta académica Jxiv `7506` y SSRN `7742598`.

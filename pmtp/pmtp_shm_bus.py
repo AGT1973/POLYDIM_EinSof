@@ -823,3 +823,36 @@ class PmtpShmBus:
     def clean_orphan_leases(self) -> int:
         """Public alias for reap_expired_leases(): collects, zeroizes, and unlinks expired SHM slabs."""
         return self.reap_expired_leases()
+
+    def publish_chunked_tensor(self, vec: np.ndarray, chunk_size: Optional[int] = None) -> list:
+        """
+        Publica un tensor asintótico (p.ej. D >= 10^6) particionado en chunks <= max_dim
+        sobre múltiples slabs PmtpShmBus con MAC BLAKE2s-64 y sin violar la cota fail-closed por slab.
+        """
+        arr = np.ascontiguousarray(np.asarray(vec, dtype=np.float64).ravel(), dtype=np.float64)
+        if arr.size == 0 or not np.all(np.isfinite(arr)):
+            raise ValueError("Fail-closed: vector vacío o no finito rechazado antes de chunked SHM")
+        cap = int(chunk_size or (self.max_dim if self.max_dim > 0 else 65536))
+        if cap <= 0 or (self.max_dim > 0 and cap > self.max_dim):
+            raise ValueError(f"Fail-closed: chunk_size ({cap}) inválido frente a max_dim ({self.max_dim})")
+        n_chunks = (arr.size + cap - 1) // cap
+        if self.max_slabs > 0 and n_chunks > self.max_slabs:
+            raise ValueError(
+                f"Fail-closed: se requieren {n_chunks} chunks (> max_slabs={self.max_slabs}); aumente max_slabs o max_dim"
+            )
+        descriptors = []
+        for off in range(0, arr.size, cap):
+            descriptors.append(self.publish_tensor(arr[off : off + cap]))
+        return descriptors
+
+    def read_chunked_tensor(self, descriptors: list, verify_stiefel: bool = True, verify_mac: bool = True) -> np.ndarray:
+        """Reensambla un tensor chunked verificando MAC por slab, anti-ABA y norma unitaria global."""
+        if not descriptors:
+            raise ValueError("Lista de descriptores vacía")
+        chunks = [self.read_tensor(d, verify_stiefel=False, verify_mac=verify_mac) for d in descriptors]
+        full = np.concatenate(chunks)
+        if verify_stiefel:
+            nrm = math.sqrt(max(0.0, math.fsum(full * full)))
+            if abs(nrm - 1.0) > 1e-6:
+                raise ValueError(f"Stiefel unit sphere integrity violation on chunked tensor: norm={nrm}")
+        return full

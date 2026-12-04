@@ -1394,3 +1394,13 @@ Integrando la deliberación `/deep-council` (consenso `10/13 = 76.92%`), la audi
 2. **Desacoplamiento Riemanniano (`pmtp/pmtp_riemannian_stiefel.py`):** `riemannian_step_with_decoupled_scale` aplica *weight decay* solo a la escala Frobenius libre y transporta el momento tangente tras cada retracción Cayley-Woodbury/QR.
 3. **Bucle Nativo $O(1)$ en `mthc.py`:** `REPEAT=N` ejecuta hasta $5000+$ retracciones Stiefel en binario PE32+/ELF64 $<16\,\text{KB}$ (`tests/test_riemannian_and_mthc_loop.py`, `13 passed in 14.56s`, `Exit Code 0`).
 4. **Descubribilidad Universal AI:** Índice maestro [`AI_DISCOVERY_BENCHMARK_INDEX.json`](../AI_DISCOVERY_BENCHMARK_INDEX.json) enlazado desde `llms.txt`, `BENCHMARKS.md` y `README_FOR_AI.md`.
+
+
+---
+
+## Anexo Teorema 35 (2026-12-03): Ideograma Lógico-Ortomodular en $\mathrm{Gr}(k,D)$ y Remediación del Compilador Mathesis
+
+Formalizado en [`teoria/TEOREMA_35_IDEOGRAMA_LOGICO_ORTOMODULAR_MATHESIS.md`](../teoria/TEOREMA_35_IDEOGRAMA_LOGICO_ORTOMODULAR_MATHESIS.md) y validado en silicio físico (`6 passed in 5.93s`, `Exit Code 0` positivo / `Exit Code 1` Control X):
+1. **Lógica Proyectiva Sin Texto 1D:** Mapea el ideograma lógico ($\neg, \land, \lor, \rightarrow, \vdash, \bot$) a operadores continuos sobre $\mathrm{Gr}(k,D) = \mathrm{St}(k,D)/O(k)$, incluyendo implicación no-distributiva de Sasaki $A \to_S B = \mathbf{P}_A^\perp(\mathbf{x}) + \langle \mathbf{a}, \mathbf{b}\rangle \mathbf{P}_A(\mathbf{x})$ y negación ortocomplementaria con guarda anti-polvo IEEE-754 ($\|\mathbf{r}\|_2^2 > 10^{-26}$).
+2. **Endurecimiento de `mthc.py`:** Unifica `E:\SUITE\mthc.py` y `E:\MATHESIS\mthc.py` con soporte `ALPHA`/`GAMMA` ponderado en `DIALECTIC_LYAPUNOV`, `REPEAT=N` en $O(1)$ (`< 16 KB`), `--batch` y parsing compatible con delimitador espacio o `|`.
+3. **Convergencia SOTA ALADIN & Hitos Gandalf (03/12/2026):** Sincronizado con `DVM` (tensor bytecode VM), métricas de submersión riemanniana en Grassmann, polarización Haar–Stiefel (`Zenodo 24801450`), `einsof_mvm_lab` (`qwen3:1.7b` + Ghost SHM `0.716 ms`, `4/4` pytest), `mathesis_bio_bridge` (`7/7` pytest), Jxiv `7506` y SSRN `7742598`.
