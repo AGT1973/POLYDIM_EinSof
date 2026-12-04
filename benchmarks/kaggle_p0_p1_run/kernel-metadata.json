@@ -1,0 +1,14 @@
+{
+  "id": "agt1973gmailcom/polydim-p0-p1-fp32-alpha-t4",
+  "title": "polydim p0 p1 fp32 alpha t4",
+  "code_file": "run_p0_p1_kaggle.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_tpu": "false",
+  "enable_internet": "true",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": []
+}

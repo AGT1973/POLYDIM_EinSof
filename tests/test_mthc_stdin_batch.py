@@ -1,0 +1,66 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+SUITE_ROOT = Path(__file__).resolve().parent.parent
+MTHC_PATH = SUITE_ROOT / "mthc.py"
+
+
+def test_mthc_stdin_and_native_execution(tmp_path: Path):
+    src = (
+        "\ufeffRETRACT_STIEFEL_MAT DEST=0x1000|D=64|K=4|REPEAT=10\n"
+        "HALT_EQUILIBRIUM DEST=0x1000|D=64|K=4\n"
+    )
+    out_bin = tmp_path / ("stdin_test.exe" if sys.platform == "win32" else "stdin_test.elf")
+    target = "win64" if sys.platform == "win32" else "elf64"
+    res = subprocess.run(
+        [sys.executable, str(MTHC_PATH), "--stdin", "-t", target, "-o", str(out_bin), "--json"],
+        input=src,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert res.returncode == 0, res.stderr
+    metrics = json.loads(res.stdout)
+    assert metrics["exit_code"] == 0
+    assert out_bin.exists() and out_bin.stat().st_size > 0
+
+    run_res = subprocess.run([str(out_bin)], capture_output=True, text=True, timeout=30)
+    assert run_res.returncode == 0, run_res.stdout + run_res.stderr
+    assert "EXIT CODE 0" in run_res.stdout
+
+
+def test_mthc_batch_jsonl_mode(tmp_path: Path):
+    manifest = tmp_path / "batch.jsonl"
+    out_dir = tmp_path / "out_bins"
+    jobs = [
+        {"name": "job0", "source": "RETRACT_STIEFEL_MAT DEST=0x1000|D=64|K=4|REPEAT=5\n"},
+        {"name": "job1", "source": "ASSERT_STIEFEL DEST=0x2000|D=64|K=4\nHALT_EQUILIBRIUM DEST=0x2000|D=64|K=4\n"},
+    ]
+    manifest.write_text("\n".join(json.dumps(j) for j in jobs), encoding="utf-8")
+    target = "win64" if sys.platform == "win32" else "elf64"
+    res = subprocess.run(
+        [
+            sys.executable,
+            str(MTHC_PATH),
+            "--batch",
+            str(manifest),
+            "--batch-out",
+            str(out_dir),
+            "-t",
+            target,
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert res.returncode == 0, res.stderr
+    summary = json.loads(res.stdout)
+    assert summary["mode"] == "batch"
+    assert summary["total"] == 2
+    assert summary["succeeded"] == 2
+    assert summary["failed"] == 0
+    for r in summary["results"]:
+        assert Path(r["output"]).exists()

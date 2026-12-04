@@ -1,0 +1,214 @@
+{
+  "provenance": {
+    "timestamp_utc": "2026-12-03T17:58:27Z",
+    "git_commit": "b4971e360546ef200287b2f97209062b1fb426e6",
+    "script_path": "E:\\SUITE\\benchmarks\\fp32_mathesis_ablation_200.py",
+    "script_sha256": "4fd85b99006600bdc8499f51de2429e38e953e24fcbd3165e1fbb82ef609a0f1",
+    "hf_model_id": "tiny_qwen2_fp32_dryrun",
+    "weights_sha256": "4a0febc5e9ff0346e5d14c6702351675ce71e75d6b24fff4056fac7672316b74",
+    "seed": 20261203,
+    "decoding": {
+      "do_sample": false
+    },
+    "versions": {
+      "python": "3.15.0",
+      "platform": "Windows-11-10.0.22621-SP0",
+      "torch": "2.15.0+cpu",
+      "transformers": "5.21.0",
+      "peft": "0.22.0",
+      "numpy": "2.5.4",
+      "cuda_available": false,
+      "cuda_device": null
+    },
+    "dry_run": true,
+    "n_items": 200,
+    "dtype": "torch.float32"
+  },
+  "arms_meta": {
+    "base": {
+      "trigger": null,
+      "lora": {
+        "lora_enabled": false
+      }
+    },
+    "trigger_only": {
+      "trigger": {
+        "trigger_token": "<|mathesis|>",
+        "token_id": 98,
+        "steps": 4,
+        "fp32_check": {
+          "trainable_params": 6336,
+          "dtype": "torch.float32",
+          "all_finite": true
+        },
+        "losses": [
+          4.622705,
+          4.632278,
+          4.638237,
+          4.599917
+        ]
+      },
+      "lora": {
+        "lora_enabled": false
+      }
+    },
+    "lora_fp32_only": {
+      "trigger": null,
+      "lora": {
+        "lora_enabled": true,
+        "backend": "peft_fp32",
+        "fp32_check": {
+          "trainable_params": 3584,
+          "dtype": "torch.float32",
+          "all_finite": true
+        }
+      }
+    },
+    "mathesis_plus_lora_fp32": {
+      "trigger": {
+        "trigger_token": "<|mathesis|>",
+        "token_id": 98,
+        "steps": 4,
+        "fp32_check": {
+          "trainable_params": 6336,
+          "dtype": "torch.float32",
+          "all_finite": true
+        },
+        "losses": [
+          4.622705,
+          4.632278,
+          4.638237,
+          4.599917
+        ]
+      },
+      "lora": {
+        "lora_enabled": true,
+        "backend": "peft_fp32",
+        "fp32_check": {
+          "trainable_params": 3584,
+          "dtype": "torch.float32",
+          "all_finite": true
+        }
+      }
+    },
+    "sham_token_ctrl": {
+      "trigger": {
+        "trigger_token": "<|sham_ctrl|>",
+        "trained": false
+      },
+      "lora": {
+        "lora_enabled": false
+      }
+    }
+  },
+  "predictions_jsonl": "E:\\SUITE\\benchmarks\\out_fp32_ablation_200\\predictions.jsonl",
+  "predictions_count": 1000,
+  "summary": {
+    "base": {
+      "n": 200,
+      "strict_hits": 0,
+      "strict_acc": 0.0,
+      "strict_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "tolerant_hits": 0,
+      "tolerant_acc": 0.0,
+      "tolerant_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "mean_latency_ms": 68.0255
+    },
+    "trigger_only": {
+      "n": 200,
+      "strict_hits": 0,
+      "strict_acc": 0.0,
+      "strict_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "tolerant_hits": 0,
+      "tolerant_acc": 0.0,
+      "tolerant_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "mean_latency_ms": 64.6655
+    },
+    "lora_fp32_only": {
+      "n": 200,
+      "strict_hits": 0,
+      "strict_acc": 0.0,
+      "strict_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "tolerant_hits": 0,
+      "tolerant_acc": 0.0,
+      "tolerant_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "mean_latency_ms": 65.9386
+    },
+    "mathesis_plus_lora_fp32": {
+      "n": 200,
+      "strict_hits": 0,
+      "strict_acc": 0.0,
+      "strict_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "tolerant_hits": 0,
+      "tolerant_acc": 0.0,
+      "tolerant_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "mean_latency_ms": 71.0868
+    },
+    "sham_token_ctrl": {
+      "n": 200,
+      "strict_hits": 0,
+      "strict_acc": 0.0,
+      "strict_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "tolerant_hits": 0,
+      "tolerant_acc": 0.0,
+      "tolerant_wilson_ci95": [
+        0.0,
+        0.018845
+      ],
+      "mean_latency_ms": 100.42
+    }
+  },
+  "paired_bootstrap_vs_base": {
+    "trigger_only_vs_base": {
+      "n": 200,
+      "mean_diff": 0.0,
+      "ci95_low": 0.0,
+      "ci95_high": 0.0
+    },
+    "lora_fp32_only_vs_base": {
+      "n": 200,
+      "mean_diff": 0.0,
+      "ci95_low": 0.0,
+      "ci95_high": 0.0
+    },
+    "mathesis_plus_lora_fp32_vs_base": {
+      "n": 200,
+      "mean_diff": 0.0,
+      "ci95_low": 0.0,
+      "ci95_high": 0.0
+    },
+    "sham_token_ctrl_vs_base": {
+      "n": 200,
+      "mean_diff": 0.0,
+      "ci95_low": 0.0,
+      "ci95_high": 0.0
+    }
+  }
+}

@@ -1,0 +1,175 @@
+# ============================================================================
+# PMTP 3-LEVEL ADMISSIBILITY GATE & GRASSMANNIAN GAUGE-FIXING (Gr(k,D))
+# Proyecto: PMTP (Polydim Memory Tensor Protocol)
+# Autor: Ariel García Traba — Independent Research / EinsofOS
+# ============================================================================
+"""
+Formaliza la Compuerta de Admisibilidad en 3 Niveles para comunicación
+inter-agente sobre St(k, D) y su cociente de Grassmann Gr(k, D) = St(k, D)/O(k):
+
+  Gate 1 (Compilabilidad): Descriptor/payload finito, dimensiones válidas y
+          compatible con Mathesis (.mth) / PMTP.
+  Gate 2 (Validez Geométrica): Pertenencia a St(k, D), ||X^T X - I_k||_inf <= tol.
+  Gate 3 (Preservación Semántica / Gauge-Fixing):
+          - Modo 'grassmann_quotient': Invariancia bajo acción derecha O(k)
+            verificando distancia geodésica en Gr(k, D) (P = U U^T).
+          - Modo 'basis_fixed': Requiere alineamiento de base / ancla Procrustes
+            (rechaza rotaciones en St(1,2) o permutaciones U -> UQ no alineadas).
+"""
+
+from dataclasses import dataclass
+from typing import Optional
+import numpy as np
+
+from .pmtp_procrustes import PmtpOrthogonalProcrustes
+
+
+@dataclass(frozen=True)
+class AdmissibilityVerdict:
+    admitted: bool
+    gate1_compilable: bool
+    gate2_stiefel_valid: bool
+    gate3_semantic_aligned: bool
+    stiefel_defect: float
+    grassmann_distance: float
+    basis_cosine: float
+    mode: str
+    reason: str
+
+
+class PmtpAdmissibilityGate:
+    """Compuerta de Admisibilidad en 3 Niveles para relevos MVM / PMTP."""
+
+    def __init__(
+        self,
+        stiefel_tol: float = 1e-12,
+        grassmann_tol: float = 1e-6,
+        basis_cosine_min: float = 0.99,
+    ) -> None:
+        self.stiefel_tol = stiefel_tol
+        self.grassmann_tol = grassmann_tol
+        self.basis_cosine_min = basis_cosine_min
+
+    @staticmethod
+    def canonical_gauge_fix(U: np.ndarray) -> np.ndarray:
+        """
+        Fijación canónica determinista de gauge sobre St(D, k):
+        garantiza signo positivo en la primera componente dominante de cada columna
+        para eliminar ambigüedad antipodal (+u vs -u).
+        """
+        U_arr = np.asarray(U, dtype=np.float64).copy()
+        if U_arr.ndim == 1:
+            U_arr = U_arr[:, None]
+        for j in range(U_arr.shape[1]):
+            idx = int(np.argmax(np.abs(U_arr[:, j])))
+            if U_arr[idx, j] < 0.0:
+                U_arr[:, j] *= -1.0
+        return U_arr
+
+    def evaluate(
+        self,
+        X: np.ndarray,
+        reference: Optional[np.ndarray] = None,
+        mode: str = "basis_fixed",
+        mth_compilable: bool = True,
+    ) -> AdmissibilityVerdict:
+        """
+        Evalúa las 3 compuertas de admisibilidad sobre X in R^{D x k}.
+        mode:
+          - 'basis_fixed': exige alineamiento coordenado respecto a `reference`.
+          - 'grassmann_quotient': exige equivalencia de subespacio en Gr(k, D) = St(k, D)/O(k).
+        """
+        if mode not in ("basis_fixed", "grassmann_quotient"):
+            raise ValueError(f"Modo desconocido: {mode}")
+
+        # Gate 1: Compilabilidad / integridad numérica
+        X_arr = np.asarray(X, dtype=np.float64)
+        if X_arr.ndim == 1:
+            X_arr = X_arr[:, None]
+        if (
+            not mth_compilable
+            or X_arr.ndim != 2
+            or X_arr.size == 0
+            or not np.all(np.isfinite(X_arr))
+            or X_arr.shape[0] < X_arr.shape[1]
+        ):
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=False,
+                gate2_stiefel_valid=False,
+                gate3_semantic_aligned=False,
+                stiefel_defect=float("inf"),
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE1_COMPILABILITY_OR_SHAPE",
+            )
+
+        # Gate 2: Validez geométrica en St(k, D)
+        k = X_arr.shape[1]
+        gram = np.dot(X_arr.T, X_arr)
+        stiefel_defect = float(np.max(np.abs(gram - np.eye(k, dtype=np.float64))))
+        if stiefel_defect > self.stiefel_tol:
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=False,
+                gate3_semantic_aligned=False,
+                stiefel_defect=stiefel_defect,
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason=f"REJECTED_GATE2_STIEFEL_DEFECT({stiefel_defect:.3e})",
+            )
+
+        # Gate 3: Preservación semántica / resolución de gauge O(k)
+        if reference is None:
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=True,
+                gate3_semantic_aligned=False,
+                stiefel_defect=stiefel_defect,
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE3_MISSING_RECEIVER_ANCHOR",
+            )
+
+        ref_arr = np.asarray(reference, dtype=np.float64)
+        if ref_arr.ndim == 1:
+            ref_arr = ref_arr[:, None]
+        if ref_arr.shape != X_arr.shape:
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=True,
+                gate3_semantic_aligned=False,
+                stiefel_defect=stiefel_defect,
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE3_DIMENSION_MISMATCH",
+            )
+
+        grass_dist = PmtpOrthogonalProcrustes.compute_grassmannian_distance(X_arr, ref_arr)
+        basis_cos = float(np.sum(X_arr * ref_arr) / max(1, k))
+
+        if mode == "grassmann_quotient":
+            aligned = grass_dist <= self.grassmann_tol
+            reason = "ADMITTED_GRASSMANN_QUOTIENT" if aligned else f"REJECTED_GATE3_SUBSPACE_DRIFT({grass_dist:.3e})"
+        else:
+            aligned = (grass_dist <= self.grassmann_tol) and (basis_cos >= self.basis_cosine_min)
+            reason = "ADMITTED_BASIS_FIXED" if aligned else f"REJECTED_GATE3_GAUGE_OR_ROTATION(cos={basis_cos:.4f})"
+
+        return AdmissibilityVerdict(
+            admitted=aligned,
+            gate1_compilable=True,
+            gate2_stiefel_valid=True,
+            gate3_semantic_aligned=aligned,
+            stiefel_defect=stiefel_defect,
+            grassmann_distance=grass_dist,
+            basis_cosine=basis_cos,
+            mode=mode,
+            reason=reason,
+        )

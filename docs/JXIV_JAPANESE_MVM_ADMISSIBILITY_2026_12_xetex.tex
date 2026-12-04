@@ -1,0 +1,124 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage{xeCJK}
+\setCJKmainfont{Yu Gothic}
+\renewcommand{\abstractname}{要旨}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\geometry{margin=22mm}
+
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命題}
+\newtheorem{example}{反例}
+
+\title{\textbf{分散微小ベクトル通信における三段階許容性判定：\\$\mathrm{St}(k,D)$ 幾何制約・ゲージ自由度・ゼロコピー共有記憶の統合枠組み}\\
+{\large Three-Level Admissibility Gating in Distributed Micro-Vector Communication: Unifying $\mathrm{St}(k,D)$ Geometry, Gauge Resolution, and Zero-Copy Shared Memory}}
+
+\author{
+  Ariel H.\ Garc\'ia Traba\\
+  EinsofOS Independent Research / POLYDIM Research Initiative（アルゼンチン）\\
+  Corresponding Author: \texttt{polydim.einsof@gmail.com} \quad ORCID: \texttt{0009-0001-2787-6067}
+}
+\date{2026年12月3日}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+分散小規模ベクトルモデル群（MVM）間で潜在表現を直接受け渡す際、送信側の計算や多様体制約が成立しても、受信側の意味解釈が保たれるとは限らない。本稿は、中間表現（\texttt{.mth}）のコンパイル可能性、Stiefel 多様体 $\mathrm{St}(k,D)$ 上の幾何学的妥当性、受信側の意味保存を明確に分離する三段階許容性判定（\texttt{PmtpAdmissibilityGate}）を定式化する。$\mathrm{St}(1,2)$ 回転および $O(k)$ ゲージ自由度の反例により前二者から第三者が導けないことを示し、正規ゲージ固定と Grassmann 商空間 $\mathrm{Gr}(k,D)=\mathrm{St}(k,D)/O(k)$ による解決、尺度分離型リーマン最適化、ネイティブ $O(1)$ ループコンパイル、および 16 種標準ハーネス（\texttt{trust\_remote\_code=False}）における対称的実証境界を報告する。
+\end{abstract}
+
+\noindent\textbf{キーワード：} 分散推論、微小ベクトル通信、スティーフェル多様体、ゲージ自由度、意味保存
+
+\section{序論}
+マルチエージェント推論において、エージェント間の状態受け渡しを一次元自然言語テキストに直列化する従来手法は、情報理論的ボトルネック（Shannon のデータ処理不等式）と高いトークン・遅延コストを伴う。一方、近年提案されている Cache-to-Cache（C2C）や LatentMAS 等の潜在表現共有手法は、計算グラフや表現空間が異なるモデル間で無条件に状態注入を行うと、幾何学的には妥当であっても受信側の意味空間と不整合を起こし精度が急落する危険がある。
+
+本稿は、英語既報（Zenodo \texttt{10.5281/zenodo.21209973}、HAL \texttt{hal-05847496v1}）とは独立した未発表成果として、\textbf{分散小規模ベクトルモデル群（0.5B–1.5B 級 MVM）の非言語通信における受理条件（Admissibility Gate）}を新規に定式化し、Jxiv 初出（Jxiv-first）として報告する。
+
+\section{三段階許容性判定とゲージ自由度（定理 34）}
+送信オブジェクト $X \in \mathbb{R}^{D \times k}$、極値／QR レトラクション $R$、受信側復号写像 $f_r$ に対し、次の三つの述語を独立の型として定義する。
+\begin{align}
+\text{Gate 1（コンパイル可能性）} &: \quad X \text{ は有限値であり \texttt{.mth}／PMTP 仕様に適合する},\\
+\text{Gate 2（多様体妥当性）} &: \quad \|R(X)^\top R(X) - I_k\|_\infty \le \varepsilon_{\mathrm{St}},\\
+\text{Gate 3（受信側意味保存）} &: \quad d\!\left(f_r(R(X)),\, y_{\mathrm{intended}}\right) \le \varepsilon_{\mathrm{sem}}.
+\end{align}
+
+\begin{theorem}[三段階ゲート非含意性]
+$\mathrm{Gate\ 1} \land \mathrm{Gate\ 2} \not\Rightarrow \mathrm{Gate\ 3}$ である。
+\end{theorem}
+
+\begin{example}[$\mathrm{St}(1,2)$ 直交回転による意味反転]
+$k=1, D=2$ において $x_0=[1,0]^\top, x_1=[0,1]^\top \in \mathrm{St}(1,2)$ とし、受信分類器を $g(x)=0\ (x_1 \ge 0),\ 1\ (x_1 < 0)$ とする。直交変換 $Q=\begin{bmatrix}0&-1\\1&0\end{bmatrix}\in O(2)$ は $Qx_0=x_1, Qx_1=-x_0$ として $\mathrm{St}(1,2)$ を保存するが、受信ラベルを反転させる。
+\end{example}
+
+\begin{example}[$O(k)$ ゲージ自由度による基底座標入替]
+$U \in \mathrm{St}(k,D)$ に対し $U \mapsto UQ\ (Q \in O(k))$ は同一部分空間を張るが、基底座標依存の受信器は特徴次元を入れ替える。したがって通信規約は、正規符号固定を伴う \texttt{basis\_fixed} モードか、Grassmann 商空間 $\mathrm{Gr}(k,D)=\mathrm{St}(k,D)/O(k)$ 上の部分空間距離判定 \texttt{grassmann\_quotient} モードのいずれかを明示的に選択しなければならない。
+\end{example}
+
+\section{システム設計：MVM・尺度分離リーマン最適化・ネイティブ $O(1)$ コンパイル}
+\subsection{ゼロコピー共有記憶とフォールバック保証}
+エージェント間リレーは \texttt{PmtpShmBus}（\texttt{SipHash-2-4} MAC 認証付き共有メモリ）を用い、\texttt{PmtpAdmissibilityGate}（\texttt{pmtp/pmtp\_admissibility.py}）が不整合を検知した場合は例外で停止せず UTF-8 テキスト通信へ決定論的にフォールバックする（\texttt{pmtp/pmtp\_channel.py}）。
+
+\subsection{尺度分離型リーマン最適化（T2 改修）}
+$\mathrm{St}(D,r)$ 上での微調整において、直交方向 $Q \in \mathrm{St}(D,r)$ に AdamW 型の weight decay を直接適用すると多様体から逸脱しレトラクションで相殺される。本実装（\texttt{riemannian\_step\_with\_decoupled\_scale}）では weight decay を非制約 Frobenius 尺度因子のみに限定し、接空間射影 $\Pi_Q(G)=G-Q\,\mathrm{sym}(Q^\top G)$ と適応的 Cayley-Woodbury/QR レトラクション後にモーメントを接空間へ平行輸送する。
+
+\subsection{ネイティブ x86\_64 $O(1)$ ループコンパイル（T3 改修）}
+\texttt{mthc.py} に \texttt{REPEAT=N} 命令属性を追加し、レジスタ \texttt{r14d} を用いたネイティブ機械語ループを生成することで、5,000 回の Stiefel レトラクションを $<16\,\mathrm{KB}$ の PE32+/ELF64 バイナリ（$O(1)$ サイズ）で実行可能とした。
+
+\subsection{標準ハーネス互換（16 Harnesses）}
+\texttt{standard\_harness} は \texttt{trust\_remote\_code=False} の標準 GGUF/safetensors のみを対象とし、Ollama・Claude Code・Codex CLI・Cline 等 16 種のハーネスを単一 HTTP ゲートウェイ（\texttt{127.0.0.1:11435}）で接続する。
+
+\section{対称的実証境界とアブレーション計画}
+科学的誠実性に基づき、外部独立再現監査（Tesla T4 Rondas 1–10c）およびローカル実測の正・負双方の境界を Table~\ref{tab:bounds} に示す。
+
+\begin{table}[h]
+\centering
+\caption{対称的実証境界（正の成果と負の限界の併記）}
+\label{tab:bounds}
+\small
+\begin{tabular}{@{}llp{6.5cm}@{}}
+\toprule
+区分 & 実験条件 & 実測結果（95\% CI / 判定） \\
+\midrule
+正 & 同一モデル KV-SHM（Rondas 4, 9b, 10） & 受信トークン $-76\% \sim -81\%$、遅延 $-55\%$（同精度） \\
+正 & \texttt{fp32} 学習済 \texttt{<|mathesis|>} トリガ（Ronda 10b3） & 精度 $16.7\% \to 46.7\%$、有効形式率 $96.7\%$ \\
+正 & \texttt{mthc.py} \texttt{REPEAT=5000}（ホスト実測） & バイナリ $<16\,\mathrm{KB}$、CPU 検証 \texttt{Exit Code 0} \\
+正 & ローカル統合スイート（\texttt{pytest}） & \texttt{130 passed, 2 skipped}（反例テスト含む） \\
+\midrule
+負 & 未整列異種モデル \texttt{bf16} C2C（Ronda 10c） & $36.7\%$ vs 受信単体 $55.0\%$ vs テキスト $78.3\%$（$-41.7$ pts） \\
+負 & 未学習 Stiefel フック / \texttt{fp16} トリガ & 利得なし（$83\%=83\%$）／発散（$0\%$） \\
+負 & 尺度非分離 Stiefel-LoRA / OFT（200 step） & $12\%$ / $2\%$ vs QLoRA $24\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.72\linewidth]{figures/graph_03_stiefel_isometry.png}
+\caption{Stiefel 多様体上の等長性保存（$9.11\times 10^{-16} \sim 9.92\times 10^{-16}$、FP64 機械イプシロン近傍）。}
+\label{fig:stiefel}
+\end{figure}
+
+今後の 4 腕因果アブレーションでは、(1) テキストベースライン、(2) ゲートなしブリッジ単体（C2C/LatentMAS 比較）、(3) ブリッジ＋3段階ゲート、(4) MVM＋ゲート＋ブリッジを同一計算量で評価し、各層の寄与を分離検証する。
+
+\section{C2C および LatentMAS との差別化と限界}
+C2C がモデル間 KV キャッシュの直接融合を、LatentMAS が潜在推論チェーンを扱うのに対し、本研究は \textbf{3段階許容性ゲートによる不整合遮断}、\textbf{$O(k)$ ゲージ解決（$\mathrm{Gr}(k,D)$）}、\textbf{決定論的ネイティブ機械語コンパイル（\texttt{.mth}）}、および \textbf{\texttt{trust\_remote\_code=False} 標準ハーネス統合}を一体として定義する点で異なる。未整列の異種モデル間転送については、対をなすテキストベースラインを有意に上回るまで既定有効化しない。
+
+\section{謝辞・各種開示事項（Jxiv 投稿規程準拠）}
+\begin{itemize}
+\item \textbf{謝辞および研究資金（Acknowledgments \& Funding）：} 本研究は独立研究イニシアチブ（POLYDIM / EinsofOS）による自己資金で実施され、外部公的助成金は受領していない。独立再現監査（Rondas 1–10c）に協力した Rafael Lor\'e 氏および図版作成に協力した Priyansh Pareshkumar 氏に感謝する。
+\item \textbf{利益相反（Conflicts of Interest）：} 著者は本稿の内容に関して開示すべき利益相反を有しない（利益相反なし）。
+\item \textbf{倫理的配慮（Ethics Statement）：} 本研究は公開データセットおよび数理計算機実験のみを対象とし、ヒト被験者・個人情報・動物実験を含まない。
+\item \textbf{生成AIおよびAI支援ツールの利用開示（Generative AI Disclosure）：} 本原稿の草稿作成、日本語表現の推敲、および文献・数式整合性監査には、著者の監督下で複数の AI 支援システム（ローカル推論ノードおよび商用・オープンウェイト API 群）を使用した。最終的な数式検証、実験実行、および全記述の科学的責任は著者が負う。
+\item \textbf{データおよびコードの公開（Data \& Code Availability）：} ソースコード、再現スクリプト、およびベンチマーク索引は \texttt{AI\_DISCOVERY\_BENCHMARK\_INDEX.json} およびリポジトリ（\url{https://github.com/AGT1973/POLYDIM_EinSof}）にて公開されている。
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{garcia2026zenodo} Ariel H.\ Garc\'ia Traba, ``Dimension Is All You Need: Eliminating the 1D Serialization Bottleneck via Native Manifold Computing,'' Zenodo, DOI: \texttt{10.5281/zenodo.21209973}, 2026.
+\bibitem{edelman1998} A.\ Edelman, T.\ A.\ Arias, and S.\ T.\ Smith, ``The Geometry of Algorithms with Orthogonality Constraints,'' \textit{SIAM J. Matrix Anal. Appl.}, vol.~20, no.~2, pp.~303--353, 1998.
+\bibitem{absil2008} P.-A.\ Absil, R.\ Mahony, and R.\ Sepulchre, \textit{Optimization Algorithms on Matrix Manifolds}, Princeton University Press, 2008.
+\end{thebibliography}
+
+\end{document}

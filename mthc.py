@@ -82,7 +82,7 @@ class Token:
 
 class Lexer:
     def __init__(self, source: str, filename: str = "<stdin>"):
-        self.source = source
+        self.source = source.lstrip('\ufeff')
         self.filename = filename
         self.pos = 0
         self.line = 1
@@ -1512,67 +1512,188 @@ def compile_mathesis(source: str, output_path: str, target: str = "win64", compi
     }
 
 
+def _resolve_output_path(base: str, target: str, compile_only: bool, explicit_output: Optional[str] = None) -> str:
+    if explicit_output:
+        return explicit_output
+    if target == 'elf_obj' or (compile_only and target in ('elf64', 'linux')):
+        return base + '.o'
+    if compile_only or target in ('coff', 'win64_obj'):
+        return base + '.obj'
+    if target in ('elf64', 'linux'):
+        return base + '.elf'
+    return base + '.exe'
+
+
+def _compile_batch(batch_path: str, default_target: str, compile_only: bool, batch_out_dir: Optional[str]) -> List[Dict[str, Any]]:
+    import json
+    import time
+    import glob
+
+    jobs: List[Dict[str, Any]] = []
+    if os.path.isdir(batch_path):
+        for p in sorted(glob.glob(os.path.join(batch_path, '*.mth'))):
+            jobs.append({'input': p})
+    elif os.path.isfile(batch_path):
+        with open(batch_path, 'r', encoding='utf-8') as f:
+            for idx, line in enumerate(f, 1):
+                line = line.strip()
+                if not line:
+                    continue
+                if line.startswith('{'):
+                    jobs.append(json.loads(line))
+                else:
+                    jobs.append({'input': line})
+    else:
+        raise FileNotFoundError(f"Batch path not found: {batch_path}")
+
+    if batch_out_dir:
+        os.makedirs(batch_out_dir, exist_ok=True)
+
+    results: List[Dict[str, Any]] = []
+    for idx, job in enumerate(jobs):
+        target = job.get('target', default_target)
+        c_only = bool(job.get('compile_only', compile_only))
+        if 'source' in job:
+            src = job['source']
+            label = job.get('name', f'<batch:{idx}>')
+            base = os.path.join(batch_out_dir, f'batch_{idx}') if batch_out_dir else f'batch_{idx}'
+        elif 'input' in job:
+            in_path = job['input']
+            if not os.path.exists(in_path):
+                results.append({'index': idx, 'input': in_path, 'exit_code': 1, 'error': f'File not found: {in_path}'})
+                continue
+            with open(in_path, 'r', encoding='utf-8') as sf:
+                src = sf.read()
+            label = in_path
+            stem = os.path.splitext(os.path.basename(in_path))[0] if batch_out_dir else os.path.splitext(in_path)[0]
+            base = os.path.join(batch_out_dir, stem) if batch_out_dir else stem
+        else:
+            results.append({'index': idx, 'exit_code': 1, 'error': 'Missing source or input key'})
+            continue
+
+        out_path = _resolve_output_path(base, target, c_only, job.get('output'))
+        t0 = time.perf_counter()
+        try:
+            metrics = compile_mathesis(src, out_path, target=target, compile_only=c_only, filename=label)
+            metrics['compile_ms'] = round((time.perf_counter() - t0) * 1000.0, 4)
+            metrics['index'] = idx
+            metrics['input'] = label
+            metrics['output'] = out_path
+            results.append(metrics)
+        except Exception as exc:
+            results.append({
+                'index': idx,
+                'input': label,
+                'output': out_path,
+                'exit_code': 1,
+                'compile_ms': round((time.perf_counter() - t0) * 1000.0, 4),
+                'error': str(exc),
+            })
+    return results
+
+
 def main():
     import argparse
+    import json
+    import time
     ap = argparse.ArgumentParser(
         prog='mthc',
         description='MATHESIS Native Vector Compiler v1.4 — .mth -> x86_64 Machine Code (V_k(R^D) + Hardware Gate)'
     )
-    ap.add_argument('input', help='Archivo fuente .mth')
+    ap.add_argument('input', nargs='?', help='Archivo fuente .mth (o "-" para leer desde stdin)')
     ap.add_argument('-o', '--output', help='Archivo de salida (.exe, .elf, .obj, .o)')
     ap.add_argument('-t', '--target', choices=['win64', 'elf64', 'linux', 'coff', 'elf_obj'], default='win64',
                     help='Objetivo binario (default: win64)')
     ap.add_argument('-c', '--compile-only', action='store_true',
                     help='Compilar solo a código objeto reubicable (.obj o .o)')
+    ap.add_argument('--stdin', action='store_true',
+                    help='Leer código fuente .mth directamente desde stdin')
+    ap.add_argument('--batch', metavar='PATH',
+                    help='Compilar en lote desde un manifiesto .jsonl o directorio de archivos .mth')
+    ap.add_argument('--batch-out', metavar='DIR',
+                    help='Directorio de salida para artefactos compilados en modo --batch')
+    ap.add_argument('--json', action='store_true',
+                    help='Emitir métricas de compilación en formato JSON')
     ap.add_argument('--shm-bus', action='store_true',
                     help='Activar descriptor de memoria compartida PmtpShmBus zero-copy')
     args = ap.parse_args()
 
-    if not os.path.exists(args.input):
-        print(f"Error: archivo no encontrado: {args.input}", file=sys.stderr)
-        sys.exit(1)
-
-    with open(args.input, 'r', encoding='utf-8') as f:
-        source = f.read()
-
-    if args.output:
-        output = args.output
-    else:
-        base = os.path.splitext(args.input)[0]
-        if args.target == 'elf_obj' or (args.compile_only and args.target in ('elf64', 'linux')):
-            output = base + '.o'
-        elif args.compile_only or args.target in ('coff', 'win64_obj'):
-            output = base + '.obj'
-        elif args.target in ('elf64', 'linux'):
-            output = base + '.elf'
+    if args.batch:
+        t_batch = time.perf_counter()
+        results = _compile_batch(args.batch, args.target, args.compile_only, args.batch_out)
+        total_ms = round((time.perf_counter() - t_batch) * 1000.0, 4)
+        ok_count = sum(1 for r in results if r.get('exit_code') == 0)
+        summary = {
+            'mode': 'batch',
+            'total': len(results),
+            'succeeded': ok_count,
+            'failed': len(results) - ok_count,
+            'total_compile_ms': total_ms,
+            'results': results,
+        }
+        if args.json:
+            print(json.dumps(summary, indent=2))
         else:
-            output = base + '.exe'
+            print(f"[*] MTHC Batch: {ok_count}/{len(results)} compilados en {total_ms} ms")
+            for r in results:
+                status = "OK" if r.get('exit_code') == 0 else f"FAIL ({r.get('error')})"
+                print(f"    [{r['index']}] {r.get('input')} -> {r.get('output')} | {r.get('binary_bytes', 0)} B | {r.get('compile_ms')} ms | {status}")
+        sys.exit(0 if ok_count == len(results) and len(results) > 0 else 1)
 
-    print(f"[*] MTHC — Mathesis Native Compiler v1.4 (Stiefel V_k(R^D) & Hardware Gate)")
-    print(f"[*] Input:   {args.input}")
-    print(f"[*] Target:  {args.target} ({'Objeto -c' if args.compile_only else 'Ejecutable'})")
-    print(f"[*] Output:  {output}")
-    print()
+    use_stdin = args.stdin or args.input == '-'
+    if use_stdin:
+        source = sys.stdin.read()
+        input_label = '<stdin>'
+        base = 'mathesis_stdin'
+    else:
+        if not args.input:
+            ap.error('Se requiere archivo input, "-", --stdin o --batch')
+        if not os.path.exists(args.input):
+            print(f"Error: archivo no encontrado: {args.input}", file=sys.stderr)
+            sys.exit(1)
+        with open(args.input, 'r', encoding='utf-8') as f:
+            source = f.read()
+        input_label = args.input
+        base = os.path.splitext(args.input)[0]
+
+    output = _resolve_output_path(base, args.target, args.compile_only, args.output)
+
+    if not args.json:
+        print(f"[*] MTHC — Mathesis Native Compiler v1.4 (Stiefel V_k(R^D) & Hardware Gate)")
+        print(f"[*] Input:   {input_label}")
+        print(f"[*] Target:  {args.target} ({'Objeto -c' if args.compile_only else 'Ejecutable'})")
+        print(f"[*] Output:  {output}")
+        print()
 
     try:
-        metrics = compile_mathesis(source, output, target=args.target, compile_only=args.compile_only, filename=args.input)
-        print(f"[+] Compilación Soberana Vectorial Exitosa:")
-        print(f"    Target:      {metrics['target']} ({'Objeto Reubicable' if metrics['is_object'] else 'Ejecutable Autónomo'})")
-        print(f"    Source:      {metrics['source_lines']} líneas")
-        print(f"    Tokens:      {metrics['tokens']}")
-        print(f"    Opcodes:     {metrics['opcodes']}")
-        print(f"    Microcódigo: {metrics['code_bytes']} bytes")
-        print(f"    Binario:     {metrics['binary_bytes']} bytes")
-        print(f"    Output:      {output}")
-        print(f"    Exit Code:   {metrics['exit_code']}")
+        t0 = time.perf_counter()
+        metrics = compile_mathesis(source, output, target=args.target, compile_only=args.compile_only, filename=input_label)
+        metrics['compile_ms'] = round((time.perf_counter() - t0) * 1000.0, 4)
+        metrics['output'] = output
+        if args.json:
+            print(json.dumps(metrics, indent=2))
+        else:
+            print(f"[+] Compilación Soberana Vectorial Exitosa:")
+            print(f"    Target:      {metrics['target']} ({'Objeto Reubicable' if metrics['is_object'] else 'Ejecutable Autónomo'})")
+            print(f"    Source:      {metrics['source_lines']} líneas")
+            print(f"    Tokens:      {metrics['tokens']}")
+            print(f"    Opcodes:     {metrics['opcodes']}")
+            print(f"    Microcódigo: {metrics['code_bytes']} bytes")
+            print(f"    Binario:     {metrics['binary_bytes']} bytes")
+            print(f"    Compile ms:  {metrics['compile_ms']} ms")
+            print(f"    Output:      {output}")
+            print(f"    Exit Code:   {metrics['exit_code']}")
 
         if args.shm_bus:
-            print("\n[*] Vinculando Descriptores de Memoria Compartida PmtpShmBus...")
+            if not args.json:
+                print("\n[*] Vinculando Descriptores de Memoria Compartida PmtpShmBus...")
             bridge = PmtpMthcBridge()
             bus = bridge.get_or_create_bus()
-            print(f"    [+] PmtpShmBus activo: prefix={bus.prefix}, max_slabs={bus.max_slabs}")
+            if not args.json:
+                print(f"    [+] PmtpShmBus activo: prefix={bus.prefix}, max_slabs={bus.max_slabs}")
             bridge.release()
-            print("    [+] Descriptores liberados limpiamente.")
+            if not args.json:
+                print("    [+] Descriptores liberados limpiamente.")
 
     except Exception as e:
         print(f"[!] Error de compilación: {e}", file=sys.stderr)
