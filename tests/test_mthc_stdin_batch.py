@@ -1,10 +1,19 @@
 import json
+import platform
 import subprocess
 import sys
 from pathlib import Path
 
 SUITE_ROOT = Path(__file__).resolve().parent.parent
 MTHC_PATH = SUITE_ROOT / "mthc.py"
+
+
+def _can_run_target(target: str) -> bool:
+    arch = platform.machine().lower()
+    is_x64 = arch in ("x86_64", "amd64")
+    if target == "win64":
+        return sys.platform == "win32" and is_x64
+    return sys.platform.startswith("linux") and is_x64
 
 
 def test_mthc_stdin_and_native_execution(tmp_path: Path):
@@ -19,6 +28,7 @@ def test_mthc_stdin_and_native_execution(tmp_path: Path):
         input=src,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=30,
     )
     assert res.returncode == 0, res.stderr
@@ -26,7 +36,11 @@ def test_mthc_stdin_and_native_execution(tmp_path: Path):
     assert metrics["exit_code"] == 0
     assert out_bin.exists() and out_bin.stat().st_size > 0
 
-    run_res = subprocess.run([str(out_bin)], capture_output=True, text=True, timeout=30)
+    if not _can_run_target(target):
+        assert out_bin.read_bytes()[:4] == b"\x7fELF"
+        return
+
+    run_res = subprocess.run([str(out_bin)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     assert run_res.returncode == 0, run_res.stdout + run_res.stderr
     assert "EXIT CODE 0" in run_res.stdout
 

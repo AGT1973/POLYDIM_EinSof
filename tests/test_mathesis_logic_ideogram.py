@@ -1,9 +1,19 @@
+import platform
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 MTHC = ROOT / "mthc.py"
+
+
+def _can_run_native(target: str) -> bool:
+    is_x64 = platform.machine().lower() in ("x86_64", "amd64")
+    if target == "win64":
+        return sys.platform == "win32" and is_x64
+    return sys.platform.startswith("linux") and is_x64
 
 
 def _compile_and_run(tmp_path: Path, name: str, src: str):
@@ -17,12 +27,16 @@ def _compile_and_run(tmp_path: Path, name: str, src: str):
         [sys.executable, str(MTHC), str(mth), "-t", target, "-o", str(out_bin)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=30,
     )
     assert comp.returncode == 0, f"compile failed: {comp.stderr}\n{comp.stdout}"
     assert out_bin.exists()
+    if not _can_run_native(target):
+        assert out_bin.read_bytes()[:4] == b"\x7fELF"
+        pytest.skip(f"Host {sys.platform}/{platform.machine()} cannot execute native {target} binary; binary layout verified.")
 
-    run = subprocess.run([str(out_bin)], capture_output=True, text=True, timeout=30)
+    run = subprocess.run([str(out_bin)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     return comp, run
 
 

@@ -2425,6 +2425,11 @@ def compile_mathesis(
 
     with open(output_path, 'wb') as f:
         f.write(binary_bytes)
+    if is_linux and not is_obj:
+        try:
+            os.chmod(output_path, 0o755)
+        except OSError:
+            pass
 
     cert_path = None
     if pcc_receipt is not None:
@@ -2554,6 +2559,12 @@ def main():
     import argparse
     import json
     import time
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     ap = argparse.ArgumentParser(
         prog='mthc',
         description='MATHESIS Native Vector Compiler v1.4 — .mth -> x86_64 Machine Code (V_k(R^D) + Hardware Gate)'
