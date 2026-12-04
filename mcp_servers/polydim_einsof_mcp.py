@@ -11,6 +11,14 @@ License: MIT
 Zero Cost: $0 USD — Operates on local/LAN hardware with optional env-configured Cerebras CS-3.
 """
 
+try:  # [API_USAGE_LEDGER] registro real de uso de API keys -> PG16 api_usage_ledger
+    import sys as _l_sys
+    if r"E:\POLYDIM_EINSOF\scripts" not in _l_sys.path:
+        _l_sys.path.insert(0, r"E:\POLYDIM_EINSOF\scripts")
+    import api_usage_ledger as _l_ledger
+    _l_ledger.install()
+except Exception:
+    pass
 import sys
 import os
 import json
