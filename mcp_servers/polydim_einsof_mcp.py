@@ -361,7 +361,12 @@ _CAROUSEL_STATE_PATH = Path(os.environ.get(
 ))
 
 _PROVIDER_DEFAULTS = {
-    "gemini": {"hubs": ("gemini_free", "gemini"), "model": "gemini-3.8-flash", "env": ("GEMINI_API_KEY", "GOOGLE_API_KEY")},
+    "gemini": {
+        "hubs": ("gemini_free", "gemini"),
+        "model": "gemini-3.8-flash",
+        "fallback_models": ("gemini-3.5-flash-lite",),
+        "env": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    },
     "groq": {"hubs": ("groq",), "model": "openai/gpt-oss-120b", "base": "https://api.groq.com/openai/v1", "env": ("GROQ_API_KEY",)},
     "cerebras": {"hubs": ("cerebras",), "model": "qwen-3.8-27b", "base": "https://api.cerebras.ai/v1", "env": ("CEREBRAS_API_KEY",)},
     "openrouter": {"hubs": ("openrouter",), "model": "qwen/qwen3-coder:free", "base": "https://openrouter.ai/api/v1", "env": ("OPENROUTER_API_KEY",)},
@@ -498,27 +503,38 @@ def call_student_api_pool(
             continue
 
         for hub, alias, key in candidates:
-            try:
-                t0 = time.perf_counter()
-                if prov == "gemini":
-                    txt = _invoke_gemini_rest(key, target_model, prompt, temp)
-                else:
-                    txt = _invoke_openai_compat_rest(spec["base"], key, target_model, prompt, temp)
-                elapsed = time.perf_counter() - t0
-                txt, vetoed = _cag_verify_and_scrub_output(txt)
-                header = f"[API_POOL | {prov}:{target_model} | alias={alias} | {elapsed:.2f}s | OAuth=OFF]\n\n"
-                return header + txt, vetoed
-            except urllib.error.HTTPError as e:
-                body = e.read().decode("utf-8", errors="replace")[:180]
-                errors.append(f"{prov}({alias}): HTTP {e.code}")
-                if e.code in (401, 402, 403, 429) or (e.code == 400 and "quota" in body.lower()):
-                    if not api_key:
-                        _mark_pool_key_cooldown(hub, key, f"HTTP {e.code}")
-                    continue
-                break
-            except Exception as e:
-                errors.append(f"{prov}({alias}): {type(e).__name__}: {e}")
-                continue
+            models_to_try = [target_model]
+            if prov == "gemini":
+                for fm in spec.get("fallback_models", ()):
+                    if fm != target_model:
+                        models_to_try.append(fm)
+
+            for m_try in models_to_try:
+                try:
+                    t0 = time.perf_counter()
+                    if prov == "gemini":
+                        txt = _invoke_gemini_rest(key, m_try, prompt, temp)
+                    else:
+                        txt = _invoke_openai_compat_rest(spec["base"], key, m_try, prompt, temp)
+                    elapsed = time.perf_counter() - t0
+                    txt, vetoed = _cag_verify_and_scrub_output(txt)
+                    header = f"[API_POOL | {prov}:{m_try} | alias={alias} | {elapsed:.2f}s | OAuth=OFF]\n\n"
+                    return header + txt, vetoed
+                except urllib.error.HTTPError as e:
+                    body = e.read().decode("utf-8", errors="replace")[:180]
+                    errors.append(f"{prov}({alias}/{m_try}): HTTP {e.code}")
+                    if e.code == 503 and m_try != models_to_try[-1]:
+                        continue
+                    if e.code in (401, 402, 403, 429) or (e.code == 400 and "quota" in body.lower()):
+                        if not api_key:
+                            _mark_pool_key_cooldown(hub, key, f"HTTP {e.code}")
+                        break
+                    break
+                except Exception as e:
+                    errors.append(f"{prov}({alias}/{m_try}): {type(e).__name__}: {e}")
+                    if m_try != models_to_try[-1]:
+                        continue
+                    break
 
     return "Pool de API keys sin respuesta exitosa (" + "; ".join(errors) + ").", True
 
