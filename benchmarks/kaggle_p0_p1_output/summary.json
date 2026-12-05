@@ -1,10 +1,10 @@
 {
   "fp32_ablation": {
     "provenance": {
-      "timestamp_utc": "2026-12-03T20:24:21Z",
+      "timestamp_utc": "2026-12-05T15:01:31Z",
       "git_commit": "unknown",
       "script_path": "/kaggle/working/suite_src/benchmarks/fp32_mathesis_ablation_200.py",
-      "script_sha256": "4fd85b99006600bdc8499f51de2429e38e953e24fcbd3165e1fbb82ef609a0f1",
+      "script_sha256": "1e7017c8bf91f8fe4f1ff25308b64a9d566059d2cf1d4672f85939ad6a4fbd05",
       "hf_model_id": "Qwen/Qwen2.5-0.5B-Instruct",
       "weights_sha256": "15f330af00a6bdc231fd891f5692b7a855cf10b77bc4634641bb3f394cd23991",
       "seed": 20261203,
@@ -43,22 +43,22 @@
             "all_finite": true
           },
           "losses": [
-            3.997858,
-            4.809842,
-            4.979218,
-            3.846756,
-            4.309332,
-            4.40543,
-            3.693724,
-            4.543581,
-            4.432123,
-            3.474469,
-            4.272889,
-            4.280673,
-            3.674215,
-            4.007105,
-            4.131783,
-            3.403311
+            5.138581,
+            5.460034,
+            5.594732,
+            5.126593,
+            5.1545,
+            5.476858,
+            5.071501,
+            5.063096,
+            5.311524,
+            4.799579,
+            5.058003,
+            5.055946,
+            4.874711,
+            4.974985,
+            4.92865,
+            4.723453
           ]
         },
         "lora": {
@@ -69,7 +69,31 @@
         "trigger": null,
         "lora": {
           "lora_enabled": true,
-          "backend": "fp32_base_fallback (Found an incompatible version of torchao. Found version 0.10.0, but only versions above 0.16.0 are supported)"
+          "backend": "peft_fp32",
+          "steps": 16,
+          "losses": [
+            4.627812,
+            4.556685,
+            4.512631,
+            4.114969,
+            3.981375,
+            4.054641,
+            3.659481,
+            3.49722,
+            3.53949,
+            3.082242,
+            3.199147,
+            3.133716,
+            2.847171,
+            2.783487,
+            2.771774,
+            2.486153
+          ],
+          "fp32_check": {
+            "trainable_params": 540672,
+            "dtype": "torch.float32",
+            "all_finite": true
+          }
         }
       },
       "mathesis_plus_lora_fp32": {
@@ -83,27 +107,51 @@
             "all_finite": true
           },
           "losses": [
-            3.997858,
-            4.809842,
-            4.979218,
-            3.846756,
-            4.309332,
-            4.40543,
-            3.693724,
-            4.543581,
-            4.432123,
-            3.474469,
-            4.272889,
-            4.280673,
-            3.674215,
-            4.007105,
-            4.131783,
-            3.403311
+            5.138581,
+            5.460034,
+            5.594732,
+            5.126593,
+            5.1545,
+            5.476858,
+            5.071501,
+            5.063096,
+            5.311524,
+            4.799579,
+            5.058003,
+            5.055946,
+            4.874711,
+            4.974985,
+            4.92865,
+            4.723453
           ]
         },
         "lora": {
           "lora_enabled": true,
-          "backend": "fp32_base_fallback (Found an incompatible version of torchao. Found version 0.10.0, but only versions above 0.16.0 are supported)"
+          "backend": "peft_fp32",
+          "steps": 16,
+          "losses": [
+            4.671884,
+            4.658481,
+            4.502914,
+            4.169202,
+            4.088012,
+            4.049593,
+            3.72094,
+            3.537284,
+            3.516014,
+            3.114947,
+            3.250444,
+            3.087553,
+            2.859139,
+            2.802879,
+            2.686644,
+            2.485172
+          ],
+          "fp32_check": {
+            "trainable_params": 540672,
+            "dtype": "torch.float32",
+            "all_finite": true
+          }
         }
       },
       "sham_token_ctrl": {
@@ -121,19 +169,19 @@
     "summary": {
       "base": {
         "n": 200,
-        "strict_hits": 0,
-        "strict_acc": 0.0,
+        "strict_hits": 6,
+        "strict_acc": 0.03,
         "strict_wilson_ci95": [
-          0.0,
-          0.018845
+          0.01382,
+          0.063894
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 140,
+        "tolerant_acc": 0.7,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.633209,
+          0.759253
         ],
-        "mean_latency_ms": 938.6012
+        "mean_latency_ms": 398.6654
       },
       "trigger_only": {
         "n": 200,
@@ -143,45 +191,45 @@
           0.0,
           0.018845
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 148,
+        "tolerant_acc": 0.74,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.675093,
+          0.795862
         ],
-        "mean_latency_ms": 929.978
+        "mean_latency_ms": 379.7336
       },
       "lora_fp32_only": {
         "n": 200,
-        "strict_hits": 0,
-        "strict_acc": 0.0,
+        "strict_hits": 5,
+        "strict_acc": 0.025,
         "strict_wilson_ci95": [
-          0.0,
-          0.018845
+          0.010725,
+          0.057178
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 8,
+        "tolerant_acc": 0.04,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.020406,
+          0.076932
         ],
-        "mean_latency_ms": 947.163
+        "mean_latency_ms": 199.8389
       },
       "mathesis_plus_lora_fp32": {
         "n": 200,
-        "strict_hits": 0,
-        "strict_acc": 0.0,
+        "strict_hits": 5,
+        "strict_acc": 0.025,
         "strict_wilson_ci95": [
-          0.0,
-          0.018845
+          0.010725,
+          0.057178
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 5,
+        "tolerant_acc": 0.025,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.010725,
+          0.057178
         ],
-        "mean_latency_ms": 934.0412
+        "mean_latency_ms": 32.5911
       },
       "sham_token_ctrl": {
         "n": 200,
@@ -191,48 +239,48 @@
           0.0,
           0.018845
         ],
-        "tolerant_hits": 1,
-        "tolerant_acc": 0.005,
+        "tolerant_hits": 128,
+        "tolerant_acc": 0.64,
         "tolerant_wilson_ci95": [
-          0.000883,
-          0.027774
+          0.571415,
+          0.703308
         ],
-        "mean_latency_ms": 934.3643
+        "mean_latency_ms": 394.7016
       }
     },
     "paired_bootstrap_vs_base": {
       "trigger_only_vs_base": {
         "n": 200,
-        "mean_diff": 0.0,
+        "mean_diff": 0.04,
         "ci95_low": 0.0,
-        "ci95_high": 0.0
+        "ci95_high": 0.085
       },
       "lora_fp32_only_vs_base": {
         "n": 200,
-        "mean_diff": 0.0,
-        "ci95_low": 0.0,
-        "ci95_high": 0.0
+        "mean_diff": -0.66,
+        "ci95_low": -0.725125,
+        "ci95_high": -0.59
       },
       "mathesis_plus_lora_fp32_vs_base": {
         "n": 200,
-        "mean_diff": 0.0,
-        "ci95_low": 0.0,
-        "ci95_high": 0.0
+        "mean_diff": -0.675,
+        "ci95_low": -0.74,
+        "ci95_high": -0.605
       },
       "sham_token_ctrl_vs_base": {
         "n": 200,
-        "mean_diff": 0.005,
-        "ci95_low": 0.0,
-        "ci95_high": 0.015
+        "mean_diff": -0.06,
+        "ci95_low": -0.115,
+        "ci95_high": 0.0
       }
     }
   },
   "alpha_sweep": {
     "provenance": {
-      "timestamp_utc": "2026-12-03T20:51:33Z",
+      "timestamp_utc": "2026-12-05T15:13:10Z",
       "git_commit": "unknown",
       "script_path": "/kaggle/working/suite_src/benchmarks/hook_alpha_sweep_200.py",
-      "script_sha256": "0d5d3ae90269c6f1335edbfcaaa629694e85dabcfab4129f720a911ce805360d",
+      "script_sha256": "f4a1d71d4b3b574aa11daf9d1e401325f76c55af602cb1c5f8b135513fc76250",
       "hf_model_id": "Qwen/Qwen2.5-0.5B-Instruct",
       "weights_sha256": "15f330af00a6bdc231fd891f5692b7a855cf10b77bc4634641bb3f394cd23991",
       "seed": 20261203,
@@ -258,57 +306,57 @@
         "alpha": 0.0,
         "is_randomized_control": false,
         "resolved_layer": 22,
-        "mean_hidden_norm": 272.724661,
+        "mean_hidden_norm": 266.509983,
         "relative_norm_drift": 0.0
       },
       "alpha_0.02": {
         "alpha": 0.02,
         "is_randomized_control": false,
         "resolved_layer": 22,
-        "mean_hidden_norm": 273.099463,
-        "relative_norm_drift": 0.001374
+        "mean_hidden_norm": 266.834715,
+        "relative_norm_drift": 0.001218
       },
       "alpha_0.05": {
         "alpha": 0.05,
         "is_randomized_control": false,
         "resolved_layer": 22,
-        "mean_hidden_norm": 273.401011,
-        "relative_norm_drift": 0.00248
+        "mean_hidden_norm": 267.100237,
+        "relative_norm_drift": 0.002215
       },
       "alpha_0.10": {
         "alpha": 0.1,
         "is_randomized_control": false,
         "resolved_layer": 22,
-        "mean_hidden_norm": 273.136965,
-        "relative_norm_drift": 0.001512
+        "mean_hidden_norm": 266.897404,
+        "relative_norm_drift": 0.001454
       },
       "alpha_0.15": {
         "alpha": 0.15,
         "is_randomized_control": false,
         "resolved_layer": 22,
-        "mean_hidden_norm": 271.831751,
-        "relative_norm_drift": 0.003274
+        "mean_hidden_norm": 265.833424,
+        "relative_norm_drift": 0.002539
       },
       "alpha_0.25": {
         "alpha": 0.25,
         "is_randomized_control": false,
         "resolved_layer": 22,
-        "mean_hidden_norm": 266.121817,
-        "relative_norm_drift": 0.024211
+        "mean_hidden_norm": 261.221607,
+        "relative_norm_drift": 0.019843
       },
       "alpha_0.50": {
         "alpha": 0.5,
         "is_randomized_control": false,
         "resolved_layer": 22,
-        "mean_hidden_norm": 242.848607,
-        "relative_norm_drift": 0.109547
+        "mean_hidden_norm": 241.703248,
+        "relative_norm_drift": 0.09308
       },
       "randomized_hook_ctrl": {
         "alpha": 0.15,
         "is_randomized_control": true,
         "resolved_layer": 22,
-        "mean_hidden_norm": 281.608517,
-        "relative_norm_drift": 0.032574
+        "mean_hidden_norm": 272.724651,
+        "relative_norm_drift": 0.023319
       }
     },
     "predictions_jsonl": "/kaggle/working/out_alpha_sweep_200/predictions.jsonl",
@@ -316,67 +364,67 @@
     "summary": {
       "alpha_0.00": {
         "n": 200,
-        "strict_hits": 0,
-        "strict_acc": 0.0,
+        "strict_hits": 6,
+        "strict_acc": 0.03,
         "strict_wilson_ci95": [
-          0.0,
-          0.018845
+          0.01382,
+          0.063894
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 140,
+        "tolerant_acc": 0.7,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.633209,
+          0.759253
         ],
-        "mean_latency_ms": 956.5479
+        "mean_latency_ms": 396.616
       },
       "alpha_0.02": {
         "n": 200,
-        "strict_hits": 0,
-        "strict_acc": 0.0,
+        "strict_hits": 3,
+        "strict_acc": 0.015,
         "strict_wilson_ci95": [
-          0.0,
-          0.018845
+          0.005114,
+          0.043166
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 137,
+        "tolerant_acc": 0.685,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.61765,
+          0.745377
         ],
-        "mean_latency_ms": 1008.3102
+        "mean_latency_ms": 412.4891
       },
       "alpha_0.05": {
         "n": 200,
-        "strict_hits": 0,
-        "strict_acc": 0.0,
+        "strict_hits": 4,
+        "strict_acc": 0.02,
         "strict_wilson_ci95": [
-          0.0,
-          0.018845
+          0.007804,
+          0.050287
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 141,
+        "tolerant_acc": 0.705,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.638413,
+          0.763861
         ],
-        "mean_latency_ms": 1005.4855
+        "mean_latency_ms": 397.9371
       },
       "alpha_0.10": {
         "n": 200,
-        "strict_hits": 0,
-        "strict_acc": 0.0,
+        "strict_hits": 1,
+        "strict_acc": 0.005,
         "strict_wilson_ci95": [
-          0.0,
-          0.018845
+          0.000883,
+          0.027774
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 127,
+        "tolerant_acc": 0.635,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.566317,
+          0.698595
         ],
-        "mean_latency_ms": 1009.662
+        "mean_latency_ms": 414.6358
       },
       "alpha_0.15": {
         "n": 200,
@@ -386,13 +434,13 @@
           0.0,
           0.018845
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 109,
+        "tolerant_acc": 0.545,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.475786,
+          0.612518
         ],
-        "mean_latency_ms": 1006.7755
+        "mean_latency_ms": 425.2947
       },
       "alpha_0.25": {
         "n": 200,
@@ -402,13 +450,13 @@
           0.0,
           0.018845
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 100,
+        "tolerant_acc": 0.5,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.431361,
+          0.568639
         ],
-        "mean_latency_ms": 1012.7916
+        "mean_latency_ms": 426.5031
       },
       "alpha_0.50": {
         "n": 200,
@@ -418,13 +466,13 @@
           0.0,
           0.018845
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 1,
+        "tolerant_acc": 0.005,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.000883,
+          0.027774
         ],
-        "mean_latency_ms": 998.5743
+        "mean_latency_ms": 427.7575
       },
       "randomized_hook_ctrl": {
         "n": 200,
@@ -434,57 +482,57 @@
           0.0,
           0.018845
         ],
-        "tolerant_hits": 0,
-        "tolerant_acc": 0.0,
+        "tolerant_hits": 77,
+        "tolerant_acc": 0.385,
         "tolerant_wilson_ci95": [
-          0.0,
-          0.018845
+          0.320333,
+          0.454001
         ],
-        "mean_latency_ms": 996.467
+        "mean_latency_ms": 428.8026
       }
     },
     "paired_bootstrap_vs_alpha_0": {
       "alpha_0.02_vs_0.00": {
         "n": 200,
-        "mean_diff": 0.0,
-        "ci95_low": 0.0,
-        "ci95_high": 0.0
+        "mean_diff": -0.015,
+        "ci95_low": -0.05,
+        "ci95_high": 0.02
       },
       "alpha_0.05_vs_0.00": {
         "n": 200,
-        "mean_diff": 0.0,
-        "ci95_low": 0.0,
-        "ci95_high": 0.0
+        "mean_diff": 0.005,
+        "ci95_low": -0.045,
+        "ci95_high": 0.050125
       },
       "alpha_0.10_vs_0.00": {
         "n": 200,
-        "mean_diff": 0.0,
-        "ci95_low": 0.0,
+        "mean_diff": -0.065,
+        "ci95_low": -0.125,
         "ci95_high": 0.0
       },
       "alpha_0.15_vs_0.00": {
         "n": 200,
-        "mean_diff": 0.0,
-        "ci95_low": 0.0,
-        "ci95_high": 0.0
+        "mean_diff": -0.155,
+        "ci95_low": -0.225,
+        "ci95_high": -0.084875
       },
       "alpha_0.25_vs_0.00": {
         "n": 200,
-        "mean_diff": 0.0,
-        "ci95_low": 0.0,
-        "ci95_high": 0.0
+        "mean_diff": -0.2,
+        "ci95_low": -0.27,
+        "ci95_high": -0.129875
       },
       "alpha_0.50_vs_0.00": {
         "n": 200,
-        "mean_diff": 0.0,
-        "ci95_low": 0.0,
-        "ci95_high": 0.0
+        "mean_diff": -0.695,
+        "ci95_low": -0.76,
+        "ci95_high": -0.625
       },
       "randomized_hook_ctrl_vs_0.00": {
         "n": 200,
-        "mean_diff": 0.0,
-        "ci95_low": 0.0,
-        "ci95_high": 0.0
+        "mean_diff": -0.315,
+        "ci95_low": -0.39,
+        "ci95_high": -0.244875
       }
     }
   }

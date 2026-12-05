@@ -1,0 +1,491 @@
+{
+  "fp32_ablation": {
+    "provenance": {
+      "timestamp_utc": "2026-12-03T20:24:21Z",
+      "git_commit": "unknown",
+      "script_path": "/kaggle/working/suite_src/benchmarks/fp32_mathesis_ablation_200.py",
+      "script_sha256": "4fd85b99006600bdc8499f51de2429e38e953e24fcbd3165e1fbb82ef609a0f1",
+      "hf_model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+      "weights_sha256": "15f330af00a6bdc231fd891f5692b7a855cf10b77bc4634641bb3f394cd23991",
+      "seed": 20261203,
+      "decoding": {
+        "do_sample": false
+      },
+      "versions": {
+        "python": "3.13.16",
+        "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+        "torch": "2.11.0+cu130",
+        "transformers": "5.20.2",
+        "peft": "0.21.2",
+        "numpy": "2.1.3",
+        "cuda_available": true,
+        "cuda_device": "Tesla T4"
+      },
+      "dry_run": false,
+      "n_items": 200,
+      "dtype": "torch.float32"
+    },
+    "arms_meta": {
+      "base": {
+        "trigger": null,
+        "lora": {
+          "lora_enabled": false
+        }
+      },
+      "trigger_only": {
+        "trigger": {
+          "trigger_token": "<|mathesis|>",
+          "token_id": 151665,
+          "steps": 16,
+          "fp32_check": {
+            "trainable_params": 135892736,
+            "dtype": "torch.float32",
+            "all_finite": true
+          },
+          "losses": [
+            3.997858,
+            4.809842,
+            4.979218,
+            3.846756,
+            4.309332,
+            4.40543,
+            3.693724,
+            4.543581,
+            4.432123,
+            3.474469,
+            4.272889,
+            4.280673,
+            3.674215,
+            4.007105,
+            4.131783,
+            3.403311
+          ]
+        },
+        "lora": {
+          "lora_enabled": false
+        }
+      },
+      "lora_fp32_only": {
+        "trigger": null,
+        "lora": {
+          "lora_enabled": true,
+          "backend": "fp32_base_fallback (Found an incompatible version of torchao. Found version 0.10.0, but only versions above 0.16.0 are supported)"
+        }
+      },
+      "mathesis_plus_lora_fp32": {
+        "trigger": {
+          "trigger_token": "<|mathesis|>",
+          "token_id": 151665,
+          "steps": 16,
+          "fp32_check": {
+            "trainable_params": 135892736,
+            "dtype": "torch.float32",
+            "all_finite": true
+          },
+          "losses": [
+            3.997858,
+            4.809842,
+            4.979218,
+            3.846756,
+            4.309332,
+            4.40543,
+            3.693724,
+            4.543581,
+            4.432123,
+            3.474469,
+            4.272889,
+            4.280673,
+            3.674215,
+            4.007105,
+            4.131783,
+            3.403311
+          ]
+        },
+        "lora": {
+          "lora_enabled": true,
+          "backend": "fp32_base_fallback (Found an incompatible version of torchao. Found version 0.10.0, but only versions above 0.16.0 are supported)"
+        }
+      },
+      "sham_token_ctrl": {
+        "trigger": {
+          "trigger_token": "<|sham_ctrl|>",
+          "trained": false
+        },
+        "lora": {
+          "lora_enabled": false
+        }
+      }
+    },
+    "predictions_jsonl": "/kaggle/working/out_fp32_ablation_200/predictions.jsonl",
+    "predictions_count": 1000,
+    "summary": {
+      "base": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 938.6012
+      },
+      "trigger_only": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 929.978
+      },
+      "lora_fp32_only": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 947.163
+      },
+      "mathesis_plus_lora_fp32": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 934.0412
+      },
+      "sham_token_ctrl": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 1,
+        "tolerant_acc": 0.005,
+        "tolerant_wilson_ci95": [
+          0.000883,
+          0.027774
+        ],
+        "mean_latency_ms": 934.3643
+      }
+    },
+    "paired_bootstrap_vs_base": {
+      "trigger_only_vs_base": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "lora_fp32_only_vs_base": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "mathesis_plus_lora_fp32_vs_base": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "sham_token_ctrl_vs_base": {
+        "n": 200,
+        "mean_diff": 0.005,
+        "ci95_low": 0.0,
+        "ci95_high": 0.015
+      }
+    }
+  },
+  "alpha_sweep": {
+    "provenance": {
+      "timestamp_utc": "2026-12-03T20:51:33Z",
+      "git_commit": "unknown",
+      "script_path": "/kaggle/working/suite_src/benchmarks/hook_alpha_sweep_200.py",
+      "script_sha256": "0d5d3ae90269c6f1335edbfcaaa629694e85dabcfab4129f720a911ce805360d",
+      "hf_model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+      "weights_sha256": "15f330af00a6bdc231fd891f5692b7a855cf10b77bc4634641bb3f394cd23991",
+      "seed": 20261203,
+      "decoding": {
+        "do_sample": false
+      },
+      "versions": {
+        "python": "3.13.16",
+        "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+        "torch": "2.11.0+cu130",
+        "transformers": "5.20.2",
+        "peft": "0.21.2",
+        "numpy": "2.1.3",
+        "cuda_available": true,
+        "cuda_device": "Tesla T4"
+      },
+      "dry_run": false,
+      "n_items": 200,
+      "stiefel_defect_frob": 2.6982248941736587e-14
+    },
+    "arm_diagnostics": {
+      "alpha_0.00": {
+        "alpha": 0.0,
+        "is_randomized_control": false,
+        "resolved_layer": 22,
+        "mean_hidden_norm": 272.724661,
+        "relative_norm_drift": 0.0
+      },
+      "alpha_0.02": {
+        "alpha": 0.02,
+        "is_randomized_control": false,
+        "resolved_layer": 22,
+        "mean_hidden_norm": 273.099463,
+        "relative_norm_drift": 0.001374
+      },
+      "alpha_0.05": {
+        "alpha": 0.05,
+        "is_randomized_control": false,
+        "resolved_layer": 22,
+        "mean_hidden_norm": 273.401011,
+        "relative_norm_drift": 0.00248
+      },
+      "alpha_0.10": {
+        "alpha": 0.1,
+        "is_randomized_control": false,
+        "resolved_layer": 22,
+        "mean_hidden_norm": 273.136965,
+        "relative_norm_drift": 0.001512
+      },
+      "alpha_0.15": {
+        "alpha": 0.15,
+        "is_randomized_control": false,
+        "resolved_layer": 22,
+        "mean_hidden_norm": 271.831751,
+        "relative_norm_drift": 0.003274
+      },
+      "alpha_0.25": {
+        "alpha": 0.25,
+        "is_randomized_control": false,
+        "resolved_layer": 22,
+        "mean_hidden_norm": 266.121817,
+        "relative_norm_drift": 0.024211
+      },
+      "alpha_0.50": {
+        "alpha": 0.5,
+        "is_randomized_control": false,
+        "resolved_layer": 22,
+        "mean_hidden_norm": 242.848607,
+        "relative_norm_drift": 0.109547
+      },
+      "randomized_hook_ctrl": {
+        "alpha": 0.15,
+        "is_randomized_control": true,
+        "resolved_layer": 22,
+        "mean_hidden_norm": 281.608517,
+        "relative_norm_drift": 0.032574
+      }
+    },
+    "predictions_jsonl": "/kaggle/working/out_alpha_sweep_200/predictions.jsonl",
+    "predictions_count": 1600,
+    "summary": {
+      "alpha_0.00": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 956.5479
+      },
+      "alpha_0.02": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 1008.3102
+      },
+      "alpha_0.05": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 1005.4855
+      },
+      "alpha_0.10": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 1009.662
+      },
+      "alpha_0.15": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 1006.7755
+      },
+      "alpha_0.25": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 1012.7916
+      },
+      "alpha_0.50": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 998.5743
+      },
+      "randomized_hook_ctrl": {
+        "n": 200,
+        "strict_hits": 0,
+        "strict_acc": 0.0,
+        "strict_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "tolerant_hits": 0,
+        "tolerant_acc": 0.0,
+        "tolerant_wilson_ci95": [
+          0.0,
+          0.018845
+        ],
+        "mean_latency_ms": 996.467
+      }
+    },
+    "paired_bootstrap_vs_alpha_0": {
+      "alpha_0.02_vs_0.00": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "alpha_0.05_vs_0.00": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "alpha_0.10_vs_0.00": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "alpha_0.15_vs_0.00": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "alpha_0.25_vs_0.00": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "alpha_0.50_vs_0.00": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      },
+      "randomized_hook_ctrl_vs_0.00": {
+        "n": 200,
+        "mean_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      }
+    }
+  }
+}

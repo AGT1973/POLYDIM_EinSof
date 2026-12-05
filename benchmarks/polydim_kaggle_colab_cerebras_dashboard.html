@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POLYDIM-EINSOF | Analizador Interactivo de Benchmarks: Kaggle · Colab · Cerebras · Silicio</title>
+<style>
+  :root {
+    --bg: #090d14;
+    --panel: #111824;
+    --panel-2: #172132;
+    --border: #25334a;
+    --text: #e6edf7;
+    --muted: #93a4bd;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    padding: 22px 32px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, #0d1526, #111827);
+  }
+  .header-row {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.45rem; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); font-size: 0.9rem; margin: 0; }
+  .view-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(56, 189, 248, 0.1);
+    color: var(--accent);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .container { max-width: 1400px; margin: 0 auto; padding: 22px 28px 64px; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    margin-bottom: 20px; background: var(--panel); padding: 14px 16px;
+    border: 1px solid var(--border); border-radius: 12px;
+  }
+  .btn {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 0.88rem;
+    font-weight: 500; transition: all 0.15s ease;
+  }
+  .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .btn.active {
+    background: var(--accent); color: #05131f; border-color: var(--accent); font-weight: 700;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+  }
+  .search {
+    margin-left: auto; background: #0c121c; border: 1px solid var(--border);
+    color: var(--text); padding: 9px 13px; border-radius: 8px; min-width: 260px;
+    font-size: 0.88rem;
+  }
+  .search:focus { outline: none; border-color: var(--accent); }
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 14px; margin-bottom: 22px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .kpi .label { color: var(--muted); font-size: 0.77rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi .val { font-size: 1.48rem; font-weight: 700; margin: 6px 0 4px; }
+  .kpi .note { font-size: 0.8rem; color: var(--muted); }
+  .charts-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(410px, 1fr));
+    gap: 18px; margin-bottom: 24px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px; position: relative;
+  }
+  .card h2 { margin: 0 0 6px; font-size: 1.03rem; }
+  .card p.desc { margin: 0 0 10px; color: var(--muted); font-size: 0.83rem; min-height: 36px; }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; font-size: 0.79rem; color: #cbd5e1;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .canvas-wrap { position: relative; width: 100%; height: 270px; }
+  canvas { width: 100%; height: 270px; display: block; cursor: crosshair; }
+  .tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: rgba(9, 13, 20, 0.96);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 8px 11px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    display: none;
+    z-index: 9999;
+    max-width: 280px;
+  }
+  .table-header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px;
+  }
+  .count-badge { color: var(--muted); font-size: 0.82rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.87rem; margin-top: 8px; }
+  th, td {
+    text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr:hover td { background: rgba(56, 189, 248, 0.05); }
+  .tag {
+    display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; white-space: nowrap;
+  }
+  .tag.kaggle { background: rgba(56,189,248,0.16); color: var(--accent); }
+  .tag.colab { background: rgba(251,191,36,0.16); color: var(--amber); }
+  .tag.cerebras { background: rgba(167,139,250,0.18); color: var(--purple); }
+  .tag.silicon { background: rgba(52,211,153,0.16); color: var(--green); }
+  .tag.pos { background: rgba(52,211,153,0.16); color: var(--green); }
+  .tag.neg { background: rgba(248,113,113,0.16); color: var(--red); }
+  .tag.diag { background: rgba(251,191,36,0.16); color: var(--amber); }
+  code { background: #0c121c; padding: 2px 6px; border-radius: 5px; font-size: 0.8rem; color: #bae6fd; }
+  .footer-note { margin-top: 22px; color: var(--muted); font-size: 0.82rem; }
+  @media (max-width: 720px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .search { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-row">
+    <div>
+      <h1>POLYDIM-EINSOF · Analizador Empírico de Benchmarks (Kaggle · Colab · Cerebras · Silicio)</h1>
+      <p class="subtitle">Datos reales auditados sin simulación (Regla 1). Los botones actualizan KPIs, los 3 gráficos interactivos y la tabla.</p>
+    </div>
+    <div class="view-pill" id="activeViewBadge">Vista activa: Todos los entornos</div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="toolbar" role="tablist" aria-label="Filtro de plataforma">
+    <button type="button" class="btn active" data-filter="all">Todos</button>
+    <button type="button" class="btn" data-filter="kaggle">Kaggle T4</button>
+    <button type="button" class="btn" data-filter="colab">Google Colab</button>
+    <button type="button" class="btn" data-filter="cerebras">Cerebras CS-3</button>
+    <button type="button" class="btn" data-filter="silicon">Silicio Local</button>
+    <input class="search" id="searchInput" type="text" placeholder="Filtrar tabla por modelo, métrica o archivo...">
+  </div>
+
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="charts-grid" id="chartsGrid">
+    <div class="card">
+      <h2 id="chart0Title"></h2>
+      <p class="desc" id="chart0Desc"></p>
+      <div class="legend" id="chart0Legend"></div>
+      <div class="canvas-wrap"><canvas id="chart0"></canvas></div>
+    </div>
+    <div class="card">
+      <h2 id="chart1Title"></h2>
+      <p class="desc" id="chart1Desc"></p>
+      <div class="legend" id="chart1Legend"></div>
+      <div class="canvas-wrap"><canvas id="chart1"></canvas></div>
+    </div>
+    <div class="card">
+      <h2 id="chart2Title"></h2>
+      <p class="desc" id="chart2Desc"></p>
+      <div class="legend" id="chart2Legend"></div>
+      <div class="canvas-wrap"><canvas id="chart2"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-header">
+      <div>
+        <h2>Registro Consolidado de Benchmarks (Positivos, Negativos y Diagnósticos)</h2>
+        <p class="desc" style="min-height:auto;margin-bottom:4px">Cada fila proviene de un artefacto JSON o notebook verificado en <code>E:\SUITE\benchmarks\</code> o <code>E:\Polydim_2027_core\</code>.</p>
+      </div>
+      <div class="count-badge" id="rowCountBadge"></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Plataforma</th>
+          <th>Experimento / Modelo</th>
+          <th>Métrica Principal</th>
+          <th>Control / Baseline</th>
+          <th>Estado</th>
+          <th>Fuente Verificada</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <p class="footer-note">
+    Generado desde artefactos reales en <code>E:\SUITE\benchmarks\</code> — Reporte simétrico: incluye fallos reales (<code>max_new_tokens=32</code> + falta de chat template en T4, <code>torchao 0.10.0 &lt; 0.16.0</code>, colapso <code>bf16</code> C2C, y latencia de red en <code>hops=4</code> E2E).
+  </p>
+</div>
+
+<div class="tooltip" id="chartTooltip"></div>
+
+<script>
+const VIEWS = {
+  all: {
+    badge: "Vista activa: Todos los entornos",
+    kpis: [
+      { label: "Cerebras CS-3 · Pilot20 (Brazo D vs A)", val: "85.0% vs 60.0%", color: "var(--green)", note: "HumanEval+ pass@1 | 14,910 vs 65,903 tokens (-77.4%)" },
+      { label: "Cerebras WSE · 16 Hops (V26505)", val: "8.23× WSE · -93.25% tok", color: "var(--purple)", note: "11,986 → 809 tokens | E2E wall 5.87× más rápido" },
+      { label: "Kaggle Tesla T4 · Alpha Sweep (n=200)", val: "54.5% vs 38.5%", color: "var(--accent)", note: "α=0.15 Stiefel vs Control Aleatorio (deriva 0.0025 vs 0.0233) | α=0.05: 70.5%" },
+      { label: "Silicio Local · 600 Pruebas PMTP", val: "600 / 600 (100%)", color: "var(--green)", note: "9,389.77 ms total | Exit Code 0 | Procrustes fast 14.55 ms" }
+    ],
+    charts: [
+      {
+        title: "Cerebras CS-3 · HumanEval+ Pilot20 (Brazos A, B, C, D)",
+        desc: "Pass@1 Base (%) vs Plus (%) sobre 20 tareas congeladas (<code>PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json</code>).",
+        type: "bar", yMax: 100, suffix: "%",
+        labels: ["Brazo A (1D)", "Brazo B (Affine)", "Brazo C (Stiefel)", "Brazo D (Zero-Hop)"],
+        series: [
+          { name: "Base pass@1 (%)", color: "#38bdf8", data: [65.0, 70.0, 80.0, 90.0] },
+          { name: "Plus pass@1 (%)", color: "#34d399", data: [60.0, 70.0, 75.0, 85.0] }
+        ]
+      },
+      {
+        title: "Cerebras WSE · Reducción de Tokens por Saltos (V26505)",
+        desc: "Ahorro porcentual de tokens frente a cadena 1D en 2, 4, 8 y 16 hops (<code>EXTERNAL_BENCHMARK_REPORT_V26505.json</code>).",
+        type: "bar", yMax: 100, suffix: "%",
+        labels: ["2 hops", "4 hops", "8 hops", "16 hops"],
+        series: [
+          { name: "Reducción de tokens (%)", color: "#a78bfa", data: [56.62, 79.49, 89.77, 93.25] }
+        ]
+      },
+      {
+        title: "Silicio Local · Aceleración IPC Steady PMTP (×)",
+        desc: "Speedup de transferencia en estado estacionario vs JSON 1D en <code>benchmark_matriz_con_vs_sin_pmtp.json</code>.",
+        type: "bar", yMax: 80, suffix: "×",
+        labels: ["Qwen3 1.5B", "Qwen3 8B", "DeepSeek V4", "LLaMA4 70B"],
+        series: [
+          { name: "Speedup IPC Steady (×)", color: "#34d399", data: [21.2, 42.1, 44.9, 74.0] }
+        ]
+      }
+    ]
+  },
+  kaggle: {
+    badge: "Vista activa: Kaggle Tesla T4 (v2 · max_new_tokens=192 + peft_fp32)",
+    kpis: [
+      { label: "Kaggle T4 · Trigger <|mathesis|> fp32", val: "74.0% vs 64.0%", color: "var(--green)", note: "148/200 vs 128/200 Sham Ctrl (Base 70.0%, +4 pts, IC95 [0, +8.5])" },
+      { label: "Kaggle T4 · Hook Stiefel α=0.05 vs α=0.15", val: "70.5% · 54.5% vs 38.5%", color: "var(--accent)", note: "α=0.05 paridad base; α=0.15 +16 pts y 9.2× menos deriva vs Ctrl (0.0025 vs 0.0233)" },
+      { label: "Rondas 4–10c · KV-SHM Intra-Modelo", val: "-76% a -81% tok", color: "var(--green)", note: "-55% latencia a paridad exacta (10/10, 14.5 vs 61.4 tok)" },
+      { label: "Cota Negativa LoRA fp32 sin CoT", val: "4.0% / 2.5%", color: "var(--red)", note: "Short-circuit collapse a #### directo (32.6 ms vs 398.7 ms base)" }
+    ],
+    charts: [
+      {
+        title: "Kaggle T4 · Alpha Sweep: Exactitud Tolerante (%) & Deriva (×1000)",
+        desc: "Barrido en capa 22 (<code>Qwen2.5-0.5B-Instruct</code>, n=200/brazo, <code>summary.json</code> v2).",
+        type: "bar", yMax: 100, suffix: "",
+        labels: ["0.00", "0.02", "0.05", "0.10", "0.15", "0.25", "0.50", "Ctrl(0.15)"],
+        series: [
+          { name: "Exactitud tolerante (%)", color: "#38bdf8", data: [70.0, 68.5, 70.5, 63.5, 54.5, 50.0, 0.5, 38.5] },
+          { name: "Deriva de norma × 1000", color: "#fbbf24", data: [0.0, 1.22, 2.22, 1.45, 2.54, 19.84, 93.08, 23.32] }
+        ]
+      },
+      {
+        title: "Ablación 2×2 fp32 (v2) vs Rondas 1–10c (%)",
+        desc: "Exactitud tolerante en <code>summary.json</code> v2 (n=200) y cotas históricas Rondas 1–10c.",
+        type: "bar", yMax: 100, suffix: "%",
+        labels: ["Base", "<|mathesis|>", "ShamCtrl", "LoRA-fp32", "M+LoRA", "C2C bf16", "Texto", "StiefelLoRA"],
+        series: [
+          { name: "Exactitud (%)", color: "#34d399", data: [70.0, 74.0, 64.0, 4.0, 2.5, 36.7, 78.3, 12.0] }
+        ]
+      },
+      {
+        title: "Ablación fp32 v2 · Curvas de Loss (Trigger vs LoRA fp32)",
+        desc: "Loss real en <code>torch.float32</code> (16 pasos, <code>all_finite=true</code>, <code>peft 0.21.2</code> tras fix <code>torchao</code>).",
+        type: "line", yMax: 6.0, suffix: "",
+        labels: ["P1","P2","P3","P4","P5","P6","P7","P8","P9","P10","P11","P12","P13","P14","P15","P16"],
+        series: [
+          { name: "Loss Trigger <|mathesis|>", color: "#fbbf24", data: [5.1386,5.4600,5.5947,5.1266,5.1545,5.4769,5.0715,5.0631,5.3115,4.7996,5.0580,5.0559,4.8747,4.9750,4.9287,4.7235] },
+          { name: "Loss LoRA fp32 (540K params)", color: "#f87171", data: [4.6278,4.5567,4.5126,4.1150,3.9814,4.0546,3.6595,3.4972,3.5395,3.0822,3.1991,3.1337,2.8472,2.7835,2.7718,2.4862] }
+        ]
+      }
+    ]
+  },
+  colab: {
+    badge: "Vista activa: Google Colab (5 Notebooks)",
+    kpis: [
+      { label: "Notebooks Activos en E:\\SUITE\\benchmarks", val: "5 Notebooks", color: "var(--amber)", note: "Kit base · Suite 20 · Turing T4 · Transfer 2M · Multiciencia" },
+      { label: "Total Líneas de Código Ejecutable", val: "1,612 líneas", color: "var(--accent)", note: "22 celdas de código + 9 celdas Markdown documentadas" },
+      { label: "Mayor Suite de Evaluación (Kit A/B)", val: "780 líneas", color: "var(--purple)", note: "polydim_colab_benchmark_kit.ipynb (62.8 KB)" },
+      { label: "Estado de Outputs Guardados Localmente", val: "0 salidas", color: "var(--amber)", note: "Notebooks limpios listos para ejecución 1-clic en Colab T4/L4/A100" }
+    ],
+    charts: [
+      {
+        title: "Google Colab · Líneas de Código por Notebook",
+        desc: "Conteo exacto de líneas ejecutables extraído de los archivos <code>.ipynb</code> en <code>E:\\SUITE\\benchmarks\\</code>.",
+        type: "bar", yMax: 850, suffix: "",
+        labels: ["Kit A/B", "2-Models", "Turing T4", "Suite 20", "MultiScience"],
+        series: [
+          { name: "Líneas de código Python", color: "#fbbf24", data: [780, 314, 232, 162, 124] }
+        ]
+      },
+      {
+        title: "Google Colab · Celdas de Código vs Markdown",
+        desc: "Estructura interna verificada de cada notebook interactivo.",
+        type: "bar", yMax: 8, suffix: "",
+        labels: ["Kit A/B", "2-Models", "Turing T4", "Suite 20", "MultiScience"],
+        series: [
+          { name: "Celdas de Código", color: "#38bdf8", data: [1, 5, 6, 5, 5] },
+          { name: "Celdas Markdown", color: "#a78bfa", data: [2, 2, 1, 2, 1] }
+        ]
+      },
+      {
+        title: "Google Colab · Tamaño de Archivo por Notebook (KB)",
+        desc: "Peso físico en disco de cada notebook listo para distribución sin setup local.",
+        type: "bar", yMax: 68, suffix: " KB",
+        labels: ["Kit A/B", "2-Models", "Suite 20", "Turing T4", "MultiScience"],
+        series: [
+          { name: "Tamaño en disco (KB)", color: "#34d399", data: [61.3, 22.6, 16.4, 15.7, 8.0] }
+        ]
+      }
+    ]
+  },
+  cerebras: {
+    badge: "Vista activa: Cerebras CS-3 (WSE)",
+    kpis: [
+      { label: "Pilot20 · Brazo D vs Brazo A (HumanEval+)", val: "85.0% vs 60.0%", color: "var(--green)", note: "Base: 90.0% (18/20) vs 65.0% (13/20) | 17/20 vs 12/20 Plus" },
+      { label: "Pilot20 · Consumo Total de Tokens (D vs A)", val: "14,910 vs 65,903", color: "var(--purple)", note: "745.5 vs 3,295.2 tokens/tarea (-77.4% ahorro total)" },
+      { label: "Multi-Hop V26505 · 16 Hops (WSE vs 1D)", val: "8.23× WSE · 5.87× E2E", color: "var(--accent)", note: "809 vs 11,986 tokens (-93.25%) | 334.38 vs 2,751.80 ms WSE" },
+      { label: "Cuello de Red Auditado (4 Hops & Brazo C)", val: "0.81× E2E (4h)", color: "var(--amber)", note: "4h WSE 3.70× pero wall 3,593 vs 2,923 ms; C wall 50,541 ms" }
+    ],
+    charts: [
+      {
+        title: "Cerebras CS-3 · Pilot20 HumanEval+ Pass@1 (Brazos A–D)",
+        desc: "Comparativa de exactitud Base y Plus sobre 20 tareas congeladas (<code>qwen-3.8-27b</code> + <code>gpt-oss-120b</code>).",
+        type: "bar", yMax: 100, suffix: "%",
+        labels: ["Brazo A (1D)", "Brazo B (Affine)", "Brazo C (Stiefel)", "Brazo D (Zero-Hop)"],
+        series: [
+          { name: "Base pass@1 (%)", color: "#38bdf8", data: [65.0, 70.0, 80.0, 90.0] },
+          { name: "Plus pass@1 (%)", color: "#34d399", data: [60.0, 70.0, 75.0, 85.0] }
+        ]
+      },
+      {
+        title: "Cerebras CS-3 · Tokens Promedio por Tarea vs Latencia WSE (ms)",
+        desc: "Menor es mejor en ambas métricas (<code>PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json</code>).",
+        type: "bar", yMax: 3500, suffix: "",
+        labels: ["Brazo A", "Brazo B", "Brazo C", "Brazo D"],
+        series: [
+          { name: "Tokens promedio / tarea", color: "#a78bfa", data: [3295.2, 843.4, 869.1, 745.5] },
+          { name: "Latencia WSE promedio (ms)", color: "#fbbf24", data: [1064.8, 390.9, 383.5, 319.1] }
+        ]
+      },
+      {
+        title: "Cerebras WSE · Speedup WSE (×) vs Speedup E2E Wall (×)",
+        desc: "Contraste entre cómputo WSE y pared E2E con latencia HTTP (<code>EXTERNAL_BENCHMARK_REPORT_V26505.json</code>).",
+        type: "bar", yMax: 42, suffix: "×",
+        labels: ["2 hops", "4 hops", "8 hops", "16 hops"],
+        series: [
+          { name: "Speedup WSE (×)", color: "#38bdf8", data: [1.62, 3.70, 7.28, 8.23] },
+          { name: "Speedup Wall E2E (×)", color: "#34d399", data: [1.54, 0.81, 40.28, 5.87] }
+        ]
+      }
+    ]
+  },
+  silicon: {
+    badge: "Vista activa: Silicio Local & QPU/MATHESIS",
+    kpis: [
+      { label: "Batería 600 Pruebas EINSOF PMTP", val: "600 / 600 (100%)", color: "var(--green)", note: "9,389.77 ms | Exit Code 0 | 1D Markdown: 0/500 en slabs" },
+      { label: "Paquete Repro Truninger (4/4 PASS)", val: "98.53× MATHESIS", color: "var(--accent)", note: "6.889 ms PE32+ vs 678.78 ms NumPy | Helena PNG -98.76% tok" },
+      { label: "Procrustes Handshake (Fast vs QDWH)", val: "14.55 ms (1,536D)", color: "var(--purple)", note: "Defecto 2.37e-16 | LLaMA4-70B (8,192D): 116.0 ms vs 1,982.6 ms" },
+      { label: "ALADIN IPC 64B & IBM QPU (Fez/Kingston)", val: "37.2 µs p50 · 0.9999", color: "var(--green)", note: "ibm_fez M5=13.36→14.86 (TREX+Lindblad) | Kingston cos=0.999866" }
+    ],
+    charts: [
+      {
+        title: "Procrustes Anchor Handshake · Fast Polar vs SVD vs QDWH (ms)",
+        desc: "Latencia mediana de alineación ortogonal (<code>benchmark_procrustes_anchor_handshake.json</code>, k=64).",
+        type: "bar", yMax: 500, suffix: " ms",
+        labels: ["Einsof 1536", "Qwen3 2048", "Kimi 4096", "DeepSeek 5120", "LLaMA4 8192*"],
+        series: [
+          { name: "Fast Polar (ms)", color: "#34d399", data: [14.55, 23.04, 37.54, 45.18, 116.02] },
+          { name: "SVD (ms)", color: "#38bdf8", data: [24.37, 42.51, 89.33, 120.95, 312.18] },
+          { name: "QDWH (ms, LLaMA4=1982.6)", color: "#fbbf24", data: [107.22, 208.32, 374.91, 468.51, 500.0] }
+        ]
+      },
+      {
+        title: "Matriz PMTP Zero-Copy · Tokens 1D Evitados (St(16, D))",
+        desc: "Tokens equivalentes evitados por transferencia frente a JSON 1D (<code>benchmark_matriz_con_vs_sin_pmtp.json</code>).",
+        type: "bar", yMax: 50000, suffix: "",
+        labels: ["Qwen3 1.5B (2K)", "Qwen3 8B (4K)", "DeepSeek V4 (5K)", "LLaMA4 70B (8K)"],
+        series: [
+          { name: "Tokens JSON 1D evitados (PMTP=0 tok)", color: "#a78bfa", data: [11434, 23008, 28806, 46276] }
+        ]
+      },
+      {
+        title: "Silicio IPC Steady (µs) & Handoff ALADIN 64B (µs)",
+        desc: "Latencia estable PMTP por modelo (<code>benchmark_matriz_con_vs_sin_pmtp.json</code>) y p50/p99 ALADIN.",
+        type: "bar", yMax: 520, suffix: " µs",
+        labels: ["ALADIN p50", "ALADIN p99", "Qwen3 1.5B", "Qwen3 8B", "DeepSeek V4", "LLaMA4 70B"],
+        series: [
+          { name: "Latencia IPC (µs)", color: "#38bdf8", data: [37.22, 63.87, 228.90, 295.15, 365.85, 476.15] }
+        ]
+      }
+    ]
+  }
+};
+
+const ROWS = [
+  {
+    platform: "cerebras", label: "Cerebras CS-3",
+    exp: "HumanEval+ Pilot20 · Brazo D (Zero-Hop Direct) vs Brazo A (1D Multihop)",
+    models: "qwen-3.8-27b + gpt-oss-120b",
+    metric: "Base 90.0% (18/20) · Plus 85.0% (17/20) · 745.5 tok/task · 319.1 ms WSE",
+    baseline: "Brazo A: Base 65.0% · Plus 60.0% · 3,295.2 tok/task · 1,064.8 ms WSE",
+    status: "pos", statusText: "POSITIVO", source: "PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json"
+  },
+  {
+    platform: "cerebras", label: "Cerebras CS-3",
+    exp: "HumanEval+ Pilot20 · Brazo B (Affine Vector) & Brazo C (Stiefel)",
+    models: "qwen-3.8-27b + gpt-oss-120b",
+    metric: "B: 70.0% Plus (843.4 tok, 8,153 ms wall) | C: 75.0% Plus (869.1 tok, 50,541 ms wall)",
+    baseline: "Brazo A: 60.0% Plus (3,295.2 tok, 22,758 ms wall)",
+    status: "pos", statusText: "POSITIVO (C wall alto)", source: "PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json"
+  },
+  {
+    platform: "cerebras", label: "Cerebras CS-3",
+    exp: "Pillar 1 Multi-Hop · 2, 8 y 16 saltos (V26505)",
+    models: "qwen-3.8-27b + gpt-oss-120b",
+    metric: "16h: 809 vs 11,986 tok (-93.25%) · 8.23× WSE · 5.87× E2E | 8h: 40.28× E2E",
+    baseline: "1D wall 22,598.37 ms (16h) / 17,140.75 ms (8h) | ambos correct=true",
+    status: "pos", statusText: "POSITIVO", source: "EXTERNAL_BENCHMARK_REPORT_V26505.json"
+  },
+  {
+    platform: "cerebras", label: "Cerebras CS-3",
+    exp: "Pillar 1 Multi-Hop · 4 saltos (cuello de red E2E)",
+    models: "qwen-3.8-27b + gpt-oss-120b",
+    metric: "Tokens -79.49% (567 vs 2,765) · WSE 3.70× (169.36 vs 626.99 ms)",
+    baseline: "Wall E2E 3,593.39 vs 2,923.49 ms (0.81× por latencia de red)",
+    status: "diag", statusText: "MIXTO (WSE+, Wall-)", source: "EXTERNAL_BENCHMARK_REPORT_V26505.json"
+  },
+  {
+    platform: "kaggle", label: "Kaggle T4",
+    exp: "Barrido α Hook Stiefel v2 (α = 0.00..0.50, 1,600 pred., 192 tok)",
+    models: "Qwen/Qwen2.5-0.5B-Instruct (fp32)",
+    metric: "α=0.05: 70.5% (deriva 0.00222) | α=0.15: 54.5% (deriva 0.00254) | Stiefel 2.70e-14",
+    baseline: "randomized_hook_ctrl (α=0.15): 38.5% (-16.0 pts) y deriva 0.02332 (9.2× mayor)",
+    status: "pos", statusText: "POSITIVO (Estabilidad)", source: "kaggle_p0_p1_output/summary.json"
+  },
+  {
+    platform: "kaggle", label: "Kaggle T4",
+    exp: "Ablación 2×2 fp32 <|mathesis|> v2 (200 ítems × 5 brazos = 1,000 pred.)",
+    models: "Qwen/Qwen2.5-0.5B-Instruct (fp32 + peft 0.21.2)",
+    metric: "Base 70.0% (140/200) | <|mathesis|> 74.0% (148/200) | Sham 64.0% (128/200)",
+    baseline: "LoRA fp32 sin CoT: 4.0% / 2.5% (short-circuit collapse a #### en 32.6 ms); torchao 0.10.0 desinstalado",
+    status: "diag", statusText: "POSITIVO TRIG / COTA LORA", source: "kaggle_p0_p1_output/summary.json"
+  },
+  {
+    platform: "kaggle", label: "Kaggle T4",
+    exp: "Rondas 4–10c · KV-SHM mismo modelo & <|mathesis|> fp32",
+    models: "Flota MLM (Rondas 1–10c)",
+    metric: "KV-SHM: -76% a -81% tokens, -55% latencia | <|mathesis|> fp32: 16.7% → 46.7% (96.7% fmt)",
+    baseline: "Cota negativa bf16 C2C heterogéneo: 36.7% vs 55.0% base vs 78.3% texto",
+    status: "pos", statusText: "POSITIVO + COTA NEG.", source: "AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md"
+  },
+  {
+    platform: "kaggle", label: "Kaggle T4",
+    exp: "Ronda 10c · Stiefel-LoRA / OFT sin preservación de escala (200 steps)",
+    models: "MLM <=3B",
+    metric: "12% / 2% vs QLoRA estándar 24%",
+    baseline: "Remediado en local con riemannian_step_with_decoupled_scale (defect ≤2e-15)",
+    status: "neg", statusText: "COTA NEGATIVA", source: "AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md"
+  },
+  {
+    platform: "colab", label: "Google Colab",
+    exp: "polydim_colab_benchmark_kit.ipynb (Laboratorio A/B)",
+    models: "Notebooks T4 / L4 / A100",
+    metric: "3 celdas (1 código / 2 md) · 780 líneas Python · 61.3 KB",
+    baseline: "saved_outputs=0 (ejecución bajo demanda en GPU Colab)",
+    status: "diag", statusText: "LISTO 1-CLIC", source: "polydim_colab_benchmark_kit.ipynb"
+  },
+  {
+    platform: "colab", label: "Google Colab",
+    exp: "polydim_two_models_transfer_colab.ipynb & polydim_colab_turing_t4_benchmark.ipynb",
+    models: "Notebooks T4 / L4 / A100",
+    metric: "Transfer: 7 celdas (314 líneas, 22.6 KB) | Turing T4: 7 celdas (232 líneas, 15.7 KB)",
+    baseline: "saved_outputs=0 (falsación científica y relevo latente)",
+    status: "diag", statusText: "LISTO 1-CLIC", source: "polydim_two_models_transfer_colab.ipynb"
+  },
+  {
+    platform: "colab", label: "Google Colab",
+    exp: "polydim_colab_suite_20_benchmarks.ipynb & einsof_multiscience_showcase_colab.ipynb",
+    models: "Notebooks T4 / L4 / A100",
+    metric: "Suite 20: 7 celdas (162 líneas, 16.4 KB) | MultiScience: 6 celdas (124 líneas, 8.0 KB)",
+    baseline: "saved_outputs=0 (auditoría numérica OOD y multiciencia)",
+    status: "diag", statusText: "LISTO 1-CLIC", source: "polydim_colab_suite_20_benchmarks.ipynb"
+  },
+  {
+    platform: "silicon", label: "Silicio Local",
+    exp: "Batería 600 Pruebas EINSOF PMTP (T001-T500 + P001-P100)",
+    models: "C++20 / Rust / x86_64",
+    metric: "600/600 PASS (100%) en 9,389.77 ms | Exit Code 0 | sha256 2bf3c914...",
+    baseline: "IA 1D Markdown: 0/500 en slabs binarios | NumPy sin Procrustes: 20.0% (azar)",
+    status: "pos", statusText: "POSITIVO", source: "RESUMEN_600_PRUEBAS_SILICIO.json"
+  },
+  {
+    platform: "silicon", label: "Silicio Local",
+    exp: "Paquete Reproducible Truninger (4/4 PASS, SEED=20261203)",
+    models: "Helena PNG · Track 3 AML · ibm_fez · mthc.py",
+    metric: "Helena: 0.0 err (-98.76% tok) | AML ROC-AUC 1.0 | Fez M5 13.36→14.86 | mthc 6.889 ms (98.53×)",
+    baseline: "AML permutado: 0.5255 | NumPy cold: 678.776 ms | Clásico Mermin: 4.0",
+    status: "pos", statusText: "4/4 PASS", source: "truninger_repro_report.json"
+  },
+  {
+    platform: "silicon", label: "Silicio Local",
+    exp: "Procrustes Anchor Handshake (<50 ms) & Matriz PMTP Zero-Copy",
+    models: "1536D..8192D (k=16 / k=64)",
+    metric: "Fast Polar: 14.55 ms (1536D) .. 116.02 ms (8192D), defecto ~2.4e-16 | IPC 228.9–476.2 µs",
+    baseline: "QDWH: 107.2–1,982.6 ms | JSON 1D: 11,434–46,276 tokens | ALADIN 64B p50=37.2 µs",
+    status: "pos", statusText: "POSITIVO", source: "benchmark_procrustes_anchor_handshake.json"
+  },
+  {
+    platform: "silicon", label: "Silicio Local",
+    exp: "IBM QPU Kingston 156Q (Ramsey SU(2) 8Q, job dbkj659ffo6c73bbkp3g)",
+    models: "ibm_kingston + Neumaier",
+    metric: "Fidelidad coseno real = 0.999866 | Deriva Neumaier = 2.22e-16 | 0 compuertas CCX",
+    baseline: "Vector teórico S7 exacto (0.46194, 0.35355, 0.19134, 0, ...)",
+    status: "pos", statusText: "POSITIVO QPU", source: "silicio_real_ibm_kingston_multiproblema.json"
+  }
+];
+
+let activeFilter = "all";
+const chartHitboxes = [[], [], []];
+
+function renderKpis(viewKey) {
+  const grid = document.getElementById("kpiGrid");
+  const kpis = VIEWS[viewKey].kpis;
+  grid.innerHTML = kpis.map(k => `
+    <div class="kpi">
+      <div class="label">${k.label}</div>
+      <div class="val" style="color:${k.color}">${k.val}</div>
+      <div class="note">${k.note}</div>
+    </div>
+  `).join("");
+}
+
+function formatAxisVal(v, suffix) {
+  if (Math.abs(v) < 1 && v !== 0) return v.toFixed(3) + suffix;
+  if (v >= 10000) return (v / 1000).toFixed(0) + "k" + suffix;
+  return v.toFixed(0) + suffix;
+}
+
+function formatDataVal(v, suffix) {
+  if (v === 0) return "0" + suffix;
+  if (Math.abs(v) < 1) return v.toFixed(4) + suffix;
+  if (v >= 1000) return v.toLocaleString("en-US", { maximumFractionDigits: 1 }) + suffix;
+  return Number(v.toFixed(2)).toString() + suffix;
+}
+
+function drawChart(idx, spec) {
+  document.getElementById(`chart${idx}Title`).textContent = spec.title;
+  document.getElementById(`chart${idx}Desc`).innerHTML = spec.desc;
+  document.getElementById(`chart${idx}Legend`).innerHTML = spec.series.map(s => `
+    <span class="legend-item"><span class="legend-dot" style="background:${s.color}"></span>${s.name}</span>
+  `).join("");
+
+  const c = document.getElementById(`chart${idx}`);
+  const ctx = c.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(300, c.parentElement.clientWidth);
+  const h = 270;
+  c.width = w * dpr;
+  c.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const pad = { l: 54, r: 16, t: 22, b: 38 };
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+  const boxes = [];
+
+  ctx.strokeStyle = "#25334a";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ph * (1 - i / 4);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y);
+    ctx.lineTo(w - pad.r, y);
+    ctx.stroke();
+    ctx.fillStyle = "#93a4bd";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(formatAxisVal((spec.yMax * i) / 4, spec.suffix), 4, y + 4);
+  }
+
+  if (spec.type === "line") {
+    const stepX = pw / Math.max(1, spec.labels.length - 1);
+    spec.series.forEach(s => {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      s.data.forEach((val, i) => {
+        const px = pad.l + i * stepX;
+        const py = pad.t + ph - (Math.min(val, spec.yMax) / spec.yMax) * ph;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      s.data.forEach((val, i) => {
+        const px = pad.l + i * stepX;
+        const py = pad.t + ph - (Math.min(val, spec.yMax) / spec.yMax) * ph;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.0, 0, Math.PI * 2);
+        ctx.fill();
+        boxes.push({ x: px - 10, y: py - 10, w: 20, h: 20, label: spec.labels[i], series: s.name, value: formatDataVal(val, spec.suffix) });
+      });
+    });
+    spec.labels.forEach((lbl, i) => {
+      const px = pad.l + i * stepX;
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "10px sans-serif";
+      ctx.fillText(lbl, px - 7, h - 12);
+    });
+  } else {
+    const groupW = pw / spec.labels.length;
+    const barW = Math.max(8, Math.min(36, (groupW - 14) / spec.series.length));
+    spec.labels.forEach((lbl, i) => {
+      const gx = pad.l + i * groupW + (groupW - barW * spec.series.length) / 2;
+      spec.series.forEach((s, j) => {
+        const val = s.data[i];
+        const clamped = Math.min(val, spec.yMax);
+        const bh = (clamped / spec.yMax) * ph;
+        const bx = gx + j * barW;
+        const by = pad.t + ph - bh;
+        ctx.fillStyle = s.color;
+        ctx.fillRect(bx, by, Math.max(4, barW - 3), bh);
+        ctx.fillStyle = "#e6edf7";
+        ctx.font = "10px sans-serif";
+        const shortTxt = val >= 1000 ? (val / 1000).toFixed(1) + "k" : (val < 1 && val > 0 ? val.toFixed(3) : Number(val.toFixed(1)).toString());
+        ctx.fillText(shortTxt, bx, Math.max(12, by - 4));
+        boxes.push({ x: bx, y: pad.t, w: Math.max(8, barW), h: ph, label: lbl, series: s.name, value: formatDataVal(val, spec.suffix) });
+      });
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "10.5px sans-serif";
+      const tw = ctx.measureText(lbl).width;
+      ctx.fillText(lbl, pad.l + i * groupW + groupW / 2 - tw / 2, h - 12);
+    });
+  }
+  chartHitboxes[idx] = boxes;
+}
+
+function renderCharts(viewKey) {
+  const specs = VIEWS[viewKey].charts;
+  specs.forEach((spec, idx) => drawChart(idx, spec));
+}
+
+function renderTable(filter, query) {
+  const tbody = document.getElementById("tableBody");
+  const q = query.trim().toLowerCase();
+  const filtered = ROWS.filter(r => {
+    const okF = filter === "all" || r.platform === filter;
+    const hay = (r.label + " " + r.exp + " " + r.models + " " + r.metric + " " + r.baseline + " " + r.source).toLowerCase();
+    return okF && (!q || hay.includes(q));
+  });
+  document.getElementById("rowCountBadge").textContent = `${filtered.length} de ${ROWS.length} registros mostrados`;
+  tbody.innerHTML = filtered.map(r => `
+    <tr>
+      <td><span class="tag ${r.platform}">${r.label}</span></td>
+      <td><strong>${r.exp}</strong><br><span style="color:var(--muted);font-size:0.79rem">${r.models}</span></td>
+      <td>${r.metric}</td>
+      <td style="color:var(--muted)">${r.baseline}</td>
+      <td><span class="tag ${r.status}">${r.statusText}</span></td>
+      <td><code>${r.source}</code></td>
+    </tr>
+  `).join("");
+}
+
+function applyView(filter) {
+  activeFilter = filter;
+  document.getElementById("activeViewBadge").textContent = VIEWS[filter].badge;
+  renderKpis(filter);
+  renderCharts(filter);
+  renderTable(filter, document.getElementById("searchInput").value);
+}
+
+document.querySelectorAll(".btn[data-filter]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".btn[data-filter]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    applyView(btn.dataset.filter);
+  });
+});
+
+document.getElementById("searchInput").addEventListener("input", e => {
+  renderTable(activeFilter, e.target.value);
+});
+
+const tooltip = document.getElementById("chartTooltip");
+[0, 1, 2].forEach(idx => {
+  const c = document.getElementById(`chart${idx}`);
+  c.addEventListener("mousemove", ev => {
+    const rect = c.getBoundingClientRect();
+    const mx = ev.clientX - rect.left;
+    const my = ev.clientY - rect.top;
+    const hit = chartHitboxes[idx].find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+    if (hit) {
+      tooltip.style.display = "block";
+      tooltip.style.left = (ev.clientX + 14) + "px";
+      tooltip.style.top = (ev.clientY - 12) + "px";
+      tooltip.innerHTML = `<strong>${hit.label}</strong><br>${hit.series}: <code>${hit.value}</code>`;
+    } else {
+      tooltip.style.display = "none";
+    }
+  });
+  c.addEventListener("mouseleave", () => { tooltip.style.display = "none"; });
+});
+
+window.addEventListener("resize", () => renderCharts(activeFilter));
+applyView("all");
+</script>
+</body>
+</html>

@@ -7,6 +7,20 @@ from .pmtp_shm_bus import PmtpShmBus
 from .pmtp_stiefel import PmtpStiefelAdapter
 from .pmtp_procrustes import PmtpOrthogonalProcrustes
 from .pmtp_admissibility import PmtpAdmissibilityGate, AdmissibilityVerdict
+from .pmtp_conformal_control import WeightedConformalControlX, ConformalControlVerdict
+from .pmtp_ternary_stiefel import (
+    TernaryStiefelBridge,
+    TernaryProjectionVerdict,
+    pack_ternary_2bit,
+    unpack_ternary_2bit,
+    quantize_to_ternary,
+    ternary_edge_matmul,
+)
+from .pmtp_asymmetric_paging import (
+    PmtpAsymmetricPager,
+    AsymmetricPageEntry,
+    PageKind,
+)
 from .pmtp_decoder import PmtpHypothesisEncoder, PmtpHypothesisDecoder, PmtpCausalDAGReasoner
 from .pmtp_channel import PmtpChannel
 from .pmtp_security import (
@@ -56,6 +70,17 @@ __all__ = [
     "PmtpOrthogonalProcrustes",
     "PmtpAdmissibilityGate",
     "AdmissibilityVerdict",
+    "WeightedConformalControlX",
+    "ConformalControlVerdict",
+    "TernaryStiefelBridge",
+    "TernaryProjectionVerdict",
+    "pack_ternary_2bit",
+    "unpack_ternary_2bit",
+    "quantize_to_ternary",
+    "ternary_edge_matmul",
+    "PmtpAsymmetricPager",
+    "AsymmetricPageEntry",
+    "PageKind",
     "ProcrustesAligner",
     "PmtpProcrustesAligner",
     "PmtpHypothesisEncoder",

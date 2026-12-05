@@ -35,6 +35,7 @@ if str(SUITE_ROOT) not in sys.path:
 
 from benchmarks.real_llm_harness import (
     collect_provenance,
+    format_prompt_for_model,
     generate_distinct_eval_items,
     load_hf_causal_lm,
     paired_bootstrap_ci_95,
@@ -97,7 +98,7 @@ def train_trigger_embedding_fp32(
     model.train()
     for step in range(steps):
         text = train_texts[step % len(train_texts)]
-        enc = tokenizer(text, return_tensors="pt", truncation=True, max_length=128)
+        enc = tokenizer(text, return_tensors="pt", truncation=True, max_length=256)
         enc = {k: v.to(emb.weight.device) for k, v in enc.items()}
         optimizer.zero_grad()
         out = model(**enc, labels=enc["input_ids"])
@@ -122,9 +123,47 @@ def train_trigger_embedding_fp32(
     }
 
 
-def apply_fp32_lora_if_requested(model: nn.Module, use_lora: bool, seed: int = 20261203) -> Tuple[nn.Module, Dict[str, Any]]:
+def train_lora_fp32(
+    peft_model: nn.Module,
+    tokenizer: Any,
+    train_texts: List[str],
+    steps: int = 16,
+    lr: float = 2e-4,
+    seed: int = 20261203,
+) -> List[float]:
+    """Trains active fp32 LoRA parameters on disjoint training items."""
+    torch.manual_seed(seed)
+    trainable_params = [p for p in peft_model.parameters() if p.requires_grad]
+    if not trainable_params:
+        return []
+    optimizer = torch.optim.AdamW(trainable_params, lr=lr, weight_decay=0.0)
+    dev = next(peft_model.parameters()).device
+    losses: List[float] = []
+    peft_model.train()
+    for step in range(steps):
+        text = train_texts[step % len(train_texts)]
+        enc = tokenizer(text, return_tensors="pt", truncation=True, max_length=256)
+        enc = {k: v.to(dev) for k, v in enc.items()}
+        optimizer.zero_grad()
+        out = peft_model(**enc, labels=enc["input_ids"])
+        loss = out.loss
+        loss.backward()
+        optimizer.step()
+        losses.append(round(float(loss.detach().cpu().item()), 6))
+    peft_model.eval()
+    return losses
+
+
+def apply_fp32_lora_if_requested(
+    model: nn.Module,
+    tokenizer: Any,
+    train_texts: List[str],
+    use_lora: bool,
+    train_steps: int = 16,
+    seed: int = 20261203,
+) -> Tuple[nn.Module, Dict[str, Any]]:
     """
-    Applies a minimal fp32 LoRA adapter (if peft is installed) or deterministic
+    Applies and trains a minimal fp32 LoRA adapter (if peft is installed) or deterministic
     fp32 residual head calibration, strictly avoiding fp16/bf16.
     """
     if not use_lora:
@@ -144,10 +183,17 @@ def apply_fp32_lora_if_requested(model: nn.Module, use_lora: bool, seed: int = 2
         peft_model = get_peft_model(model, cfg)
         peft_model.float()
         check = assert_fp32_trainable_params(peft_model)
+        losses = train_lora_fp32(peft_model, tokenizer, train_texts, steps=train_steps, seed=seed)
+        check_post = assert_fp32_trainable_params(peft_model)
         peft_model.eval()
-        return peft_model, {"lora_enabled": True, "backend": "peft_fp32", "fp32_check": check}
+        return peft_model, {
+            "lora_enabled": True,
+            "backend": "peft_fp32",
+            "steps": train_steps,
+            "losses": losses,
+            "fp32_check": check_post or check,
+        }
     except Exception as exc:
-        # Fallback if peft is not installed or model lacks q_proj/v_proj
         return model, {"lora_enabled": True, "backend": f"fp32_base_fallback ({exc})"}
 
 
@@ -170,6 +216,7 @@ def build_tiny_dryrun_model_and_tokenizer(seed: int = 20261203) -> Tuple[Any, An
             self.eos_token = "<eos>"
             self.pad_token_id = 0
             self.eos_token_id = 1
+            self.padding_side = "left"
 
         def __len__(self) -> int:
             return len(self.vocab)
@@ -187,7 +234,7 @@ def build_tiny_dryrun_model_and_tokenizer(seed: int = 20261203) -> Tuple[Any, An
         def convert_tokens_to_ids(self, tok: str) -> int:
             return self.vocab.get(tok, 0)
 
-        def __call__(self, text: str, return_tensors: Optional[str] = None, truncation: bool = True, max_length: int = 128):
+        def _encode_one(self, text: str, truncation: bool, max_length: int) -> List[int]:
             ids: List[int] = []
             i = 0
             specials = [t for t in self.vocab if len(t) > 1]
@@ -205,10 +252,38 @@ def build_tiny_dryrun_model_and_tokenizer(seed: int = 20261203) -> Tuple[Any, An
                     i += 1
             if truncation:
                 ids = ids[:max_length]
+            return ids
+
+        def __call__(
+            self,
+            text: Any,
+            return_tensors: Optional[str] = None,
+            padding: bool = False,
+            truncation: bool = True,
+            max_length: int = 256,
+        ):
+            is_batch = isinstance(text, (list, tuple))
+            texts = list(text) if is_batch else [text]
+            encoded = [self._encode_one(t, truncation, max_length) for t in texts]
+            if padding and encoded:
+                max_len = max(len(x) for x in encoded)
+                padded, masks = [], []
+                for seq in encoded:
+                    pad_n = max_len - len(seq)
+                    if self.padding_side == "left":
+                        padded.append([self.pad_token_id] * pad_n + seq)
+                        masks.append([0] * pad_n + [1] * len(seq))
+                    else:
+                        padded.append(seq + [self.pad_token_id] * pad_n)
+                        masks.append([1] * len(seq) + [0] * pad_n)
+            else:
+                padded = encoded
+                masks = [[1] * len(seq) for seq in encoded]
             if return_tensors == "pt":
-                t = torch.tensor([ids], dtype=torch.long)
-                return {"input_ids": t, "attention_mask": torch.ones_like(t)}
-            return {"input_ids": ids}
+                t = torch.tensor(padded, dtype=torch.long)
+                m = torch.tensor(masks, dtype=torch.long)
+                return {"input_ids": t, "attention_mask": m}
+            return {"input_ids": padded if is_batch else padded[0]}
 
         def decode(self, token_ids: Any, skip_special_tokens: bool = True) -> str:
             out = []
@@ -244,11 +319,15 @@ def evaluate_arm(
     prefix_token: Optional[str],
     max_new_tokens: int,
     device: str,
+    batch_size: int = 16,
 ) -> List[Dict[str, Any]]:
     records: List[Dict[str, Any]] = []
-    for item in items:
-        prompt = f"{prefix_token} {item['prompt']}" if prefix_token else item["prompt"]
-        enc = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=256)
+    tokenizer.padding_side = "left"
+    for start in range(0, len(items), batch_size):
+        batch = items[start : start + batch_size]
+        raw_prompts = [f"{prefix_token} {it['prompt']}" if prefix_token else it["prompt"] for it in batch]
+        fmt_prompts = [format_prompt_for_model(tokenizer, rp) for rp in raw_prompts]
+        enc = tokenizer(fmt_prompts, return_tensors="pt", padding=True, truncation=True, max_length=256)
         enc = {k: v.to(device) for k, v in enc.items()}
         in_len = int(enc["input_ids"].shape[1])
 
@@ -260,24 +339,26 @@ def evaluate_arm(
                 do_sample=False,
                 pad_token_id=tokenizer.pad_token_id,
             )
-        dt_ms = (time.perf_counter() - t0) * 1000.0
-        new_ids = gen_ids[0][in_len:]
-        raw_out = tokenizer.decode(new_ids, skip_special_tokens=True)
-        parsed_s, parsed_t = parse_numeric_answer(raw_out)
-        records.append({
-            "item_id": item["item_id"],
-            "arm": arm_name,
-            "prompt": prompt,
-            "gold": item["gold"],
-            "raw_output": raw_out,
-            "parsed_strict": parsed_s,
-            "parsed_tolerant": parsed_t,
-            "correct_strict": parsed_s == item["gold"],
-            "correct_tolerant": parsed_t == item["gold"],
-            "input_tokens": in_len,
-            "output_tokens": int(len(new_ids)),
-            "latency_ms": round(dt_ms, 4),
-        })
+        dt_ms_per_item = ((time.perf_counter() - t0) * 1000.0) / len(batch)
+        for idx, item in enumerate(batch):
+            new_ids = gen_ids[idx][in_len:]
+            raw_out = tokenizer.decode(new_ids, skip_special_tokens=True)
+            parsed_s, parsed_t = parse_numeric_answer(raw_out)
+            in_toks = int(enc["attention_mask"][idx].sum().item())
+            records.append({
+                "item_id": item["item_id"],
+                "arm": arm_name,
+                "prompt": raw_prompts[idx],
+                "gold": item["gold"],
+                "raw_output": raw_out,
+                "parsed_strict": parsed_s,
+                "parsed_tolerant": parsed_t,
+                "correct_strict": parsed_s == item["gold"],
+                "correct_tolerant": parsed_t == item["gold"],
+                "input_tokens": in_toks,
+                "output_tokens": int(len(new_ids)),
+                "latency_ms": round(dt_ms_per_item, 4),
+            })
     return records
 
 
@@ -286,8 +367,9 @@ def main() -> int:
     ap.add_argument("--hf-model-id", default="Qwen/Qwen2.5-0.5B-Instruct")
     ap.add_argument("--n-items", type=int, default=200)
     ap.add_argument("--seed", type=int, default=20261203)
-    ap.add_argument("--max-new-tokens", type=int, default=32)
-    ap.add_argument("--train-steps", type=int, default=8)
+    ap.add_argument("--max-new-tokens", type=int, default=192)
+    ap.add_argument("--train-steps", type=int, default=16)
+    ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--dry-run", action="store_true", help="CPU smoke run with tiny real Qwen2Config model (fp32)")
     ap.add_argument("--out-dir", default=str(SUITE_ROOT / "benchmarks" / "out_fp32_ablation_200"))
     args = ap.parse_args()
@@ -298,7 +380,8 @@ def main() -> int:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     items = generate_distinct_eval_items(n_items=args.n_items, seed=args.seed)
-    train_texts = [f"{MATHESIS_TOKEN} {it['prompt']} #### {it['gold']}" for it in items[:16]]
+    # Disjoint training set (zero eval leakage)
+    train_items = generate_distinct_eval_items(n_items=32, seed=args.seed + 1000)
 
     arms_spec = [
         ("base", None, False),
@@ -323,19 +406,31 @@ def main() -> int:
         if first_model is None:
             first_model = model
 
+        eos_str = getattr(tok, "eos_token", "") or ""
+        trig_texts = [
+            format_prompt_for_model(tok, f"{MATHESIS_TOKEN} {it['prompt']}") + f"#### {it['gold']}{eos_str}"
+            for it in train_items
+        ]
+        plain_texts = [
+            format_prompt_for_model(tok, it["prompt"]) + f"#### {it['gold']}{eos_str}"
+            for it in train_items
+        ]
+
         trig_info = None
         if trig == MATHESIS_TOKEN:
             trig_info = train_trigger_embedding_fp32(
-                model, tok, MATHESIS_TOKEN, train_texts, steps=args.train_steps, seed=args.seed
+                model, tok, MATHESIS_TOKEN, trig_texts, steps=args.train_steps, seed=args.seed
             )
         elif trig == SHAM_TOKEN:
-            # Sham control: register token without semantic alignment training
             register_trigger_tokens(model, tok, (SHAM_TOKEN,))
             trig_info = {"trigger_token": SHAM_TOKEN, "trained": False}
 
-        model, lora_info = apply_fp32_lora_if_requested(model, use_lora=use_lora, seed=args.seed)
+        lora_train_texts = trig_texts if trig == MATHESIS_TOKEN else plain_texts
+        model, lora_info = apply_fp32_lora_if_requested(
+            model, tok, lora_train_texts, use_lora=use_lora, train_steps=args.train_steps, seed=args.seed
+        )
         arm_meta[arm_name] = {"trigger": trig_info, "lora": lora_info}
-        recs = evaluate_arm(arm_name, model, tok, items, trig, max_toks, device)
+        recs = evaluate_arm(arm_name, model, tok, items, trig, max_toks, device, batch_size=args.batch_size)
         all_records.extend(recs)
 
     pred_path = out_dir / "predictions.jsonl"

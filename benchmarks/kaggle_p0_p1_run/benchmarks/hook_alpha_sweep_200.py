@@ -32,6 +32,7 @@ if str(SUITE_ROOT) not in sys.path:
 from benchmarks.fp32_mathesis_ablation_200 import build_tiny_dryrun_model_and_tokenizer
 from benchmarks.real_llm_harness import (
     collect_provenance,
+    format_prompt_for_model,
     generate_distinct_eval_items,
     load_hf_causal_lm,
     paired_bootstrap_ci_95,
@@ -69,7 +70,8 @@ def measure_hidden_norm_drift(model: Any, tokenizer: Any, sample_prompts: List[s
     """Measures mean L2 norm of last-layer hidden state on sample prompts."""
     norms = []
     for p in sample_prompts:
-        enc = tokenizer(p, return_tensors="pt", truncation=True, max_length=128)
+        fmt = format_prompt_for_model(tokenizer, p)
+        enc = tokenizer(fmt, return_tensors="pt", truncation=True, max_length=256)
         enc = {k: v.to(device) for k, v in enc.items()}
         with torch.no_grad():
             out = model(**enc, output_hidden_states=True)
@@ -84,7 +86,8 @@ def main() -> int:
     ap.add_argument("--n-items", type=int, default=200)
     ap.add_argument("--seed", type=int, default=20261203)
     ap.add_argument("--layer", type=int, default=22)
-    ap.add_argument("--max-new-tokens", type=int, default=32)
+    ap.add_argument("--max-new-tokens", type=int, default=192)
+    ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--out-dir", default=str(SUITE_ROOT / "benchmarks" / "out_alpha_sweep_200"))
     args = ap.parse_args()
@@ -139,8 +142,11 @@ def main() -> int:
                 "relative_norm_drift": round(rel_drift, 6),
             }
 
-            for item in items:
-                enc = tok(item["prompt"], return_tensors="pt", truncation=True, max_length=256)
+            tok.padding_side = "left"
+            for start in range(0, len(items), args.batch_size):
+                batch = items[start : start + args.batch_size]
+                fmt_prompts = [format_prompt_for_model(tok, it["prompt"]) for it in batch]
+                enc = tok(fmt_prompts, return_tensors="pt", padding=True, truncation=True, max_length=256)
                 enc = {k: v.to(device) for k, v in enc.items()}
                 in_len = int(enc["input_ids"].shape[1])
                 t0 = time.perf_counter()
@@ -151,22 +157,23 @@ def main() -> int:
                         do_sample=False,
                         pad_token_id=tok.pad_token_id,
                     )
-                dt_ms = (time.perf_counter() - t0) * 1000.0
-                new_ids = gen_ids[0][in_len:]
-                raw_out = tok.decode(new_ids, skip_special_tokens=True)
-                ps, pt = parse_numeric_answer(raw_out)
-                all_records.append({
-                    "item_id": item["item_id"],
-                    "arm": arm_name,
-                    "alpha": alpha,
-                    "gold": item["gold"],
-                    "raw_output": raw_out,
-                    "parsed_strict": ps,
-                    "parsed_tolerant": pt,
-                    "correct_strict": ps == item["gold"],
-                    "correct_tolerant": pt == item["gold"],
-                    "latency_ms": round(dt_ms, 4),
-                })
+                dt_ms_per_item = ((time.perf_counter() - t0) * 1000.0) / len(batch)
+                for idx, item in enumerate(batch):
+                    new_ids = gen_ids[idx][in_len:]
+                    raw_out = tok.decode(new_ids, skip_special_tokens=True)
+                    ps, pt = parse_numeric_answer(raw_out)
+                    all_records.append({
+                        "item_id": item["item_id"],
+                        "arm": arm_name,
+                        "alpha": alpha,
+                        "gold": item["gold"],
+                        "raw_output": raw_out,
+                        "parsed_strict": ps,
+                        "parsed_tolerant": pt,
+                        "correct_strict": ps == item["gold"],
+                        "correct_tolerant": pt == item["gold"],
+                        "latency_ms": round(dt_ms_per_item, 4),
+                    })
         finally:
             if handle is not None:
                 handle.remove()

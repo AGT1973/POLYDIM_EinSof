@@ -856,3 +856,21 @@ class PmtpShmBus:
             if abs(nrm - 1.0) > 1e-6:
                 raise ValueError(f"Stiefel unit sphere integrity violation on chunked tensor: norm={nrm}")
         return full
+
+    def create_asymmetric_pager(
+        self,
+        max_ssm_pages: int = 8,
+        max_kv_pages: int = 24,
+        ssm_elements: int = 1024,
+        kv_block_elements: int = 1024,
+    ):
+        """Crea un paginador asimétrico SSM/KV respaldado por este bus SHM."""
+        from .pmtp_asymmetric_paging import PmtpAsymmetricPager
+
+        return PmtpAsymmetricPager(
+            bus=self,
+            max_ssm_pages=max_ssm_pages,
+            max_kv_pages=max_kv_pages,
+            ssm_elements=ssm_elements,
+            kv_block_elements=kv_block_elements,
+        )

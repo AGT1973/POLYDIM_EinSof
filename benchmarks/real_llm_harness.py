@@ -151,14 +151,29 @@ def load_hf_causal_lm(
 def parse_numeric_answer(text: str) -> Tuple[Optional[str], Optional[str]]:
     """
     Returns (strict_answer, tolerant_answer).
-    Strict expects `#### <num>` or `<|mathesis|> ... = <num>`; tolerant extracts last number.
+    Strict expects `#### <num>` (tolerating thousands commas); tolerant extracts last number.
     """
-    strict_m = re.search(r"####\s*([-+]?\d+(?:\.\d+)?)", text)
+    normalized = text.replace(",", "")
+    strict_m = re.search(r"####\s*([-+]?\d+(?:\.\d+)?)", normalized)
     strict_val = strict_m.group(1) if strict_m else None
 
-    nums = re.findall(r"[-+]?\d+(?:\.\d+)?", text.replace(",", ""))
+    nums = re.findall(r"[-+]?\d+(?:\.\d+)?", normalized)
     tol_val = nums[-1] if nums else None
     return strict_val, tol_val
+
+
+def format_prompt_for_model(tokenizer: Any, prompt_text: str) -> str:
+    """
+    Formats prompt using the tokenizer's chat template when available (e.g. Instruct
+    models) so the model answers cleanly instead of completing the arithmetic expression.
+    """
+    if hasattr(tokenizer, "apply_chat_template") and getattr(tokenizer, "chat_template", None):
+        return tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt_text}],
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+    return prompt_text + "\n"
 
 
 def wilson_ci_95(hits: int, total: int) -> Tuple[float, float]:
