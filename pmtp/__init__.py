@@ -21,6 +21,17 @@ from .pmtp_asymmetric_paging import (
     AsymmetricPageEntry,
     PageKind,
 )
+from .pmtp_sheaf_hodge import (
+    CellularSheafRouter,
+    HodgeDecompositionResult,
+    SheafDiffusionResult,
+    SubmersionSplitResult,
+)
+from .pmtp_weight_space import (
+    SafetensorsWeightSpaceOps,
+    TensorWeightMetrics,
+    WeightSpaceReport,
+)
 from .pmtp_decoder import PmtpHypothesisEncoder, PmtpHypothesisDecoder, PmtpCausalDAGReasoner
 from .pmtp_channel import PmtpChannel
 from .pmtp_security import (
@@ -81,6 +92,13 @@ __all__ = [
     "PmtpAsymmetricPager",
     "AsymmetricPageEntry",
     "PageKind",
+    "CellularSheafRouter",
+    "HodgeDecompositionResult",
+    "SheafDiffusionResult",
+    "SubmersionSplitResult",
+    "SafetensorsWeightSpaceOps",
+    "TensorWeightMetrics",
+    "WeightSpaceReport",
     "ProcrustesAligner",
     "PmtpProcrustesAligner",
     "PmtpHypothesisEncoder",

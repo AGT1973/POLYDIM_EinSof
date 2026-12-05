@@ -1,0 +1,329 @@
+# ============================================================================
+# PMTP WEIGHT-SPACE PROGRAMMING DIRECTLY OVER .SAFETENSORS
+# Proyecto: PMTP (Polydim Memory Tensor Protocol) — Deep Council Fase 3 (Area 5)
+# Autor: Ariel García Traba — Independent Research / EinsofOS
+# Base Teórica: Weight-Space Programming (Zenodo 24802013),
+#               Stiefel Polar Retraction Order 4, Orthogonal Procrustes O(k)
+# ============================================================================
+"""
+Operadores directos en espacio de pesos (Weight-Space Programming) sobre
+archivos `.safetensors` sin deserialización pickle ni carga completa de runtime:
+  - Inspección espectral & defecto Stiefel fail-closed
+  - Proyección ortonormal directa a St(k, D) con guarda de rango
+  - Fusión geodésica / Procrustes-aligned entre checkpoints `.safetensors`
+  - Aritmética de vectores de tarea (task vectors) con re-proyección Stiefel
+  - Steering de espacio nulo directo sobre matrices de pesos
+"""
+
+from dataclasses import dataclass
+import math
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
+import numpy as np
+from safetensors.numpy import load_file, save_file
+
+from .pmtp_procrustes import PmtpOrthogonalProcrustes
+from .pmtp_security import assert_safe_checkpoint_path
+from .pmtp_sota_operators import polar_retract_order4_np
+
+
+@dataclass(frozen=True)
+class TensorWeightMetrics:
+    name: str
+    shape: Tuple[int, ...]
+    dtype: str
+    frobenius_norm: float
+    stiefel_defect: Optional[float]
+
+
+@dataclass(frozen=True)
+class WeightSpaceReport:
+    path: str
+    num_tensors: int
+    total_params: int
+    max_stiefel_defect: float
+    tensors: Tuple[TensorWeightMetrics, ...]
+
+
+class SafetensorsWeightSpaceOps:
+    """
+    Motor de Weight-Space Programming fail-closed sobre `.safetensors`.
+    """
+
+    @staticmethod
+    def load_safe_dict(path: Union[str, Path]) -> Dict[str, np.ndarray]:
+        safe_path = assert_safe_checkpoint_path(path)
+        if not safe_path.exists():
+            raise FileNotFoundError(f"Checkpoint .safetensors no encontrado: {safe_path}")
+        tensors = load_file(str(safe_path))
+        if not tensors:
+            raise ValueError(f"Checkpoint .safetensors vacío: {safe_path}")
+        for name, arr in tensors.items():
+            if not bool(np.all(np.isfinite(arr))):
+                raise ValueError(f"Fail-closed: tensor '{name}' en {safe_path.name} contiene NaN/Inf")
+        return {k: np.array(v, copy=True) for k, v in tensors.items()}
+
+    @staticmethod
+    def save_safe_dict(
+        tensors: Dict[str, np.ndarray],
+        out_path: Union[str, Path],
+        metadata: Optional[Dict[str, str]] = None,
+    ) -> Path:
+        safe_out = assert_safe_checkpoint_path(out_path)
+        safe_out.parent.mkdir(parents=True, exist_ok=True)
+        clean: Dict[str, np.ndarray] = {}
+        for name, arr in tensors.items():
+            np_arr = np.ascontiguousarray(arr)
+            if not bool(np.all(np.isfinite(np_arr))):
+                raise ValueError(f"Fail-closed: intento de escribir tensor no finito '{name}'")
+            clean[name] = np_arr
+        meta_str = {str(k): str(v) for k, v in (metadata or {}).items()}
+        save_file(clean, str(safe_out), metadata=meta_str)
+        return safe_out
+
+    @classmethod
+    def inspect_weight_space(cls, path: Union[str, Path]) -> WeightSpaceReport:
+        tensors = cls.load_safe_dict(path)
+        metrics: List[TensorWeightMetrics] = []
+        total_params = 0
+        max_defect = 0.0
+        for name in sorted(tensors):
+            arr = tensors[name]
+            total_params += int(arr.size)
+            frob = float(np.linalg.norm(arr.astype(np.float64)))
+            defect: Optional[float] = None
+            if arr.ndim == 2 and arr.shape[0] >= arr.shape[1] and arr.shape[1] > 0:
+                arr64 = arr.astype(np.float64)
+                k = arr64.shape[1]
+                defect = float(np.max(np.abs((arr64.T @ arr64) - np.eye(k, dtype=np.float64))))
+                max_defect = max(max_defect, defect)
+            metrics.append(
+                TensorWeightMetrics(
+                    name=name,
+                    shape=tuple(int(s) for s in arr.shape),
+                    dtype=str(arr.dtype),
+                    frobenius_norm=frob,
+                    stiefel_defect=defect,
+                )
+            )
+        return WeightSpaceReport(
+            path=str(path),
+            num_tensors=len(metrics),
+            total_params=total_params,
+            max_stiefel_defect=max_defect,
+            tensors=tuple(metrics),
+        )
+
+    @staticmethod
+    def _retract_with_rank_guard(W: np.ndarray, steps: int = 5, rank_tol: float = 1e-12) -> Tuple[np.ndarray, float]:
+        W64 = np.asarray(W, dtype=np.float64)
+        if W64.ndim != 2 or W64.shape[0] < W64.shape[1] or W64.shape[1] < 1:
+            raise ValueError(f"Forma inválida para retracción St(k,D): {W64.shape}")
+        sv = np.linalg.svd(W64, compute_uv=False)
+        if float(sv[-1]) <= rank_tol:
+            raise ValueError(f"Fail-closed: colapso de rango en weight-space (sigma_min={sv[-1]:.3e})")
+        Q = polar_retract_order4_np(W64, steps=steps)
+        defect = float(np.max(np.abs((Q.T @ Q) - np.eye(Q.shape[1], dtype=np.float64))))
+        return Q, defect
+
+    @classmethod
+    def project_stiefel_weights(
+        cls,
+        path: Union[str, Path],
+        out_path: Union[str, Path],
+        keys: Optional[Sequence[str]] = None,
+        steps: int = 5,
+        rank_tol: float = 1e-12,
+        preserve_dtype: bool = False,
+    ) -> Dict[str, Any]:
+        """Proyecta matrices 2D (D >= k) de un `.safetensors` a St(k, D) con guarda de rango."""
+        tensors = cls.load_safe_dict(path)
+        target_keys = list(keys) if keys is not None else [
+            k for k, v in tensors.items() if v.ndim == 2 and v.shape[0] >= v.shape[1]
+        ]
+        if not target_keys:
+            raise ValueError("No hay tensores 2D (D >= k) elegibles para proyección Stiefel")
+
+        defects: Dict[str, float] = {}
+        for k in target_keys:
+            if k not in tensors:
+                raise KeyError(f"Clave '{k}' no encontrada en {path}")
+            orig_dtype = tensors[k].dtype
+            Q, defect = cls._retract_with_rank_guard(tensors[k], steps=steps, rank_tol=rank_tol)
+            defects[k] = defect
+            tensors[k] = Q.astype(orig_dtype) if preserve_dtype else Q
+
+        max_defect = max(defects.values())
+        saved = cls.save_safe_dict(
+            tensors,
+            out_path,
+            metadata={"pmtp_weight_space": "stiefel_projected", "max_stiefel_defect": f"{max_defect:.3e}"},
+        )
+        return {"out_path": str(saved), "projected_keys": target_keys, "defects": defects, "max_defect": max_defect}
+
+    @classmethod
+    def geodesic_stiefel_blend(
+        cls,
+        path_a: Union[str, Path],
+        path_b: Union[str, Path],
+        out_path: Union[str, Path],
+        t: float = 0.5,
+        stiefel_keys: Optional[Sequence[str]] = None,
+        align_procrustes: bool = True,
+        steps: int = 5,
+    ) -> Dict[str, Any]:
+        """
+        Fusión geodésica directa sobre `.safetensors`:
+        - Para `stiefel_keys` (o matrices 2D D>=k), alinea gauge O(k) por Procrustes
+          (cuando `align_procrustes=True`), interpola y retracta a St(k, D).
+        """
+        if not (0.0 <= t <= 1.0) or not math.isfinite(t):
+            raise ValueError(f"Parámetro t debe estar en [0, 1], recibido {t}")
+        ta = cls.load_safe_dict(path_a)
+        tb = cls.load_safe_dict(path_b)
+        if set(ta.keys()) != set(tb.keys()):
+            raise ValueError("Los checkpoints .safetensors tienen distinto conjunto de claves")
+
+        st_set = set(stiefel_keys) if stiefel_keys is not None else {
+            k for k, v in ta.items() if v.ndim == 2 and v.shape[0] >= v.shape[1]
+        }
+
+        out: Dict[str, np.ndarray] = {}
+        defects: Dict[str, float] = {}
+        for k in sorted(ta.keys()):
+            a, b = ta[k], tb[k]
+            if a.shape != b.shape:
+                raise ValueError(f"Shape mismatch en '{k}': {a.shape} vs {b.shape}")
+            a64, b64 = a.astype(np.float64), b.astype(np.float64)
+            if k in st_set:
+                if align_procrustes:
+                    # Alinea b64 hacia a64 en la órbita derecha O(r): W_b' = W_b R
+                    R, _, _ = PmtpOrthogonalProcrustes.align_spaces(b64, a64)
+                    b_aligned = b64 @ R
+                else:
+                    b_aligned = b64
+                blended = (1.0 - float(t)) * a64 + float(t) * b_aligned
+                Q, defect = cls._retract_with_rank_guard(blended, steps=steps)
+                out[k] = Q
+                defects[k] = defect
+            else:
+                out[k] = ((1.0 - float(t)) * a64 + float(t) * b64).astype(a.dtype)
+
+        max_defect = max(defects.values()) if defects else 0.0
+        saved = cls.save_safe_dict(
+            out,
+            out_path,
+            metadata={"pmtp_weight_space": "geodesic_stiefel_blend", "t": str(t), "max_stiefel_defect": f"{max_defect:.3e}"},
+        )
+        return {"out_path": str(saved), "stiefel_keys": sorted(st_set), "defects": defects, "max_defect": max_defect}
+
+    @classmethod
+    def task_vector_arithmetic(
+        cls,
+        base_path: Union[str, Path],
+        tuned_paths: Sequence[Union[str, Path]],
+        alphas: Sequence[float],
+        out_path: Union[str, Path],
+        retract_keys: Optional[Sequence[str]] = None,
+        steps: int = 5,
+    ) -> Dict[str, Any]:
+        """Aritmética de task vectors Delta_i = W_tuned_i - W_base con re-proyección Stiefel."""
+        if len(tuned_paths) != len(alphas) or not tuned_paths:
+            raise ValueError("tuned_paths y alphas deben ser no vacíos y de igual longitud")
+        base = cls.load_safe_dict(base_path)
+        models = [cls.load_safe_dict(p) for p in tuned_paths]
+        for m in models:
+            if set(m.keys()) != set(base.keys()):
+                raise ValueError("Claves incompatibles entre modelo base y tuned")
+
+        retract_set = set(retract_keys) if retract_keys is not None else set()
+        for rk in retract_set:
+            if rk not in base:
+                raise KeyError(f"Clave retract_keys '{rk}' no existe en base")
+
+        out: Dict[str, np.ndarray] = {}
+        defects: Dict[str, float] = {}
+        for k in sorted(base.keys()):
+            acc = base[k].astype(np.float64).copy()
+            for m, alpha in zip(models, alphas):
+                if m[k].shape != base[k].shape:
+                    raise ValueError(f"Shape mismatch en '{k}'")
+                acc += float(alpha) * (m[k].astype(np.float64) - base[k].astype(np.float64))
+            if k in retract_set:
+                Q, defect = cls._retract_with_rank_guard(acc, steps=steps)
+                out[k] = Q
+                defects[k] = defect
+            else:
+                out[k] = acc.astype(base[k].dtype)
+
+        max_defect = max(defects.values()) if defects else 0.0
+        saved = cls.save_safe_dict(
+            out,
+            out_path,
+            metadata={"pmtp_weight_space": "task_vector_arithmetic", "max_stiefel_defect": f"{max_defect:.3e}"},
+        )
+        return {"out_path": str(saved), "retracted_keys": sorted(retract_set), "defects": defects, "max_defect": max_defect}
+
+    @classmethod
+    def apply_nullspace_steer(
+        cls,
+        path: Union[str, Path],
+        out_path: Union[str, Path],
+        key: str,
+        steer_vec: np.ndarray,
+        v_base: Optional[np.ndarray] = None,
+        alpha: float = 0.1,
+        steps: int = 5,
+    ) -> Dict[str, Any]:
+        """
+        Aplica weight steering ortogonal (espacio nulo de V_base) directo sobre `key`
+        en un archivo `.safetensors` y retracta a St(k, D).
+        """
+        tensors = cls.load_safe_dict(path)
+        if key not in tensors:
+            raise KeyError(f"Clave '{key}' no encontrada en {path}")
+        W = tensors[key].astype(np.float64)
+        if W.ndim != 2 or W.shape[0] < W.shape[1]:
+            raise ValueError(f"Matriz '{key}' inválida para steering Stiefel: {W.shape}")
+        D, k = W.shape
+
+        vs = np.asarray(steer_vec, dtype=np.float64).reshape(-1, 1)
+        if vs.shape[0] != D or not bool(np.all(np.isfinite(vs))):
+            raise ValueError(f"steer_vec debe ser finito de longitud {D}")
+        vs_norm = float(np.linalg.norm(vs))
+        if vs_norm <= 1e-15:
+            raise ValueError("Fail-closed: steer_vec nulo")
+        vs = vs / vs_norm
+
+        if v_base is not None:
+            Vb = np.asarray(v_base, dtype=np.float64)
+            if Vb.ndim != 2 or Vb.shape[0] != D or not bool(np.all(np.isfinite(Vb))):
+                raise ValueError(f"v_base inválido: esperado ({D}, r)")
+            Qb, _ = cls._retract_with_rank_guard(Vb, steps=steps)
+            v_eff = vs - Qb @ (Qb.T @ vs)
+            leak = float(np.linalg.norm(v_eff.T @ Qb))
+        else:
+            v_eff = vs
+            leak = 0.0
+
+        eff_norm = float(np.linalg.norm(v_eff))
+        if eff_norm <= 1e-15:
+            raise ValueError("Fail-closed: steer_vec contenido enteramente en span(v_base)")
+        v_eff = v_eff / eff_norm
+
+        u_target = np.ones((1, k), dtype=np.float64) / math.sqrt(k)
+        W_cand = W + float(alpha) * (v_eff @ u_target)
+        W_steered, defect = cls._retract_with_rank_guard(W_cand, steps=steps)
+        tensors[key] = W_steered
+
+        saved = cls.save_safe_dict(
+            tensors,
+            out_path,
+            metadata={"pmtp_weight_space": "nullspace_steer", "stiefel_defect": f"{defect:.3e}"},
+        )
+        return {
+            "out_path": str(saved),
+            "key": key,
+            "stiefel_defect": defect,
+            "base_subspace_leak": leak,
+        }
