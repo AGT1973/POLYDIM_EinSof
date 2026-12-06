@@ -1,6 +1,6 @@
 # ============================================================================
-# PMTP SHM BUS V1.1 HARDENED (ZEROIZATION + 0600 PERMS + KEYED BLAKE2S MAC)
-# Proyecto: PMTP (Polydim Memory Tensor Protocol)
+# PMTP SHM BUS V1.2 HARDENED (ZEROIZATION + 0600 PERMS + KEYED SIPHASH-2-4 MAC)
+# Proyecto: PMTP (Phantom Memory Transfer Protocol)
 # Autor: Ariel García Traba (Independent Research)
 # Base Teórica: Teoremas T-MP12, T-MP15, T-MP17, T-MP20 (MP-55)
 # ============================================================================
@@ -8,6 +8,7 @@
 import os
 import mmap
 import secrets
+import tempfile
 import time
 import math
 import hmac
@@ -16,6 +17,7 @@ import hashlib
 import threading
 import weakref
 import logging
+from contextlib import contextmanager
 from multiprocessing import shared_memory
 from typing import Tuple, Dict, Any, Optional
 import numpy as np
@@ -26,6 +28,11 @@ try:
     import fcntl
 except ImportError:
     fcntl = None
+
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
 
 try:
     from .pmtp_types import (
@@ -155,14 +162,23 @@ class PmtpLeasedArray(np.ndarray):
         self.release_and_verify()
 
     def release_and_verify(self) -> None:
-        """Verifica que el slot compartido no fue mutado durante el lease y libera el reader lease."""
+        """Verifica que el slot compartido no fue mutado durante el lease y libera el reader lease una sola vez."""
+        lease_state = getattr(self, "_lease_state", None)
+        if lease_state is not None:
+            if lease_state.get("released", False):
+                return
+            lease_state["released"] = True
+        fin = getattr(self, "_finalize_handle", None)
+        if fin is not None:
+            fin.detach()
+            self._finalize_handle = None
+
         bus = getattr(self, "_bus_owner", None)
         shm = getattr(self, "_shm_owner", None)
         slab_id = getattr(self, "_slab_id", None)
         slot = getattr(self, "_leased_slot", None)
         payload_bytes = getattr(self, "_payload_bytes", None)
-        released = getattr(self, "_lease_released", False)
-        if released or bus is None or slab_id is None or slot is None:
+        if getattr(self, "_lease_released", False) or bus is None or slab_id is None or slot is None:
             return
         self._lease_released = True
         try:
@@ -174,16 +190,22 @@ class PmtpLeasedArray(np.ndarray):
 
     def __dlpack__(self, stream: Any = None, max_version: Any = None, dl_device: Any = None, copy: Optional[bool] = None):
         """
-        Exporta cápsula PyCapsule DLPack sobre el buffer leased de SHM (T_copy = 0.0 us por defecto).
-        Si copy=True es solicitado explícitamente, exporta sobre una copia aislada COW.
-        Cualquier mutación indebida sobre la vista zero-copy es detectada por `release_and_verify()` vía MAC64.
+        Exporta cápsula PyCapsule DLPack sobre el buffer leased de SHM:
+        - DLPack v1+ (`max_version >= (1, 0)` y `copy is not True`): zero-copy estrictamente read-only.
+        - DLPack legado (`max_version is None` o `< (1, 0)`): si `copy is False` falla fail-closed (`BufferError`);
+          de otro modo retorna una copia COW aislada sin promover jamás SHM a `writeable=True`.
         """
         if copy is True:
             isolated = np.array(self, copy=True)
-            return isolated.__dlpack__(stream=stream)
-        rw_view = self.view(np.ndarray)
-        rw_view.flags.writeable = True
-        return rw_view.__dlpack__(stream=stream)
+            return isolated.__dlpack__(stream=stream, max_version=max_version)
+        if max_version is not None and tuple(max_version) >= (1, 0):
+            ro_view = self.view(np.ndarray)
+            ro_view.flags.writeable = False
+            return ro_view.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy)
+        if copy is False:
+            raise BufferError("PMTP fail-closed: DLPack <1.0 cannot export zero-copy read-only buffer without max_version=(1, 0)")
+        isolated = np.array(self, copy=True)
+        return isolated.__dlpack__(stream=stream)
 
     def __dlpack_device__(self) -> Tuple[int, int]:
         """Dispositivo DLPack CPU: (kDLCPU=1, device_id=0)."""
@@ -195,15 +217,14 @@ class PmtpLeasedArray(np.ndarray):
 
 class PmtpShmBus:
     """
-    Bus de Memoria Compartida PMTP v1.1 con Doble Buffer Inmutable, Monitor Atómico,
-    Permisos 0600 Explícitos, Zeroización Determinista al Cerrar y Autenticación MAC (BLAKE2s-64).
+    Bus de Memoria Compartida PMTP v1.2 con Doble Buffer, Lock Cross-Process OS + Seqlock,
+    Permisos 0600 Explícitos, Zeroización Determinista al Cerrar y Autenticación MAC (SipHash-2-4 64-bit).
 
-    Garantías de Silicio:
-    - Zero-copy: vistas NumPy y DLPack sobre RAM física sin serialización intermedia.
-    - Cero torn-reads: conmutación atómica de slot y exclusión de escritura sobre slots leased.
-    - Anti-Snooping / Anti-Inyección Co-Inquilino: permisos POSIX 0600 explícitos (S_IRUSR|S_IWUSR)
-      y etiqueta MAC keyed BLAKE2s-64 (offset 56..64) verificada con compare_digest constante.
-    - Zeroización Determinista: limpieza explícita de memoria física a 0x00 antes de unlink/close.
+    Garantías y Límites Explícitos:
+    - Zero-copy intra-host: vistas NumPy y DLPack read-only sobre RAM física sin serialización 1D.
+    - Exclusión mutua multiproceso: lock POSIX (`fcntl.flock`) / Win32 (`msvcrt.locking`) + revalidación de generación.
+    - Integridad autenticada: permisos POSIX 0600 y etiqueta MAC SipHash-2-4 (offset 56..64) sobre cabecera inmutable [0..48) + payload; `state_and_readers` [48..56) queda excluido para el conteo de lectores.
+    - Zeroización Determinista: limpieza explícita de memoria física a 0x00 antes de unlink/close (solo por el proceso propietario).
     """
     HEADER_SIZE = HEADER_COMPACT_SIZE
     IMMUTABLE_META_BYTES = 48
@@ -250,6 +271,84 @@ class PmtpShmBus:
         )
         self._watchdog_thread.start()
 
+    @staticmethod
+    def _open_lock_fd(shm_name: str) -> Tuple[int, str]:
+        """Abre/crea el archivo lock dedicado (1 byte) para exclusión mutua cross-process."""
+        lock_dir = os.path.join(tempfile.gettempdir(), "pmtp_shm_locks")
+        os.makedirs(lock_dir, exist_ok=True)
+        safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in shm_name)[:120]
+        lock_path = os.path.join(lock_dir, f"{safe_name}.lock")
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            if os.fstat(fd).st_size == 0:
+                os.write(fd, b"\x00")
+        except OSError:
+            pass
+        return fd, lock_path
+
+    @contextmanager
+    def _slab_guard(self, slab_id: int, timeout_s: float = 5.0):
+        """Exclusión mutua intra-proceso (threading.Lock) + cross-process (flock / msvcrt byte-0)."""
+        with self._local_lock:
+            info = self.slabs.get(slab_id)
+            fd = info.get("lock_fd") if info is not None else None
+            if fd is None:
+                yield
+                return
+            locked = False
+            deadline = time.monotonic() + timeout_s
+            try:
+                if fcntl is not None:
+                    while True:
+                        try:
+                            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            locked = True
+                            break
+                        except BlockingIOError:
+                            if time.monotonic() >= deadline:
+                                raise TimeoutError(f"Timeout adquiriendo flock cross-process en slab {slab_id}")
+                            time.sleep(0.0005)
+                elif msvcrt is not None:
+                    while True:
+                        try:
+                            os.lseek(fd, 0, os.SEEK_SET)
+                            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                            locked = True
+                            break
+                        except OSError:
+                            if time.monotonic() >= deadline:
+                                raise TimeoutError(f"Timeout adquiriendo locking Win32 en slab {slab_id}")
+                            time.sleep(0.0005)
+                yield
+            finally:
+                if locked:
+                    try:
+                        if fcntl is not None:
+                            fcntl.flock(fd, fcntl.LOCK_UN)
+                        elif msvcrt is not None:
+                            os.lseek(fd, 0, os.SEEK_SET)
+                            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                    except OSError:
+                        pass
+
+    @staticmethod
+    def _close_lock_fd(info: Optional[Dict[str, Any]], unlink_lock: bool = False) -> None:
+        if not info:
+            return
+        fd = info.pop("lock_fd", None)
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if unlink_lock:
+            lp = info.get("lock_path")
+            if lp and os.path.exists(lp):
+                try:
+                    os.unlink(lp)
+                except OSError:
+                    pass
+
     # ------------------------------------------------------------------
     # Watchdog TTL
     # ------------------------------------------------------------------
@@ -262,46 +361,50 @@ class PmtpShmBus:
 
     def _watchdog_gc(self) -> None:
         """
-        Escanea todos los slabs activos. Los que superaron TTL se marcan como expirados
-        y se libera el recurso SHM. Thread-safe (usa _local_lock).
+        Escanea todos los slabs propios activos. Solo expira un slab si:
+          1) Su tiempo desde la última actividad (`last_activity_at`) supera TTL, y
+          2) No tiene lectores activos en SHM (`r0 == 0 and r1 == 0`) ni es un segmento ajeno `is_attached`.
         """
         now_mono = time.monotonic()
-        now_ns = time.time_ns()
         to_expire = []
 
         with self._local_lock:
             for sid, info in list(self.slabs.items()):
-                if info.get("released", False):
+                if info.get("released", False) or info.get("is_attached", False):
                     continue
-                acquired = info.get("acquired_at", None)
-                if acquired is not None:
-                    age = now_mono - acquired
-                else:
-                    pub_ns = info.get("published_at_ns", now_ns)
-                    age = (now_ns - pub_ns) / 1e9
-
+                last_act = info.get("last_activity_at", info.get("acquired_at", now_mono))
+                age = now_mono - last_act
                 if age > self.lease_ttl_seconds:
                     to_expire.append((sid, info, age))
 
         for sid, info, age in to_expire:
             size = info.get("payload_bytes", 0) * 2
-            logger.warning(
-                "PMTP Watchdog GC: slab_id=%s edad=%.2fs tamaño=%d bytes — expirado por TTL (%.1fs)",
-                hex(sid), age, size, self.lease_ttl_seconds,
-            )
-            with self._local_lock:
-                info = self.slabs.get(sid)
-                if info is None or info.get("released", False):
+            with self._slab_guard(sid):
+                cur_info = self.slabs.get(sid)
+                if cur_info is None or cur_info.get("released", False) or cur_info.get("is_attached", False):
                     continue
-                info["released"] = True
-                shm = info.get("shm")
-                if shm is not None:
-                    try:
-                        hdr = self.read_header(sid)
+                last_act = cur_info.get("last_activity_at", cur_info.get("acquired_at", now_mono))
+                if (time.monotonic() - last_act) <= self.lease_ttl_seconds:
+                    continue
+                shm = cur_info.get("shm")
+                try:
+                    hdr = self.read_header(sid)
+                    r0 = hdr.state_and_readers & 0xFFFFFFFF
+                    r1 = (hdr.state_and_readers >> 32) & 0x7FFFFFFF
+                    if r0 > 0 or r1 > 0:
+                        # H-02 fix: nunca destruir ni unlikear memoria con lectores activos en SHM
+                        continue
+                    logger.warning(
+                        "PMTP Watchdog GC: slab_id=%s inactivo=%.2fs tamaño=%d bytes — expirado por TTL (%.1fs)",
+                        hex(sid), age, size, self.lease_ttl_seconds,
+                    )
+                    cur_info["released"] = True
+                    if shm is not None:
                         destroy_sr = hdr.state_and_readers | (1 << 63)
                         shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
-                    except Exception:
-                        pass
+                except Exception:
+                    cur_info["released"] = True
+                if shm is not None:
                     try:
                         self._zeroize_shm(shm)
                     except Exception:
@@ -314,6 +417,7 @@ class PmtpShmBus:
                         shm.unlink()
                     except Exception:
                         pass
+                self._close_lock_fd(cur_info, unlink_lock=True)
 
     def stop_watchdog(self) -> None:
         """Detiene el thread watchdog. Llamar antes de destruir el bus si se desea shutdown limpio."""
@@ -384,7 +488,7 @@ class PmtpShmBus:
         state_and_readers: int,
         payload_bytes: bytes,
     ) -> bytes:
-        """Empaqueta cabecera de 64 bytes con tag MAC BLAKE2s-64 en bytes 56..64."""
+        """Empaqueta cabecera de 64 bytes con tag MAC keyed SipHash-2-4 en bytes 56..64."""
         meta_48 = struct.pack(
             "<IHHIIQQdI??H",
             PMTP_MAGIC_NUMBER,
@@ -476,6 +580,9 @@ class PmtpShmBus:
 
         self._zeroize_shm(shm)
 
+        now_mono = time.monotonic()
+        now_ns = time.time_ns()
+        lock_fd, lock_path = self._open_lock_fd(name)
         self.slabs[slab_id] = {
             "shm": shm,
             "num_elements": num_elements,
@@ -485,7 +592,12 @@ class PmtpShmBus:
             "name": name,
             "perm_mode": perm_mode,
             "backend": "memfd" if use_memfd else "shm",
-            "acquired_at": time.monotonic(),
+            "acquired_at": now_mono,
+            "last_activity_at": now_mono,
+            "last_activity_ns": now_ns,
+            "lock_fd": lock_fd,
+            "lock_path": lock_path,
+            "is_attached": False,
         }
 
         timestamp_ns = time.time_ns()
@@ -525,13 +637,15 @@ class PmtpShmBus:
         retry_delay_s: float = 0.0005
     ) -> bool:
         """
-        Publica atómicamente un nuevo tensor autenticado en el buffer inactivo (T-MP15, T-MP20).
+        Publica atómicamente un nuevo tensor autenticado en el buffer inactivo (T-MP15, T-MP20)
+        bajo lock cross-process, liberando el lock antes de esperar si el slot destino tiene lectores.
         """
         info = self.slabs[slab_id]
         shm = info["shm"]
 
         for _ in range(max_retries):
-            with self._local_lock:
+            need_wait = False
+            with self._slab_guard(slab_id):
                 hdr = self.read_header(slab_id)
                 if hdr.state_and_readers & (1 << 63):
                     return False
@@ -541,41 +655,44 @@ class PmtpShmBus:
 
                 target_readers = (hdr.state_and_readers >> 32) & 0x7FFFFFFF if target_slot == 1 else (hdr.state_and_readers & 0xFFFFFFFF)
                 if target_readers > 0:
-                    time.sleep(retry_delay_s)
-                    continue
+                    need_wait = True
+                else:
+                    slot_offset = HEADER_COMPACT_SIZE + (target_slot * info["payload_bytes"])
+                    target_view = np.ndarray(
+                        shape=(info["num_elements"],),
+                        dtype=info["dtype"],
+                        buffer=shm.buf,
+                        offset=slot_offset
+                    )
+                    target_view[:] = data[:]
+                    payload_raw = bytes(shm.buf[slot_offset:slot_offset + info["payload_bytes"]])
 
-                slot_offset = HEADER_COMPACT_SIZE + (target_slot * info["payload_bytes"])
-                target_view = np.ndarray(
-                    shape=(info["num_elements"],),
-                    dtype=info["dtype"],
-                    buffer=shm.buf,
-                    offset=slot_offset
-                )
-                target_view[:] = data[:]
-                payload_raw = bytes(shm.buf[slot_offset:slot_offset + info["payload_bytes"]])
+                    new_gen = hdr.generation + 1
+                    ret0 = (target_slot != 0)
+                    ret1 = (target_slot != 1)
+                    ts_ns = time.time_ns()
 
-                new_gen = hdr.generation + 1
-                ret0 = (target_slot != 0)
-                ret1 = (target_slot != 1)
-
-                new_header_bytes = self._pack_header_with_mac(
-                    dtype_id=hdr.dtype_id,
-                    active_slot=target_slot,
-                    slab_id=hdr.slab_id,
-                    num_elements=hdr.num_elements,
-                    timestamp_ns=time.time_ns(),
-                    scale=hdr.scale,
-                    generation=new_gen,
-                    retired_slot0=ret0,
-                    retired_slot1=ret1,
-                    reserved_flags=hdr.reserved_flags,
-                    state_and_readers=hdr.state_and_readers,
-                    payload_bytes=payload_raw,
-                )
-                shm.buf[:HEADER_COMPACT_SIZE] = new_header_bytes
-                self._metrics._record_write(info["payload_bytes"])
-                return True
-            time.sleep(retry_delay_s)
+                    new_header_bytes = self._pack_header_with_mac(
+                        dtype_id=hdr.dtype_id,
+                        active_slot=target_slot,
+                        slab_id=hdr.slab_id,
+                        num_elements=hdr.num_elements,
+                        timestamp_ns=ts_ns,
+                        scale=hdr.scale,
+                        generation=new_gen,
+                        retired_slot0=ret0,
+                        retired_slot1=ret1,
+                        reserved_flags=hdr.reserved_flags,
+                        state_and_readers=hdr.state_and_readers,
+                        payload_bytes=payload_raw,
+                    )
+                    shm.buf[:HEADER_COMPACT_SIZE] = new_header_bytes
+                    info["last_activity_at"] = time.monotonic()
+                    info["last_activity_ns"] = ts_ns
+                    self._metrics._record_write(info["payload_bytes"])
+                    return True
+            if need_wait:
+                time.sleep(retry_delay_s)
 
         return False
 
@@ -585,10 +702,11 @@ class PmtpShmBus:
         max_retries: int = 50,
         retry_delay_s: float = 0.0003
     ) -> Tuple[int, int]:
-        """Adquiere lease atómico en state_and_readers manteniendo intacta la firma MAC."""
+        """Adquiere lease bajo lock cross-process en state_and_readers con revalidación optimista de slot/gen."""
         shm = self.slabs[slab_id]["shm"]
         for _ in range(max_retries):
-            with self._local_lock:
+            need_wait = False
+            with self._slab_guard(slab_id):
                 hdr = self.read_header(slab_id)
                 if hdr.state_and_readers & (1 << 63):
                     raise RuntimeError(f"Falla: Slab {hex(slab_id)} en proceso de destrucción (DESTROYING_BIT activo)")
@@ -596,42 +714,62 @@ class PmtpShmBus:
                 slot = hdr.active_slot
                 is_retired = hdr.retired_slot1 if slot == 1 else hdr.retired_slot0
                 if is_retired:
-                    continue
-
-                inc = 1 if slot == 0 else (1 << 32)
-                new_sr = hdr.state_and_readers + inc
-                shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", new_sr)
-                return slot, hdr.generation
-            time.sleep(retry_delay_s)
+                    need_wait = True
+                else:
+                    inc = 1 if slot == 0 else (1 << 32)
+                    new_sr = hdr.state_and_readers + inc
+                    shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", new_sr)
+                    # Revalidación optimista tras escribir el lease
+                    hdr_confirm = self.read_header(slab_id)
+                    if (hdr_confirm.state_and_readers & (1 << 63)) or hdr_confirm.active_slot != slot or hdr_confirm.generation != hdr.generation:
+                        shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", hdr.state_and_readers)
+                        need_wait = True
+                    else:
+                        self.slabs[slab_id]["last_activity_at"] = time.monotonic()
+                        self.slabs[slab_id]["last_activity_ns"] = time.time_ns()
+                        return slot, hdr.generation
+            if need_wait:
+                time.sleep(retry_delay_s)
 
         raise TimeoutError(f"No fue posible adquirir reader lease atómico en slab {hex(slab_id)}")
 
     def release_reader_lease(self, slab_id: int, slot: int):
-        """Libera el lease de lectura decrementando state_and_readers sin invalidar la firma MAC."""
+        """Libera el lease de lectura decrementando state_and_readers sin ocultar underflows."""
         if slab_id not in self.slabs:
             return
         shm = self.slabs[slab_id]["shm"]
-        with self._local_lock:
+        with self._slab_guard(slab_id):
             hdr = self.read_header(slab_id)
             destroying = hdr.state_and_readers & (1 << 63)
             r0 = hdr.state_and_readers & 0xFFFFFFFF
             r1 = (hdr.state_and_readers >> 32) & 0x7FFFFFFF
 
             if slot == 0:
-                r0 = max(0, r0 - 1)
+                if r0 == 0:
+                    logger.warning("PMTP: double/underflow release_reader_lease ignorado en slab=%s slot=0", hex(slab_id))
+                    return
+                r0 -= 1
             else:
-                r1 = max(0, r1 - 1)
+                if r1 == 0:
+                    logger.warning("PMTP: double/underflow release_reader_lease ignorado en slab=%s slot=1", hex(slab_id))
+                    return
+                r1 -= 1
 
             new_sr = destroying | (r1 << 32) | r0
             shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", new_sr)
+            if slab_id in self.slabs:
+                self.slabs[slab_id]["last_activity_at"] = time.monotonic()
+                self.slabs[slab_id]["last_activity_ns"] = time.time_ns()
 
     def read_snapshot_leased(self, slab_id: int, verify_mac: bool = True) -> Tuple[np.ndarray, int]:
-        """Lectura snapshot garantizada libre de torn-reads y autenticada por MAC BLAKE2s-64."""
+        """Lectura snapshot libre de torn-reads y autenticada por MAC SipHash-2-4 (64-bit) ANTES de devolver."""
         info = self.slabs[slab_id]
         shm = info["shm"]
         slot, gen = self.acquire_reader_lease(slab_id)
         try:
             hdr = self.read_header(slab_id)
+            if hdr.generation != gen or hdr.active_slot != slot:
+                raise RuntimeError(f"Concurrent slot/generation change detected on slab {slab_id}")
             if verify_mac:
                 self._verify_mac(shm, hdr, slot, info["payload_bytes"])
             slot_offset = HEADER_COMPACT_SIZE + (slot * info["payload_bytes"])
@@ -645,8 +783,20 @@ class PmtpShmBus:
         finally:
             self.release_reader_lease(slab_id, slot)
 
+    @staticmethod
+    def _release_lease_from_state(bus_ref, slab_id: int, slot: int, lease_state: Dict[str, bool]) -> None:
+        if lease_state.get("released", False):
+            return
+        lease_state["released"] = True
+        bus = bus_ref() if bus_ref is not None else None
+        if bus is not None:
+            try:
+                bus.release_reader_lease(slab_id, slot)
+            except Exception:
+                pass
+
     def get_zero_copy_dlpack_tensor(self, slab_id: int, verify_mac: bool = True):
-        """Soporte nativo DLPack Zero-Copy blindado bajo Lease Atómico y verificación MAC."""
+        """Soporte nativo DLPack Zero-Copy read-only bajo Lease Atómico y verificación SipHash-2-4."""
         info = self.slabs[slab_id]
         shm = info["shm"]
         slot, gen = self.acquire_reader_lease(slab_id)
@@ -667,6 +817,7 @@ class PmtpShmBus:
         )
         raw_view = raw_base.view(PmtpLeasedArray)
         raw_view.flags.writeable = False
+        lease_state = {"released": False}
         raw_view._shm_owner = shm
         raw_view._bus_owner = self
         raw_view._slab_id = slab_id
@@ -674,29 +825,40 @@ class PmtpShmBus:
         raw_view._payload_bytes = info["payload_bytes"]
         raw_view._generation = gen
         raw_view._lease_released = False
-        weakref.finalize(raw_view, self.release_reader_lease, slab_id, slot)
+        raw_view._lease_state = lease_state
+        raw_view._finalize_handle = weakref.finalize(
+            raw_view, PmtpShmBus._release_lease_from_state, weakref.ref(self), slab_id, slot, lease_state
+        )
         return raw_view
 
     def release_all(self):
-        """Zeroización determinista a 0x00, marcado de DESTROYING_BIT y unlink limpio."""
+        """Zeroización determinista a 0x00, marcado de DESTROYING_BIT y unlink limpio solo en slabs propios."""
+        self.stop_watchdog()
         with self._local_lock:
             for sid, info in list(self.slabs.items()):
                 shm = info["shm"]
-                try:
-                    hdr = self.read_header(sid)
-                    destroy_sr = hdr.state_and_readers | (1 << 63)
-                    shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
-                except Exception:
-                    pass
-                self._zeroize_shm(shm)
+                is_attached = info.get("is_attached", False)
+                if not is_attached:
+                    try:
+                        hdr = self.read_header(sid)
+                        destroy_sr = hdr.state_and_readers | (1 << 63)
+                        shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
+                    except Exception:
+                        pass
+                    try:
+                        self._zeroize_shm(shm)
+                    except Exception:
+                        pass
                 try:
                     shm.close()
                 except Exception:
                     pass
-                try:
-                    shm.unlink()
-                except Exception:
-                    pass
+                if not is_attached:
+                    try:
+                        shm.unlink()
+                    except Exception:
+                        pass
+                self._close_lock_fd(info, unlink_lock=(not is_attached))
             self.slabs.clear()
 
     def cleanup(self):
@@ -739,14 +901,17 @@ class PmtpShmBus:
             self.publish_snapshot_atomic(sid, arr)
         else:
             if sid in self.slabs:
-                old_shm = self.slabs[sid]["shm"]
-                self._zeroize_shm(old_shm)
+                old_info = self.slabs.pop(sid)
+                old_shm = old_info["shm"]
+                if not old_info.get("is_attached", False):
+                    self._zeroize_shm(old_shm)
                 try:
                     old_shm.close()
-                    old_shm.unlink()
+                    if not old_info.get("is_attached", False):
+                        old_shm.unlink()
                 except Exception:
                     pass
-                self.slabs.pop(sid, None)
+                self._close_lock_fd(old_info, unlink_lock=(not old_info.get("is_attached", False)))
             self.allocate_tensor_slab(sid, arr.size, dtype=np.float64, scale=1.0)
             self.publish_snapshot_atomic(sid, arr)
         self.slabs[sid]["released"] = False
@@ -754,11 +919,91 @@ class PmtpShmBus:
         hdr = self.read_header(sid)
         return f"SLAB_ID_{sid}_{hdr.generation}"
 
-    def read_tensor(self, slab_descriptor: str, verify_stiefel: bool = True, verify_mac: bool = True) -> np.ndarray:
-        """Lee un tensor validando epoch anti-ABA, autenticidad MAC BLAKE2s-64 y norma Stiefel."""
+    def get_connection_descriptor(self, slab_descriptor: str) -> str:
+        """Devuelve un descriptor portable entre procesos `PMTP://<shm_name>/<slab_id>/<gen>`."""
         parts = str(slab_descriptor).split("_")
         sid = int(parts[2])
-        expected_gen = int(parts[3]) if len(parts) > 3 else None
+        gen = int(parts[3]) if len(parts) > 3 else self.read_header(sid).generation
+        shm_name = self.slabs[sid]["name"]
+        return f"PMTP://{shm_name}/{sid}/{gen}"
+
+    def attach_slab(
+        self,
+        shm_name: str,
+        slab_id: int,
+        num_elements: int,
+        dtype=np.float64,
+        verify_mac: bool = True,
+    ) -> str:
+        """Adjunta un segmento SHM existente publicado por otro proceso OS (H-05 fix)."""
+        import re
+        if not re.fullmatch(r"[A-Za-z0-9_.\-]{1,128}", str(shm_name)):
+            raise ValueError(f"Fail-closed: nombre SHM inválido para attach: {shm_name!r}")
+        if self.max_dim > 0 and num_elements > self.max_dim:
+            raise ValueError(f"Fail-closed: num_elements ({num_elements}) > max_dim ({self.max_dim})")
+        np_dt = np.dtype(dtype)
+        payload_bytes = int(num_elements) * int(np_dt.itemsize)
+        expected_total = HEADER_COMPACT_SIZE + (2 * payload_bytes)
+        shm = shared_memory.SharedMemory(name=shm_name, create=False)
+        if len(shm.buf) < expected_total:
+            shm.close()
+            raise ValueError(f"Fail-closed: segmento SHM truncado ({len(shm.buf)} < {expected_total})")
+        lock_fd, lock_path = self._open_lock_fd(shm_name)
+        now_mono = time.monotonic()
+        self.slabs[slab_id] = {
+            "shm": shm,
+            "num_elements": int(num_elements),
+            "dtype": dtype,
+            "itemsize": int(np_dt.itemsize),
+            "payload_bytes": payload_bytes,
+            "name": shm_name,
+            "perm_mode": "0600_ATTACHED",
+            "backend": "shm",
+            "acquired_at": now_mono,
+            "last_activity_at": now_mono,
+            "last_activity_ns": time.time_ns(),
+            "released": False,
+            "is_attached": True,
+            "lock_fd": lock_fd,
+            "lock_path": lock_path,
+        }
+        try:
+            hdr = self.read_header(slab_id)
+            if verify_mac:
+                self._verify_mac(shm, hdr, hdr.active_slot, payload_bytes)
+        except Exception:
+            self.slabs.pop(slab_id, None)
+            self._close_lock_fd({"lock_fd": lock_fd, "lock_path": lock_path}, unlink_lock=False)
+            shm.close()
+            raise
+        return f"SLAB_ID_{slab_id}_{hdr.generation}"
+
+    def read_tensor(self, slab_descriptor: str, verify_stiefel: bool = True, verify_mac: bool = True, expected_elements: Optional[int] = None, dtype=np.float64) -> np.ndarray:
+        """Lee un tensor validando epoch anti-ABA, autenticidad MAC SipHash-2-4 y norma Stiefel.
+        Soporta descriptores locales `SLAB_ID_<sid>_<gen>` y multi-proceso `PMTP://<shm_name>/<sid>/<gen>`.
+        """
+        desc_str = str(slab_descriptor)
+        if desc_str.startswith("PMTP://"):
+            path = desc_str[len("PMTP://"):].split("/")
+            if len(path) < 3:
+                raise ValueError(f"Descriptor PMTP inválido: {desc_str}")
+            shm_name, sid_s, gen_s = path[0], path[1], path[2]
+            sid = int(sid_s)
+            expected_gen = int(gen_s)
+            if sid not in self.slabs:
+                if expected_elements is None:
+                    shm_probe = shared_memory.SharedMemory(name=shm_name, create=False)
+                    try:
+                        hdr_probe = PmtpCompactHeader.unpack(bytes(shm_probe.buf[:HEADER_COMPACT_SIZE]), validate=True)
+                        expected_elements = hdr_probe.num_elements
+                    finally:
+                        shm_probe.close()
+                self.attach_slab(shm_name, sid, expected_elements, dtype=dtype, verify_mac=verify_mac)
+        else:
+            parts = desc_str.split("_")
+            sid = int(parts[2])
+            expected_gen = int(parts[3]) if len(parts) > 3 else None
+
         if sid not in self.slabs or self.slabs[sid].get("released", False):
             raise RuntimeError(f"Stale or released slab descriptor rejected: {slab_descriptor}")
         arr, gen = self.read_snapshot_leased(sid, verify_mac=verify_mac)
@@ -787,37 +1032,48 @@ class PmtpShmBus:
                 pass
 
     def reap_expired_leases(self) -> int:
-        """Recolecta, zeroiza y libera slabs cuyo lease haya expirado (crash recovery)."""
+        """Recolecta y zeroiza únicamente slabs propios inactivos sin lectores activos en SHM (H-03 fix)."""
         now_ns = time.time_ns()
         timeout_ns = int(self.lease_timeout_ms * 1_000_000)
         reaped = 0
-        with self._local_lock:
-            for sid, info in list(self.slabs.items()):
-                if not info.get("released", False):
-                    pub_ns = info.get("published_at_ns", now_ns)
-                    if now_ns - pub_ns >= timeout_ns:
-                        info["released"] = True
-                        shm = info.get("shm")
-                        if shm is not None:
-                            try:
-                                hdr = self.read_header(sid)
-                                destroy_sr = hdr.state_and_readers | (1 << 63)
-                                shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
-                            except Exception:
-                                pass
-                            try:
-                                self._zeroize_shm(shm)
-                            except Exception:
-                                pass
-                            try:
-                                shm.close()
-                            except Exception:
-                                pass
-                            try:
-                                shm.unlink()
-                            except Exception:
-                                pass
-                        reaped += 1
+        for sid, info in list(self.slabs.items()):
+            if info.get("released", False) or info.get("is_attached", False):
+                continue
+            with self._slab_guard(sid):
+                cur_info = self.slabs.get(sid)
+                if cur_info is None or cur_info.get("released", False) or cur_info.get("is_attached", False):
+                    continue
+                last_ns = cur_info.get("last_activity_ns", cur_info.get("published_at_ns", now_ns))
+                if (now_ns - last_ns) < timeout_ns:
+                    continue
+                shm = cur_info.get("shm")
+                try:
+                    hdr = self.read_header(sid)
+                    r0 = hdr.state_and_readers & 0xFFFFFFFF
+                    r1 = (hdr.state_and_readers >> 32) & 0x7FFFFFFF
+                    if r0 > 0 or r1 > 0:
+                        continue
+                    cur_info["released"] = True
+                    if shm is not None:
+                        destroy_sr = hdr.state_and_readers | (1 << 63)
+                        shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
+                except Exception:
+                    cur_info["released"] = True
+                if shm is not None:
+                    try:
+                        self._zeroize_shm(shm)
+                    except Exception:
+                        pass
+                    try:
+                        shm.close()
+                    except Exception:
+                        pass
+                    try:
+                        shm.unlink()
+                    except Exception:
+                        pass
+                self._close_lock_fd(cur_info, unlink_lock=True)
+                reaped += 1
         return reaped
 
     def clean_orphan_leases(self) -> int:
@@ -827,7 +1083,7 @@ class PmtpShmBus:
     def publish_chunked_tensor(self, vec: np.ndarray, chunk_size: Optional[int] = None) -> list:
         """
         Publica un tensor asintótico (p.ej. D >= 10^6) particionado en chunks <= max_dim
-        sobre múltiples slabs PmtpShmBus con MAC BLAKE2s-64 y sin violar la cota fail-closed por slab.
+        sobre múltiples slabs PmtpShmBus con MAC SipHash-2-4 y sin violar la cota fail-closed por slab.
         """
         arr = np.ascontiguousarray(np.asarray(vec, dtype=np.float64).ravel(), dtype=np.float64)
         if arr.size == 0 or not np.all(np.isfinite(arr)):

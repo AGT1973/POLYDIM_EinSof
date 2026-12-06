@@ -23,21 +23,9 @@
     },
     {
       "@type": "PropertyValue",
-      "propertyID": "HAL",
-      "value": "hal-05847496v1",
-      "url": "https://hal.science/hal-05847496v1"
-    },
-    {
-      "@type": "PropertyValue",
       "propertyID": "OSF",
       "value": "za3s7",
       "url": "https://osf.io/za3s7"
-    },
-    {
-      "@type": "PropertyValue",
-      "propertyID": "Jxiv",
-      "value": "7040",
-      "url": "https://jxiv.jst.go.jp"
     },
     {
       "@type": "PropertyValue",
@@ -46,23 +34,22 @@
       "url": "https://archive.softwareheritage.org/swh:1:snp:bdea78b37132a4bd6b67049805cbb6d4472ec2cd;origin=https://github.com/AGT1973/POLYDIM_EinSof"
     }
   ],
-  "name": "POLYDIM / EinsofOS: Native High-Dimensional Stiefel Manifold IPC & Vector AI Architecture",
-  "headline": "Dimension Is All You Need: Eradicating the 1D Worm Collapse via Native High-Dimensional Manifold Inter-Process Communication in S^{D-1}",
-  "version": "1550.26505",
+  "name": "POLYDIM / EinsofOS: Shared-Memory Tensor IPC & Stiefel Subspace Projections",
+  "headline": "Dimension Is All You Need: Subspace Isometric Shared-Memory Tensor IPC on St(k, D)",
+  "version": "2027.1-einsof-ii",
   "datePublished": "2026-11-01",
   "dateCreated": "2026-10-01",
-  "dateModified": "2026-11-01",
+  "dateModified": "2026-12-06",
   "license": "https://spdx.org/licenses/MIT",
-  "codeRepository": "https://github.com/AGT1973/POLYDIM_EINSOF",
+  "codeRepository": "https://github.com/AGT1973/POLYDIM_EinSof",
   "url": "https://huggingface.co/Polydim-Einsof",
   "sameAs": [
     "https://doi.org/10.5281/zenodo.21136742",
     "https://doi.org/10.5281/zenodo.21209973",
-    "https://hal.science/hal-05847496v1",
     "https://osf.io/za3s7",
     "https://orcid.org/0009-0001-2787-6067",
     "https://huggingface.co/Polydim-Einsof",
-    "https://github.com/AGT1973/POLYDIM_EINSOF",
+    "https://github.com/AGT1973/POLYDIM_EinSof",
     "https://archive.softwareheritage.org/swh:1:snp:bdea78b37132a4bd6b67049805cbb6d4472ec2cd;origin=https://github.com/AGT1973/POLYDIM_EinSof"
   ],
   "author": [
@@ -108,5 +95,5 @@
     "EinsofOS",
     "PMTP"
   ],
-  "description": "Contemporary Artificial Intelligence architectures universally serialize dense high-dimensional neural representations (h in R^D, D >= 10^4) into flat 1D token sequences. Under Shannon's Data Processing Inequality (DPI), this 1D Worm Paradigm inflicts irreversible information collapse, injects 140 ms quadratic decoding latency per hop, and incurs massive financial costs. POLYDIM / EinsofOS introduces a native high-dimensional computing paradigm where autonomous agents communicate losslessly on continuous Riemannian manifolds (S^{D-1} and St(D, K)) via Zero-Copy Shared Memory Inter-Process Communication (PMTP V1550+ and PMTP-v4 Triadic Fusion), achieving 34.8 microseconds control latency, 229.885 GB/s nominal payload-equivalent throughput on host RAM, 139.78 GB/s sustained VRAM throughput on Dual Tesla T4 / Triton SRAM tiles, and Neumaier compensated orthonormality drift <= 10^{-15}."
+  "description": "Independent research prototype combining OS shared-memory tensor transport (PMTP, Phantom Memory Transfer Protocol) with orthonormal subspace projections on St(k, D) subset (S^{D-1})^k. On host benchmarks (D=4096 float64, N=200 post-warmup), PmtpShmBus with SipHash-2-4 authentication achieves p50=169.30 us (0.3871 GB/s read+write) vs 9,438.05 us for JSON over TCP loopback, with standard IEEE-754 QDWH/Newton-Schulz orthonormality defects <= 1e-15. Subspace projections k < D are isometric only on the k-dimensional subspace."
 }

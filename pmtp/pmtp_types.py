@@ -48,7 +48,11 @@ class PmtpState(IntEnum):
 PMTP_DESTROYING_BIT = 1 << 63
 PMTP_READERS_MASK = ~PMTP_DESTROYING_BIT
 
-# Formato cabecera compacta 64B (Concurrencia Atómica Unificada 10/10):
+# Formato cabecera compacta 64B del Bus SHM Python (PmtpShmBus double-buffered):
+# NOTE ABI BOUNDARY: PmtpShmBus Python usa PmtpCompactHeader (64B) para doble-buffer + leases;
+# los kernels nativos C++20/Rust (`tools/atelier_kernel/atelier_abi.hpp` / `.rs`) usan
+# ATELIER_HEADER_64B_FORMAT (`AtelierSlabHeader`, 64B). Aunque ambos miden 64 bytes y usan
+# SipHash-2-4 sobre [0..48)+payload con palabra mutable [48..56), sus campos [4..48) difieren.
 # magic(4B I), version(2B H), dtype_id(2B H), active_slot(4B I), slab_id(4B I),
 # num_elements(8B Q), timestamp_ns(8B Q), scale(8B d), generation(4B I),
 # retired_slot0(1B ?), retired_slot1(1B ?), reserved_flags(2B H),
@@ -57,6 +61,13 @@ PMTP_READERS_MASK = ~PMTP_DESTROYING_BIT
 HEADER_COMPACT_FORMAT = "<IHHIIQQdI??HQ8s"
 HEADER_COMPACT_STRUCT = struct.Struct(HEADER_COMPACT_FORMAT)
 assert HEADER_COMPACT_STRUCT.size == HEADER_COMPACT_SIZE, f"Taille invalide: {HEADER_COMPACT_STRUCT.size}"
+
+# ABI Nativa C++20 / Rust (AtelierSlabHeader 64B en tools/atelier_kernel/atelier_abi.hpp):
+# magic(4B I), version(4B I), D(4B I), k(4B I), isometry_error(8B d), latency_us(8B d),
+# timestamp_ns(8B Q), heartbeat_ns(8B Q), sequence(8B Q), mac64(8B Q) -> Total = 64B exactos.
+ATELIER_HEADER_64B_FORMAT = "<IIIIddQQQQ"
+ATELIER_HEADER_64B_STRUCT = struct.Struct(ATELIER_HEADER_64B_FORMAT)
+assert ATELIER_HEADER_64B_STRUCT.size == HEADER_COMPACT_SIZE
 
 # Formato PolydimWireHeader 128B (Paridad C-Dart FFI @Packed(1)):
 # magic(4B I), version(2B H), flags(2B H), slab_id(16B 16s),

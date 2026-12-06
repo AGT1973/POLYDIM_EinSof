@@ -1,15 +1,41 @@
 # 📊 POLYDIM-PMTP BENCHMARK SUITE (BENCHMARKS.md)
-## Reproducible Silicon Measurements & Cross-Model Validation
+## Mediciones Empíricas Locales & Desglose de Alcance (`CLAIMS.md`)
 
-### 1. Empirical Latent State Transfer (Zero Tokens)
-**Experiment**: `run_six_decisive_proofs` (Hidden state extraction from Qwen2.5-0.5B $\to$ Procrustes Stiefel projection $\to$ TinyLlama-1.1B attention injection).
+> **Política de Honestidad Radical (Regla 1 & P-01..P-30):** Ningún benchmark compara inferencia LLM con un puntero de memoria compartida ni reporta throughput nominal por encima de la DRAM física (`229.88 GB/s` retirado — era goodput de caché L2/L3 en microbenchmark C++/Rust, ver `tests/test_cross_cpp_rust.py`). Todo payload `float64` serializado a JSON es bit-a-bit idéntico (`roundtrip = 0 bits perdidos`); la ventaja de SHM es **menor overhead de formato/CPU/copia y autenticación**, no fidelidad aritmética frente a JSON.
 
-| Metric | Traditional Text Prompt (REST / vLLM) | PMTP-CORE (Shared Memory) | Improvement / Delta |
-| :--- | :--- | :--- | :--- |
-| **Communication Tokens** | ~250 - 450 tokens / hop | **0 Tokens** | **100% Token Elimination** |
-| **Inter-Agent Latency** | 350 - 1,200 ms | **< 0.005 ms** (3.8 μs) | **> 70,000× faster** |
-| **Semantic Accuracy** | 80.0% (Text parse) | **75.0%** (15 / 20 correct) | Comparable ($p < 0.001$ vs 20% random baseline) |
-| **KV-Cache Memory Footprint** | Dynamic linear allocation | **Fixed 16 KB slab** | Zero memory fragmentation |
+---
+
+### 0. Benchmark IPC Neutral Local & Ablación Stiefel (`D = 1024..16384`, P50 / P95 / P99)
+**Script Reproducible:** [`benchmarks/benchmark_ipc_neutral.py`](benchmarks/benchmark_ipc_neutral.py)  
+**Datos Crudos:** [`benchmarks/benchmark_ipc_neutral_results.json`](benchmarks/benchmark_ipc_neutral_results.json) | [`benchmarks/benchmark_ipc_neutral_results.csv`](benchmarks/benchmark_ipc_neutral_results.csv)  
+**Entorno Medido (`2026-12-06`):** Windows 11 (`AMD64 Family 21 Model 19 Stepping 1`), Python `3.15.0`, NumPy `2.5.4`, `float64`, `warmup = 20`, `trials = 200`, throughput efectivo $2 \cdot \text{bytes} / t_{p50}$.
+
+| $D$ (`bytes`) | Método IPC | `p50` (µs) | `p95` (µs) | `p99` (µs) | Throughput efectivo R+W (GB/s) | Relación vs JSON TCP |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `4096` (`32,768 B`) | `json_tcp_loopback` | 9,438.05 | 11,708.10 | 14,313.17 | 0.0069 | 1.0× |
+| `4096` (`32,768 B`) | `pickle_bytes` | 66.85 | 131.63 | 205.62 | 0.9803 | 141.2× |
+| `4096` (`32,768 B`) | `raw_multiprocessing_shm` (sin MAC) | **14.50** | 17.50 | 38.03 | **4.5197** | **650.9×** |
+| `4096` (`32,768 B`) | `pmtp_shm_seqlock_nomac` (Python) | 117.35 | 228.73 | 434.72 | 0.5585 | 80.4× |
+| `4096` (`32,768 B`) | `pmtp_shm_mac_seqlock` (SipHash-2-4 Python) | **169.30** | 273.40 | 424.25 | 0.3871 | **55.7×** |
+| `16384` (`131,072 B`) | `json_tcp_loopback` | 36,277.70 | 42,989.98 | 65,232.32 | 0.0072 | 1.0× |
+| `16384` (`131,072 B`) | `raw_multiprocessing_shm` | **47.40** | 47.80 | 50.20 | **5.5305** | **765.4×** |
+| `16384` (`131,072 B`) | `pmtp_shm_mac_seqlock` (SipHash-2-4 Python) | **572.80** | 694.97 | 753.47 | 0.4577 | **63.3×** |
+
+**Ablación Geométrica Stiefel (`50` ensayos, matrices mal condicionadas $\kappa \approx 7.77\times 10^4 \text{–} 1.11\times 10^5$):**
+
+| Espacio | Método | `p50` (µs) | $\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_\infty$ | $\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_F$ | Nota técnica |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `St(8, 1024)` | `L2_column_norm` | 108.40 | $1.00$ | $1.43$ | No ortogonaliza columnas |
+| `St(8, 1024)` | `QR_reduced` | 386.10 | $8.88\times 10^{-16}$ | $1.01\times 10^{-15}$ | Rápida; no es el factor polar más cercano |
+| `St(8, 1024)` | `PMTP_polar_safe_v2` (QDWH) | 7,502.90 | $8.88\times 10^{-16}$ | $1.25\times 10^{-15}$ | Factor polar óptimo en Frobenius |
+| `St(16, 4096)` | `QR_reduced` vs `PMTP_polar_safe_v2` | 5,650.10 / 82,976.65 | $8.88\times 10^{-16}$ / $6.66\times 10^{-16}$ | $1.78\times 10^{-15}$ / $1.22\times 10^{-15}$ | Tradeoff costo vs proyección polar óptima |
+
+---
+
+### 1. Experimento Histórico de Inyección Latente (`run_six_decisive_proofs`) — Resultado Mixto
+**Nota de Acotamiento:** Este piloto temprano (`n=20` muestras) comparó prompts REST completos (`350-1200 ms`, inferencia de lenguaje + red) contra transporte SHM local.
+- **Exactitud Semántica:** El brazo texto obtuvo **80.0%** (`16/20`) y el brazo PMTP obtuvo **75.0%** (`15/20`, **5 puntos porcentuales inferior al texto plano**; no debe presentarse como paridad ni comparar contra `20%` aleatorio).
+- **Latencia de Transporte vs End-to-End:** La lectura de puntero local (`3.8 us`) excluye la extracción/proyección en el modelo; ver Tabla 0 para el costo desglosado neutro.
 
 ---
 
@@ -41,8 +67,8 @@ $$S = \frac{1}{1 - 0.80} = 5.0\times \quad \text{up to} \quad S = \frac{1}{1 - 0
 
 ---
 
-### 5. HumanEval+ Pilot-20 (Cerebras CS-3 Real) & Ablación de Silicio 164 Ensayos (QDWH)
-**Piloto Real Cerebras CS-3 (20 tareas congeladas):** [`benchmarks/run_pilot20_humanevalplus_abcd.py`](benchmarks/run_pilot20_humanevalplus_abcd.py)  
+### 5. HumanEval+ Pilot-20 Exploratorio (`n=20`, sin significancia estadística general) & Ablación 164 Ensayos (QDWH)
+**Piloto Exploratorio Cerebras CS-3 (`n=20` tareas, diferencia de 3 tareas entre 13/20 y 16/20 — muestra insuficiente para inferir ventaja estadística general):** [`benchmarks/run_pilot20_humanevalplus_abcd.py`](benchmarks/run_pilot20_humanevalplus_abcd.py)  
 **JSON Crudo Pilot-20:** [`benchmarks/PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json`](benchmarks/PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json)  
 **Ablación 164 Ensayos en Vivo (QDWH + SHM/memfd 0600/MAC):** [`benchmarks/humaneval_plus_ablation_164_real.py`](benchmarks/humaneval_plus_ablation_164_real.py) | [`benchmarks/humaneval_plus_ablation_164_real.json`](benchmarks/humaneval_plus_ablation_164_real.json)
 
@@ -108,7 +134,7 @@ $$S = \frac{1}{1 - 0.80} = 5.0\times \quad \text{up to} \quad S = \frac{1}{1 - 0
 
 - **Alineamiento Inter-Modelos (10 pares heterogéneos):** `noiseless_isometric` $\cos_{\min} = 1.000000000000$; ruido relativo $10\%$ $\cos_{\min} = 0.994740$ ($\cos_{\text{mean}} = 0.994897$).
 - **Cadena de 50 Saltos Heterogéneos:** Stiefel Procrustes preserva $\|\mathbf{h}_{50}\|_2 = 0.999999999999997$ (deriva $2.89 \times 10^{-15}$, $\cos = 1.000000000000000$); operador lineal sin restricción colapsa a $\|\mathbf{h}_{50}\|_2 = 1.210 \times 10^{-14}$.
-- **Integración Zero-Copy `PmtpShmBus` + DLPack + `SipHash-2-4`:** IPC `978.5 us`, error de reconstrucción máx. $1.09 \times 10^{-16}$, `0` tokens consumidos, `modifies_ai_model_weights = false`.
+- **Integración Zero-Copy `PmtpShmBus` + DLPack RO + `SipHash-2-4`:** IPC `978.5 us`, error de reconstrucción máx. $1.09 \times 10^{-16}$, `modifies_ai_model_weights = false` (`1.0` de similitud coseno en SHM es tautológica por tratarse del mismo segmento en memoria; el control plane consume descriptores de ~4–9 tokens cuando cruza chat LLM).
 
 ---
 

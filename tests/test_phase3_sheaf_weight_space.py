@@ -122,6 +122,11 @@ def test_weight_space_blocks_pickle_and_nan(tmp_path):
     with pytest.raises(ValueError, match="NaN"):
         SafetensorsWeightSpaceOps.inspect_weight_space(nan_st)
 
+    empty_st = tmp_path / "empty.safetensors"
+    st_np.save_file({"w": np.empty((0, 4), dtype=np.float64)}, str(empty_st))
+    with pytest.raises(ValueError, match="vacío"):
+        SafetensorsWeightSpaceOps.inspect_weight_space(empty_st)
+
 
 def test_weight_space_project_geodesic_blend_task_vec_and_steer(tmp_path):
     st_np = pytest.importorskip("safetensors.numpy")

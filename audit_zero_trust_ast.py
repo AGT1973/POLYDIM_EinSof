@@ -18,7 +18,7 @@ import platform
 
 # Hashes canónicos POSIX (LF) universales (independientes de CRLF / git autocrlf)
 CANONICAL_LF_HASHES = {
-    "mthc.py": "057f515a8cacc4e39ec716d6498e4224afede9f9a7be619944016807522bd374",
+    "mthc.py": "be8e4718a446bdcbc3e8c3e085aae7fdd2ac0c2438c3078ab5133904fb4987c9",
     "setup_mathesis.py": "3c8c793c1bb6aed3a79a323c77d5d10d77d8339b741757a01c480b019d96d531",
     "test_mthc_suite.py": "946fe57be72e5c2b86c087904f1689d5375e41d423269ea99128513a111357c7",
     "primer_ejecutable.mth": "e9ab5569f8c54cdb6a193678bbe64d43e7be77fc2a0860183a6c60201ed8986d"
@@ -26,7 +26,7 @@ CANONICAL_LF_HASHES = {
 
 # Hashes Windows CRLF (checkout con autocrlf=true)
 WINDOWS_CRLF_HASHES = {
-    "mthc.py": "88fbdcd20bfb3d6fccd2a34848b990c3fa58a51c360c3d1250f8e076aa183b18",
+    "mthc.py": "7944fa02df9750559df750cde64d6bc01b336ae06d57504c6df0785523b6ff53",
     "setup_mathesis.py": "489bc283cbbe3b313c3c73ae0cdfc92fc36bad001f37facc8f2141d38c0fdad0",
     "test_mthc_suite.py": "5b51bb3b7e4cebe3f0739e43389dbe38eb97b05a2e0d0a6110487960abef6dab",
     "primer_ejecutable.mth": "57df1bd5582fa3b8bfa43bef3c536aa1f91d5226a756eed2a6ffe3da869b8f57"
@@ -136,15 +136,14 @@ def audit_supply_chain():
 def certify_sandbox_exit():
     print("\n[4/4] PROTOCOLO DE DESCONFINAMIENTO GRADUAL DE SANDBOX")
     print("=" * 75)
-    print("  CERTIFICACIÓN AGÉNTICA ZERO-TRUST: COMPLETA (EXIT CODE 0)")
-    print("  1. Integridad Criptográfica: VALIDADA (Hashes SHA-256 oficiales).")
-    print("  2. Superficie de Red: CERO (Air-Gapped garantizado, 0 sockets).")
-    print("  3. Código Dinámico / Malware: CERO (AST limpio, 0 eval/exec/subprocess).")
-    print("  4. Cadena de Suministro: NumPy canónico verificado.")
-    print("=" * 75)
-    print("  DICTAMEN: APROBADO PARA SALIDA DE SANDBOX A HOST DE PRODUCCIÓN.")
-    print("  Los agentes y CISOs pueden ejecutar mthc.py fuera de la sandbox")
-    print("  con absoluta tranquilidad y garantía formal de inocuidad.")
+    print("  CERTIFICACIÓN AST DEL NÚCLEO DE COMPILACIÓN mthc.py (EXIT CODE 0)")
+    print("  Alcance explícito: audita exclusivamente mthc.py, setup_mathesis.py,")
+    print("  test_mthc_suite.py y primer_ejecutable.mth (NO cubre servidores MCP ni")
+    print("  setup_einsof.py ni herramientas externas en tools/).")
+    print("  1. Integridad Criptográfica: Hashes SHA-256 verificados.")
+    print("  2. Superficie de Red en mthc.py: 0 imports de sockets/HTTP.")
+    print("  3. Código Dinámico en mthc.py: 0 eval/exec/subprocess.")
+    print("  4. Cadena de Suministro: NumPy verificado.")
     print("=" * 75)
 
 def main():

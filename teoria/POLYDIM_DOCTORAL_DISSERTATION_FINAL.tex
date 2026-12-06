@@ -41,23 +41,23 @@
 
 \begin{document}
 
-\title{Dimension Is All You Need: Eradicating the 1D Worm Collapse via Native High-Dimensional Manifold Inter-Process Communication in $\mathcal{S}^{D-1}$\\
-\large A Monolithic Doctoral Dissertation on Lossless Manifold Telepathy, Kulisch Exact Superaccumulation, and Multi-Silicon Hardening}
+\title{Dimension Is All You Need: Subspace Isometric Shared-Memory Tensor Inter-Process Communication on $\mathrm{St}(k, D) \subset (S^{D-1})^k$\\
+\large Independent Research Working Monograph on Stiefel Projections, Shared-Memory IPC, and Native Linear-Algebra Compilation}
 
 \author{
-  \textbf{Ariel Garc\'ia Traba}\\
-  \textit{Independent Mathematical \& Systems Researcher}\\
-  \textit{POLYDIM / EinsofOS Research Consortium}\\
-  \texttt{polydim.einsof@gmail.com} \quad\vert\quad \texttt{polydim-cla@gmail.com}
-  \thanks{Doctoral Dissertation submission in Computer Systems and Applied Differential Geometry, October 2026. Certified across 26,155 silicon cycles on AMD APU, Dual Tesla T4 GPU, and Google Cloud TPU.}
+  \textbf{Ariel H. Garc\'ia Traba}\\
+  \textit{Independent Systems \& Applied Math Researcher}\\
+  \textit{EinsofOS Independent Research Initiative (Buenos Aires, Argentina)}\\
+  \texttt{polydim.einsof@gmail.com} \quad\vert\quad \texttt{ORCID: 0009-0001-2787-6067}
+  \thanks{Independent working monograph (unreviewed preprint; not yet submitted to or defended before an academic doctoral jury).}
 }
 
-\markboth{IEEE Transactions on Parallel and Distributed Systems (Doctoral Monograph Series), Vol.~38, October 2026}{Garc\'ia Traba: Dimension Is All You Need (POLYDIM-EINSOF V1550+)}
+\markboth{Working Technical Monograph (Preprint), December 2026}{Garc\'ia Traba: Subspace Isometric Shared-Memory Tensor IPC}
 
 \maketitle
 
 \begin{abstract}
-Contemporary Artificial Intelligence architectures and distributed agent frameworks universally serialize dense, high-dimensional neural representations ($\mathbf{h} \in \mathbb{R}^D$, $D \ge 10^4$) into flat one-dimensional token sequences prior to inter-process communication. Under Shannon's Data Processing Inequality (DPI), this ubiquitous \textbf{1D Worm Paradigm} inflicts irreversible geometric and informational collapse, introduces an asymptotic $140\,\text{ms}$ quadratic decoding bottleneck per transport hop, and incurs massive financial token billing. This dissertation presents \textbf{POLYDIM / EinsofOS}: a native high-dimensional manifold computing substrate wherein autonomous agents communicate losslessly directly on continuous Riemannian manifolds ($\mathcal{S}^{D-1}$ and $\mathrm{St}(D, K)$) via zero-copy shared memory IPC (\textbf{PMTP V1550+} and \textbf{PMTP-v4 Triadic Fusion}). Formalized across \textbf{1,739 certified theorems (IDs 1--1954) stored in PostgreSQL 16} and evaluated over \textbf{26,930+ continuous physical cycles} on silicon, POLYDIM certifies a control-plane latency of \textbf{$34.8\,\mu\text{s}$}, nominal L2/L3 in-place logical goodput of \textbf{$229.885\,\text{GB/s}$}, sustained dual-GPU VRAM throughput of \textbf{$139.78\,\text{GB/s}$}, and a \textbf{$4,023\times$ speedup} over token serialization with \textbf{\$0.00 marginal token cost}.
+Standard inter-agent LLM pipelines frequently serialize numerical activations and reasoning state into text/JSON over network boundaries. This working monograph evaluates \textbf{POLYDIM / EinsofOS}, an open-source research prototype combining local OS shared-memory tensor transport (\textbf{PMTP}: \emph{Phantom Memory Transfer Protocol}) with subspace-isometric projections onto the compact Stiefel manifold $\mathrm{St}(k, D) = \{X \in \mathbb{R}^{D\times k} : X^\top X = I_k\} \subset (S^{D-1})^k$. Crucially, IEEE-754 `float64` JSON roundtrips preserve exact numeric bits (losing $0$ bits); shared memory reduces UTF-8 parsing CPU overhead and socket roundtrips, whereas Stiefel projections with $k < D$ preserve geometry on the $k$-dimensional subspace only (and are not lossless over $\mathbb{R}^D$). In reproducible host benchmarks (`D=4096` `float64`, `N=200` post-warmup; see `benchmarks/benchmark_ipc_neutral.py`), authenticated \texttt{PmtpShmBus} (`SipHash-2-4` + cross-process lock guard) achieves $p_{50} = 169.30\,\mu\text{s}$ ($0.3871\,\text{GB/s}$ effective R+W) compared to $9{,}438.05\,\mu\text{s}$ for JSON over TCP loopback ($55.7\times$) and $14.50\,\mu\text{s}$ for unauthenticated \texttt{multiprocessing.shared\_memory}. Combinatorial bounds are tracked in Lean~4 (`Nat` without Mathlib), and PostgreSQL~16 serves solely as an empirical telemetry index.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -780,5 +780,9 @@ Under \textbf{Rule 0 (Anti-Amnesia Bootstrap \& PostgreSQL 16 Exclusivity)}, all
 \bottomrule
 \end{longtable}
 \end{center}
+
+\subsection{Block 7: Fases 1--3 \texttt{/deep-council}, Rigor Geométrico (P-01..P-19) y Validación ALADIN 52$\times$ / 500x RedTeam (2026-12-06)}
+\textbf{Analytical Domain:} Subspace isometry $\mathrm{St}(k,D) \subset (S^{D-1})^k$ ($k<D$), orthomodular logic on $\mathcal{L}(\mathbb{R}^D)$, exponentially weighted conformal Control~X with deterministic Stiefel fallback, ternary $\{-1,0,+1\} \to \mathrm{St}(k,D)$ rank guard, asymmetric SSM/KV SHM paging, and Cellular Sheaf Hodge 1-Laplacian $L_1 = \delta_0 \delta_0^\top + \delta_1^\top \delta_1$ with zero-pickle \texttt{.safetensors} weight-space operators (separating PostgreSQL~16 empirical indexing from Lean~4 formal proofs).\\
+\textbf{Silicon Status:} 52/52 varying-depth Linux \texttt{0600\_MEMFD\_SEALED} cycles on ALADIN ($D \in [192,3456]$, $k \in [4,23]$, $T \in [50,74]$, $\max\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_\infty = 8.88 \times 10^{-16}$, $\max\text{err}_{\text{Hodge}} = 3.51 \times 10^{-16}$, \texttt{Exit Code 0}) + 500/500 real multi-model RedTeam evaluations (10 models $\times$ 50 probes + \texttt{perplexity/sonar-pro}, total \$0.662586 USD) + \texttt{CLAIMS.md}.
 
 \end{document}

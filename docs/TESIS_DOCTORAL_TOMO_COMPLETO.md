@@ -1,22 +1,19 @@
-# OPTIMIZACIÓN RIEMANNIANA EN VARIEDADES DE STIEFEL, TRANSPORTE INTER-PROCESO EN MEMORIA COMPARTIDA Y COMPILACIÓN VARIACIONAL EN PROCESADORES CUÁNTICOS SUPERCONDUCTORES
+# MONOGRAFÍA TÉCNICA DE INVESTIGACIÓN INDEPENDIENTE: OPTIMIZACIÓN EN VARIEDADES DE STIEFEL, TRANSPORTE INTER-PROCESO EN MEMORIA COMPARTIDA Y EXPERIMENTOS EN HARDWARE CUÁNTICO
 
-**Tesis Doctoral presentada para optar al grado académico de Doctor en Ciencias de la Computación y Matemática Aplicada**
+**Estado del documento:** Monografía de trabajo e investigación independiente (preprint auto-archivado; **sin defensa ni tribunal universitario asignado ni revisión por pares externa**)
 
-**Autor:** Ariel García Traba  
-**Afiliación:** Investigador Principal, Proyecto POLYDIM-EINSOF — Grupo de Geometría Computacional y Sistemas de Silicio  
-**Lugar y Fecha:** Buenos Aires, República Argentina — Noviembre de 2026  
-**Jurado Evaluador Institucional:** *[Espacio reservado para la designación oficial del Tribunal Académico por parte de la Comisión de Doctorado / Secretaría de Posgrado]*  
-**Auditoría Técnica Pre-Defensa:** Sometida a escrutinio adversarial independiente de código, matemática y física cuántica (véase Capítulo 7 y Apéndice A).
+**Autor:** Ariel H. García Traba (`ORCID: 0009-0001-2787-6067`)  
+**Afiliación:** EinsofOS Independent Research Initiative — Buenos Aires, República Argentina  
+**Fecha de revisión:** Diciembre de 2026  
+**Libro de afirmaciones y datos crudos:** Ver [`CLAIMS.md`](../CLAIMS.md) y [`BENCHMARKS.md`](../BENCHMARKS.md) (incluye benchmark IPC neutral `benchmark_ipc_neutral.py` y límites negativos).
 
 ***
 
-## DECLARACIÓN FORMAL DE MODALIDAD INSTITUCIONAL Y AUTONOMÍA DOCUMENTAL
+## NOTA DE ALCANCE Y HONESTIDAD EMPÍRICA
 
-La presente disertación doctoral se presenta bajo la **Modalidad Monográfica Tradicional Autónoma (Tomo Completo de Investigación)**, en estricto cumplimiento de los reglamentos vigentes de estudios de posgrado del sistema universitario argentino (UBA, UNLP, UNC, UTN y lineamientos CONICET):
-
-1. **Autonomía Científica Integral:** Este volumen constituye una obra monográfica íntegra, autocontenida y verificable de manera independiente. Incluye la formulación axiomática de las hipótesis, las demostraciones algebraicas y numéricas completas paso a paso, la especificación binaria a nivel de registro del protocolo de memoria compartida (`PmtpShmBus` v2.1) y del compilador nativo (`Mathesis MTHC` v1.4), así como las trazas empíricas de ejecución en silicio clásico y cuántico con código de retorno verificado (`Exit Code 0`).
-2. **Admisibilidad Administrativa Autónoma:** Al estructurarse como monografía doctoral completa y no como compendio condicionado de artículos externos, la admisibilidad formal del expediente ante Mesa de Entradas no depende de plazos editoriales de terceros ni de asignaciones previas de identificadores DOI externos.
-3. **Difusión Científica Complementaria:** De manera complementaria y sujeta a autorización expresa del autor, la síntesis experimental cuántica ha sido preparada como manuscrito técnico para *IEEE Transactions on Quantum Engineering* y paquete de preservación abierta para **Zenodo / CERN**.
+1. **Autonomía y Ausencia de Revisión por Pares:** Este manuscrito recoge el diseño arquitectónico y las pruebas de un prototipo personal. Los depósitos en Zenodo y OSF son archivos de acceso abierto sin revisión por pares externa, y PostgreSQL 16 funciona exclusivamente como base de datos de telemetría local (no como asistente de pruebas).
+2. **Acotaciones Matemáticas (`CLAIMS.md`):** $\mathrm{St}(k, D) \subset (S^{D-1})^k$ coincide con $S^{D-1}$ únicamente cuando $k=1$. Las proyecciones $k < D$ preservan geometría solo en el subespacio de dimensión $k$ (no son *lossless* sobre $\mathbb{R}^D$), y el roundtrip JSON de `float64` conserva todos los bits aritméticos (su costo es tamaño de carga y parseo CPU, no pérdida numérica).
+3. **Separación Clásico vs. Cuántico:** Los experimentos ejecutados en hardware IBM Quantum (`ibm_kingston`, `ibm_marrakesh`, etc.) evalúan circuitos y mitigación TREX/PSD en QPU de forma independiente al bus clásico `PmtpShmBus` y no validan el protocolo de memoria compartida.
 
 ***
 
@@ -1404,3 +1401,13 @@ Formalizado en [`teoria/TEOREMA_35_IDEOGRAMA_LOGICO_ORTOMODULAR_MATHESIS.md`](..
 1. **Lógica Proyectiva Sin Texto 1D:** Mapea el ideograma lógico ($\neg, \land, \lor, \rightarrow, \vdash, \bot$) a operadores continuos sobre $\mathrm{Gr}(k,D) = \mathrm{St}(k,D)/O(k)$, incluyendo implicación no-distributiva de Sasaki $A \to_S B = \mathbf{P}_A^\perp(\mathbf{x}) + \langle \mathbf{a}, \mathbf{b}\rangle \mathbf{P}_A(\mathbf{x})$ y negación ortocomplementaria con guarda anti-polvo IEEE-754 ($\|\mathbf{r}\|_2^2 > 10^{-26}$).
 2. **Endurecimiento de `mthc.py`:** Unifica `E:\SUITE\mthc.py` y `E:\MATHESIS\mthc.py` con soporte `ALPHA`/`GAMMA` ponderado en `DIALECTIC_LYAPUNOV`, `REPEAT=N` en $O(1)$ (`< 16 KB`), `--batch` y parsing compatible con delimitador espacio o `|`.
 3. **Convergencia SOTA ALADIN & Hitos Gandalf (03/12/2026):** Sincronizado con `DVM` (tensor bytecode VM), métricas de submersión riemanniana en Grassmann, polarización Haar–Stiefel (`Zenodo 24801450`), `einsof_mvm_lab` (`qwen3:1.7b` + Ghost SHM `0.716 ms`, `4/4` pytest), `mathesis_bio_bridge` (`7/7` pytest), Jxiv `7506` y SSRN `7742598`.
+
+
+---
+
+## Anexo Teorema 36 (2026-12-06): Control Conformal Ponderado, Frontera Ternaria-Stiefel, Paginación Asimétrica y Sheaf/Hodge 1-Laplacian
+
+Consolidado en [`teoria/TEOREMA_36_FASE2_FASE3_CONFORMAL_TERNARIO_PAGING_SHEAF.md`](../teoria/TEOREMA_36_FASE2_FASE3_CONFORMAL_TERNARIO_PAGING_SHEAF.md) y el libro reproducible [`CLAIMS.md`](../CLAIMS.md) tras la auditoría de coherencia (`2026-12-06`, ítems P-01..P-19):
+1. **Aclaración Geométrica y Formal:** $\mathrm{St}(k, D) \subset (S^{D-1})^k$ (producto de $k$ esferas para $k>1$); toda proyección con $k < D$ es isométrica sobre su subespacio de dimensión $k$ (no *lossless* sobre $\mathbb{R}^D$); los defectos de ortonormalidad FP64 ($\le 8.88\times 10^{-16}$) refieren a $\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_\infty$ sobre hardware convencional; y PostgreSQL 16 actúa como registro empírico mientras la verificación deductiva corresponde exclusivamente a Lean 4 (`.lean`).
+2. **Fases 2 y 3 `/deep-council` en Silicio:** `WeightedConformalControlX`, `TernaryStiefelBridge` ($\{-1,0,+1\} \to \mathrm{St}(k,D)$ con guarda de rango y anti-polvo $>10^{-26}$), `PmtpAsymmetricPager` (`SSM_RECURRENT` *in-place* vs `KV_APPEND` LRU zeroizado), `CellularSheafRouter` ($L_1 = \delta_0 \delta_0^\top + \delta_1^\top \delta_1$) y `SafetensorsWeightSpaceOps` (cero pickle, veto `size=0`/`NaN`).
+3. **Validación Empírica Completa:** `52/52` ciclos reales con profundidad variable en ALADIN (`D=192..3456`, `k=4..23`, `T=50..74`, `0600_MEMFD_SEALED`, `Exit Code 0`) y `500/500` evaluaciones reales RedTeam/Turing (`50` agentes $\times$ `10` modelos `/deep-council` + `perplexity/sonar-pro`, costo `$0.662586 USD`), más convergencia SOTA 2026 verificada (`arXiv:2612.03409v1`, `2611.28363v1`, `2610.40991v1`, `2606.15953v3`, `2606.18114v1`, `2605.22416v1`).

@@ -69,6 +69,8 @@ class SafetensorsWeightSpaceOps:
         if not tensors:
             raise ValueError(f"Checkpoint .safetensors vacío: {safe_path}")
         for name, arr in tensors.items():
+            if arr.size == 0:
+                raise ValueError(f"Fail-closed: tensor '{name}' en {safe_path.name} está vacío (size=0)")
             if not bool(np.all(np.isfinite(arr))):
                 raise ValueError(f"Fail-closed: tensor '{name}' en {safe_path.name} contiene NaN/Inf")
         return {k: np.array(v, copy=True) for k, v in tensors.items()}

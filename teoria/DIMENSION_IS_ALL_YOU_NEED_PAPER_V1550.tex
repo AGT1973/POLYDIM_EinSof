@@ -11,9 +11,9 @@
 
 \geometry{margin=1in}
 
-\title{\textbf{Dimension Is All You Need: Eradicating the 1D Worm Collapse via Native High-Dimensional Manifold Inter-Process Communication in $S^{D-1}$}\\\large Kernel Series 1550 (Master Edition V1550+ / Build V26155 Frozen)}
-\author{\textbf{Ariel García Traba}\\Independent Mathematical \& Systems Researcher\\Consortium: POLYDIM / EinsofOS Research Initiative\\\texttt{polydim.einsof@gmail.com} \quad\vert\quad \texttt{polydim-cla@gmail.com}}
-\date{October 2026 --- Master Edition V1550 (1,592 SOTA Theorems in PostgreSQL 16)}
+\title{\textbf{Dimension Is All You Need: Subspace Isometric Shared-Memory Tensor Inter-Process Communication on $\mathrm{St}(k, D) \subset (S^{D-1})^k$}\\\large Technical Working Monograph V1550+ (Independent Research Preprint)}
+\author{\textbf{Ariel H. Garc\'ia Traba}\\Independent Systems \& Applied Math Researcher\\EinsofOS Independent Research Initiative (ORCID: 0009-0001-2787-6067)\\\texttt{polydim.einsof@gmail.com}}
+\date{December 2026 --- Reconciled Working Preprint (`CLAIMS.md`)}
 
 \newtheorem{theorem}{Theorem}
 \newtheorem{definition}{Definition}
@@ -24,7 +24,7 @@
 \maketitle
 
 \begin{abstract}
-Contemporary Artificial Intelligence architectures universally serialize dense high-dimensional neural representations ($\mathbf{h} \in \mathbb{R}^D$, $D \ge 10^4$) into flat 1D token sequences. Under Shannon's Data Processing Inequality (DPI), this 1D Worm Paradigm inflicts irreversible information collapse, injects $140\,\text{ms}$ quadratic decoding latency per hop, and incurs massive financial costs. We introduce \textbf{POLYDIM / EinsofOS}: a native high-dimensional computing paradigm where autonomous agents communicate losslessly on continuous Riemannian manifolds ($S^{D-1}$ and $\mathrm{St}(D, K)$) via Zero-Copy Shared Memory Inter-Process Communication (\textbf{PMTP V1550+} and \textbf{PMTP-v4 Triadic Fusion}). Across \textbf{1,592 SOTA theorems certified in PostgreSQL 16} and \textbf{26,155+ continuous physical cycles} on host silicon, POLYDIM certifies a data-path control latency of \textbf{$34.8\,\mu\text{s}$} ($229.885\,\text{GB/s}$ nominal payload-equivalent throughput on host RAM, $139.78\,\text{GB/s}$ sustained VRAM throughput on Dual Tesla T4 / Triton SRAM tiles), achieving a \textbf{$4,023\times$ speedup} over text tokenization with \textbf{\$0.00 marginal token cost}.
+Standard inter-agent LLM pipelines frequently serialize numerical activations and reasoning state into text/JSON over network boundaries. We present \textbf{POLYDIM / EinsofOS}, an open-source research prototype combining local OS shared-memory tensor transport (\textbf{PMTP}: \emph{Phantom Memory Transfer Protocol}) with subspace-isometric projections onto the Stiefel manifold $\mathrm{St}(k, D) = \{X \in \mathbb{R}^{D\times k} : X^\top X = I_k\} \subset (S^{D-1})^k$. Crucially, while IEEE-754 `float64` JSON roundtrips preserve exact numeric bits, shared memory eliminates repeated UTF-8 parsing and socket allocation overhead, whereas Stiefel projections with $k < D$ preserve Euclidean geometry on the $k$-dimensional subspace only (and are not lossless over $\mathbb{R}^D$). In local reproducible host benchmarks (`D=4096` `float64`, `N=200` post-warmup; see `benchmarks/benchmark_ipc_neutral.py`), authenticated \texttt{PmtpShmBus} (`SipHash-2-4` + cross-process lock guard) achieves $p_{50} = 169.30\,\mu\text{s}$ ($0.3871\,\text{GB/s}$ effective R+W) compared to $9{,}438.05\,\mu\text{s}$ for JSON over TCP loopback ($55.7\times$) and $14.50\,\mu\text{s}$ for unauthenticated \texttt{multiprocessing.shared\_memory}, while IEEE-754 QDWH/Newton--Schulz polar retractions yield standard machine-precision orthonormality residuals $\|W^\top W - I_k\|_\infty \le 10^{-15}$. Formal combinatorial signatures live in Lean~4 (`Nat` without Mathlib), and PostgreSQL~16 acts strictly as an empirical telemetry store.
 \end{abstract}
 
 \section{Introduction \& The 1D Worm Paradox}
@@ -153,6 +153,11 @@ Recent developments independently ratify POLYDIM's core thesis:
     \item \textbf{Disaggregated Serving \& Latent State Density (vLLM \& Mooncake):} While Mooncake optimizes cross-node disaggregated serving by streaming exact, uncompressed KV-caches ($\mathcal{O}(N L d)$) across RDMA ($142.25\,\text{GB/s}$), PMTP achieves high semantic density by projecting states onto Stiefel coordinates ($\mathcal{O}(K D)$) transferred in $34.8\,\mu\text{s}$ over host-local shared memory. Mooncake validates the non-symbolic tensorial transfer paradigm, while PMTP introduces subspace compression at the expense of projection computation.
     \item \textbf{Submanifold Geometric Measure Theory (Federer Reach $\tau_{\mathcal{M}}$):} Rigorous rate-distortion on curved submanifolds proves that while asymptotic rates scale with intrinsic dimension $d_{\text{int}}$, the Federer reach $\tau_{\mathcal{M}}$ bounds the onset of topological collapse and holonomy destruction under discrete Voronoi quantization.
 \end{enumerate}
+
+\section{Phases 2--3 Extensions \& Reproducibility Scoping (Theorem 36, Dec. 2026)}
+\label{sec:theorem36_v1550}
+To align formal claims with strict numerical and empirical auditing (\texttt{CLAIMS.md}), we explicitly distinguish: (i) $\mathrm{St}(D, K) \subset (S^{D-1})^K$ for $K > 1$; (ii) subspace isometry over the $K$-dimensional column span for $K < D$ (not full-space lossless transport); (iii) entrywise max-norm $\|\mathbf{W}^T \mathbf{W} - \mathbf{I}_K\|_\infty$ in FP64 ($u \approx 1.11 \times 10^{-16}$); and (iv) empirical telemetry indexing in PostgreSQL~16 versus formal proof checking in Lean~4 (\texttt{.lean}).
+Implemented and verified in double silicon (\texttt{Win64} \texttt{pytest} \texttt{39 passed, 1 skipped} + \texttt{52/52} varying-depth Linux \texttt{0600\_MEMFD\_SEALED} cycles on ALADIN with $D \in [192,3456]$, $K \in [4,23]$, $T \in [50,74]$, $\max\|\mathbf{W}^T\mathbf{W}-\mathbf{I}_K\|_\infty = 8.88 \times 10^{-16}$, and 500 real RedTeam probes across 10 models): weighted conformal Control~X with deterministic Gate~1/2 fallback (\texttt{pmtp\_conformal\_control.py}), multiplier-free ternary $\{-1,0,+1\} \to \mathrm{St}(K,D)$ with rank-collapse guard (\texttt{pmtp\_ternary\_stiefel.py}), asymmetric pinned-SSM vs.\ LRU-KV SHM paging (\texttt{pmtp\_asymmetric\_paging.py}), and cellular-sheaf Hodge 1-Laplacian routing + zero-pickle \texttt{.safetensors} weight-space operators (\texttt{pmtp\_sheaf\_hodge.py}, \texttt{pmtp\_weight\_space.py}).
 
 \section{Conclusion}
 \label{sec:conclusion}

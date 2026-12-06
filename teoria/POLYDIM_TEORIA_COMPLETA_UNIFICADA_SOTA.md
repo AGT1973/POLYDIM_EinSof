@@ -3709,3 +3709,16 @@ Nodo Aladín Debian 13 (GCC 14.2 x86_64, 8 pruebas de seguridad adversarial):
 ALADIN_SILICON_TUPLE: (Exit Code: 0, Latency: 1.39 ms, RAM: 0.17 MB, Checks: 8/8 passed)
 ```
 
+---
+
+## Anexo Teorema 36 (2026-12-06): Control Conformal Ponderado, Frontera Ternaria $\{-1,0,+1\} \to \mathrm{St}(k,D)$, Paginación Asimétrica SHM y Sheaf/Hodge 1-Laplacian
+
+Formalizado en [`TEOREMA_36_FASE2_FASE3_CONFORMAL_TERNARIO_PAGING_SHEAF.md`](TEOREMA_36_FASE2_FASE3_CONFORMAL_TERNARIO_PAGING_SHEAF.md) y auditado en [`CLAIMS.md`](../CLAIMS.md) (incorporando las correcciones de rigor P-01 a P-19):
+1. **Precisiones de Variedad y Norma:** $\mathrm{St}(k, D) \subset (S^{D-1})^k$ (producto de $k$ esferas para $k>1$); las proyecciones $k < D$ son **isométricas sobre el subespacio de dimensión $k$** (no *lossless* en $\mathbb{R}^D$); el defecto $\|\mathbf{W}^\top \mathbf{W} - \mathbf{I}_k\|_\infty \le 10^{-15}$ se reporta explícitamente sobre $(D, k)$ en FP64; PostgreSQL 16 indexa métricas y registros, reservando la prueba deductiva a archivos `.lean` de Lean 4.
+2. **Primitivas Verificadas (Fases 2 y 3 `/deep-council`):**
+   - [`pmtp/pmtp_conformal_control.py`](../pmtp/pmtp_conformal_control.py): `WeightedConformalControlX` con decaimiento exponencial $\rho$ y caída determinista obligatoria a `PmtpAdmissibilityGate` (`Gate 1/2` nunca anulables por estadística).
+   - [`pmtp/pmtp_ternary_stiefel.py`](../pmtp/pmtp_ternary_stiefel.py): `TernaryStiefelBridge` (empaquetado 2-bit/trit, *matmul* libre de multiplicadores, guarda anti-polvo IEEE-754 $> 10^{-26}$ y rechazo *fail-closed* `REJECTED_RANK_COLLAPSE`).
+   - [`pmtp/pmtp_asymmetric_paging.py`](../pmtp/pmtp_asymmetric_paging.py): `PmtpAsymmetricPager` sobre `PmtpShmBus` (`SSM_RECURRENT` *in-place* pineado vs `KV_APPEND` LRU con zeroización SHM y SipHash-2-4 MAC).
+   - [`pmtp/pmtp_sheaf_hodge.py`](../pmtp/pmtp_sheaf_hodge.py) y [`pmtp/pmtp_weight_space.py`](../pmtp/pmtp_weight_space.py): `CellularSheafRouter` ($L_0$, $L_1 = \delta_0 \delta_0^\top + \delta_1^\top \delta_1$, detección de obstrucción $H^1 \neq 0$, escisión de submersión) y `SafetensorsWeightSpaceOps` (cero pickle, veto `size=0`/`NaN`, mezcla geodésica Procrustes $O(k)$).
+3. **Verificación Empírica Real (`2026-12-06`):** `52/52` ciclos en ALADIN (`192.168.100.21`, `0600_MEMFD_SEALED`) variando $(D \in [192, 3456], k \in [4, 23], T \in [50, 74])$ con `Exit Code 0` ($\max\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_\infty = 8.88\times 10^{-16}$, $\max\text{err}_{\text{Hodge}} = 3.51\times 10^{-16}$); `500/500` evaluaciones reales Turing/RedTeam (`50` agentes $\times$ `10` modelos `/deep-council` vía `/ghost` Helena 4-bit + `/whisper`, costo total `$0.662586 USD` incl. `perplexity/sonar-pro`); y suite `pytest` (`39 passed, 1 skipped` Win64; `5/5 PASS` ALADIN Linux).
+

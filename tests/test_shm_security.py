@@ -251,3 +251,71 @@ def test_sabios_non_human_primitives_swhs_hfct_cwgb():
     cwgb = msb.karcher_cwgb_barycenter([v1, v2, v3], weights=[0.5, 0.3, 0.2])
     assert cwgb["isometry_defect"] <= 1e-15
     assert cwgb["tokens_consumed"] == 0
+
+
+def _mp_child_reader(conn_desc: str, dim: int, auth_key: bytes, out_q) -> None:
+    try:
+        consumer = PmtpShmBus(prefix="t_mp_child", max_slabs=4, max_dim=dim, auth_key=auth_key)
+        try:
+            arr = consumer.read_tensor(conn_desc, verify_stiefel=True, verify_mac=True)
+            out_q.put(("OK", float(np.linalg.norm(arr)), arr[:4].tolist()))
+        finally:
+            consumer.cleanup()
+    except Exception as exc:
+        out_q.put(("ERR", repr(exc), []))
+
+
+def test_cross_process_attach_watchdog_protection_and_idempotent_dlpack_lease():
+    import gc
+    import multiprocessing as mp
+
+    auth_key = b"shared_multiprocess_test_key_2026"
+    bus = PmtpShmBus(prefix="t_sec_mp", max_slabs=4, max_dim=256, lease_ttl_seconds=0.05, lease_timeout_ms=50, auth_key=auth_key)
+    try:
+        v = _unit_vec(dim=128, seed=77)
+        desc = bus.publish_tensor(v)
+        conn_desc = bus.get_connection_descriptor(desc)
+        assert conn_desc.startswith("PMTP://")
+        sid = int(desc.split("_")[2])
+
+        # 1. H-04: Salir de `with` + GC no debe liberar dos veces el reader lease
+        with bus.get_zero_copy_dlpack_tensor(sid, verify_mac=True) as leased:
+            consumed = np.from_dlpack(leased)
+            assert not consumed.flags.writeable
+            assert np.allclose(consumed, v, atol=1e-15)
+        del leased
+        gc.collect()
+        hdr_after = bus.read_header(sid)
+        assert (hdr_after.state_and_readers & 0x7FFFFFFFFFFFFFFF) == 0
+
+        # 2. H-02 & H-03: Watchdog / reaper no destruyen slabs con lector activo aunque venza el TTL
+        held = bus.get_zero_copy_dlpack_tensor(sid, verify_mac=True)
+        try:
+            import time as _t
+            _t.sleep(0.08)
+            bus._watchdog_gc()
+            reaped = bus.reap_expired_leases()
+            assert reaped == 0
+            assert not bus.slabs[sid].get("released", False)
+        finally:
+            held.release_and_verify()
+
+        # 3. H-05: Un proceso OS separado (spawn) adjunta y verifica SipHash-2-4 (usar bus TTL=15s por latencia de arranque spawn Win32)
+        bus_mp = PmtpShmBus(prefix="t_sec_spawn", max_slabs=4, max_dim=256, lease_ttl_seconds=15.0, lease_timeout_ms=15000, auth_key=auth_key)
+        try:
+            desc_mp = bus_mp.publish_tensor(v)
+            conn_mp = bus_mp.get_connection_descriptor(desc_mp)
+            ctx = mp.get_context("spawn")
+            q = ctx.Queue()
+            p = ctx.Process(target=_mp_child_reader, args=(conn_mp, 256, auth_key, q))
+            p.start()
+            p.join(timeout=20)
+            assert p.exitcode == 0
+            status, norm_val, head = q.get(timeout=5)
+            assert status == "OK", norm_val
+            assert abs(norm_val - 1.0) < 1e-12
+            assert np.allclose(head, v[:4], atol=1e-12)
+        finally:
+            bus_mp.cleanup()
+    finally:
+        bus.cleanup()

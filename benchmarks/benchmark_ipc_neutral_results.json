@@ -1,0 +1,257 @@
+{
+  "timestamp": "2026-12-06T15:48:56",
+  "environment": {
+    "platform": "Windows-11-10.0.22621-SP0",
+    "processor": "AMD64 Family 21 Model 19 Stepping 1, AuthenticAMD",
+    "python": "3.15.0",
+    "numpy": "2.5.4",
+    "dtype": "float64",
+    "warmup": 20,
+    "trials": 200
+  },
+  "ipc_benchmarks": {
+    "1024": {
+      "payload_bytes": 8192,
+      "methods": {
+        "json_tcp_loopback": {
+          "n": 200,
+          "p50_us": 2622.95,
+          "p95_us": 2940.26,
+          "p99_us": 3240.0,
+          "mean_us": 2667.44,
+          "min_us": 2431.4,
+          "max_us": 5214.0,
+          "eff_rw_gbps_p50": 0.0062
+        },
+        "pickle_bytes": {
+          "n": 200,
+          "p50_us": 51.0,
+          "p95_us": 83.32,
+          "p99_us": 181.61,
+          "mean_us": 56.8,
+          "min_us": 43.4,
+          "max_us": 337.4,
+          "eff_rw_gbps_p50": 0.3213
+        },
+        "raw_multiprocessing_shm": {
+          "n": 200,
+          "p50_us": 5.5,
+          "p95_us": 6.5,
+          "p99_us": 6.8,
+          "mean_us": 5.67,
+          "min_us": 5.4,
+          "max_us": 6.9,
+          "eff_rw_gbps_p50": 2.9789
+        },
+        "pmtp_shm_seqlock_nomac": {
+          "n": 200,
+          "p50_us": 83.85,
+          "p95_us": 104.75,
+          "p99_us": 191.18,
+          "mean_us": 103.14,
+          "min_us": 74.8,
+          "max_us": 3077.4,
+          "eff_rw_gbps_p50": 0.1954
+        },
+        "pmtp_shm_mac_seqlock": {
+          "n": 200,
+          "p50_us": 108.45,
+          "p95_us": 187.72,
+          "p99_us": 255.97,
+          "mean_us": 120.89,
+          "min_us": 95.7,
+          "max_us": 737.5,
+          "eff_rw_gbps_p50": 0.1511
+        }
+      }
+    },
+    "4096": {
+      "payload_bytes": 32768,
+      "methods": {
+        "json_tcp_loopback": {
+          "n": 200,
+          "p50_us": 9438.05,
+          "p95_us": 11708.1,
+          "p99_us": 14313.17,
+          "mean_us": 9726.54,
+          "min_us": 8514.7,
+          "max_us": 14862.6,
+          "eff_rw_gbps_p50": 0.0069
+        },
+        "pickle_bytes": {
+          "n": 200,
+          "p50_us": 66.85,
+          "p95_us": 131.63,
+          "p99_us": 205.62,
+          "mean_us": 74.28,
+          "min_us": 52.5,
+          "max_us": 260.1,
+          "eff_rw_gbps_p50": 0.9803
+        },
+        "raw_multiprocessing_shm": {
+          "n": 200,
+          "p50_us": 14.5,
+          "p95_us": 17.5,
+          "p99_us": 38.03,
+          "mean_us": 15.96,
+          "min_us": 13.6,
+          "max_us": 125.8,
+          "eff_rw_gbps_p50": 4.5197
+        },
+        "pmtp_shm_seqlock_nomac": {
+          "n": 200,
+          "p50_us": 117.35,
+          "p95_us": 228.73,
+          "p99_us": 434.72,
+          "mean_us": 138.6,
+          "min_us": 109.8,
+          "max_us": 446.5,
+          "eff_rw_gbps_p50": 0.5585
+        },
+        "pmtp_shm_mac_seqlock": {
+          "n": 200,
+          "p50_us": 169.3,
+          "p95_us": 273.4,
+          "p99_us": 424.25,
+          "mean_us": 192.23,
+          "min_us": 154.6,
+          "max_us": 1352.0,
+          "eff_rw_gbps_p50": 0.3871
+        }
+      }
+    },
+    "16384": {
+      "payload_bytes": 131072,
+      "methods": {
+        "json_tcp_loopback": {
+          "n": 200,
+          "p50_us": 36277.7,
+          "p95_us": 42989.98,
+          "p99_us": 65232.32,
+          "mean_us": 37786.35,
+          "min_us": 32943.3,
+          "max_us": 127578.3,
+          "eff_rw_gbps_p50": 0.0072
+        },
+        "pickle_bytes": {
+          "n": 200,
+          "p50_us": 142.2,
+          "p95_us": 216.43,
+          "p99_us": 237.22,
+          "mean_us": 149.37,
+          "min_us": 98.5,
+          "max_us": 288.9,
+          "eff_rw_gbps_p50": 1.8435
+        },
+        "raw_multiprocessing_shm": {
+          "n": 200,
+          "p50_us": 47.4,
+          "p95_us": 47.8,
+          "p99_us": 50.2,
+          "mean_us": 47.54,
+          "min_us": 47.1,
+          "max_us": 50.5,
+          "eff_rw_gbps_p50": 5.5305
+        },
+        "pmtp_shm_seqlock_nomac": {
+          "n": 200,
+          "p50_us": 341.3,
+          "p95_us": 463.96,
+          "p99_us": 543.14,
+          "mean_us": 356.05,
+          "min_us": 297.6,
+          "max_us": 685.1,
+          "eff_rw_gbps_p50": 0.7681
+        },
+        "pmtp_shm_mac_seqlock": {
+          "n": 200,
+          "p50_us": 572.8,
+          "p95_us": 694.97,
+          "p99_us": 753.47,
+          "mean_us": 561.65,
+          "min_us": 439.4,
+          "max_us": 894.6,
+          "eff_rw_gbps_p50": 0.4577
+        }
+      }
+    }
+  },
+  "stiefel_ablations": {
+    "St(8,1024)": {
+      "L2_column_norm": {
+        "n": 50,
+        "p50_us": 108.4,
+        "p95_us": 129.54,
+        "p99_us": 152.55,
+        "mean_us": 111.09,
+        "min_us": 105.0,
+        "max_us": 164.9,
+        "eff_rw_gbps_p50": 1.2092,
+        "err_linf": 0.9999999945416207,
+        "err_fro": 1.427289734975278
+      },
+      "QR_reduced": {
+        "n": 50,
+        "p50_us": 386.1,
+        "p95_us": 1971.66,
+        "p99_us": 6886.98,
+        "mean_us": 704.03,
+        "min_us": 317.2,
+        "max_us": 10220.6,
+        "eff_rw_gbps_p50": 0.3395,
+        "err_linf": 8.881784197001252e-16,
+        "err_fro": 1.010879732624431e-15
+      },
+      "PMTP_polar_safe_v2": {
+        "n": 50,
+        "p50_us": 7502.9,
+        "p95_us": 12716.26,
+        "p99_us": 39213.94,
+        "mean_us": 9098.72,
+        "min_us": 6433.4,
+        "max_us": 64076.2,
+        "eff_rw_gbps_p50": 0.0175,
+        "err_linf": 8.881784197001252e-16,
+        "err_fro": 1.253261477281889e-15
+      }
+    },
+    "St(16,4096)": {
+      "L2_column_norm": {
+        "n": 50,
+        "p50_us": 731.4,
+        "p95_us": 891.96,
+        "p99_us": 928.27,
+        "mean_us": 761.99,
+        "min_us": 701.1,
+        "max_us": 929.5,
+        "eff_rw_gbps_p50": 1.4337,
+        "err_linf": 0.9999999946395696,
+        "err_fro": 1.4357033456482942
+      },
+      "QR_reduced": {
+        "n": 50,
+        "p50_us": 5650.1,
+        "p95_us": 6358.51,
+        "p99_us": 7216.47,
+        "mean_us": 5717.49,
+        "min_us": 5167.4,
+        "max_us": 7399.0,
+        "eff_rw_gbps_p50": 0.1856,
+        "err_linf": 8.881784197001252e-16,
+        "err_fro": 1.7810407520495613e-15
+      },
+      "PMTP_polar_safe_v2": {
+        "n": 50,
+        "p50_us": 82976.65,
+        "p95_us": 185002.44,
+        "p99_us": 278706.96,
+        "mean_us": 101320.3,
+        "min_us": 71927.5,
+        "max_us": 312745.5,
+        "eff_rw_gbps_p50": 0.0126,
+        "err_linf": 6.661338147750939e-16,
+        "err_fro": 1.2242040083452957e-15
+      }
+    }
+  }
+}

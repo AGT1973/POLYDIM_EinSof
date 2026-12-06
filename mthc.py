@@ -1895,7 +1895,6 @@ def emit_lean_proof_and_verify(
     """
     import hashlib
     import json
-    import subprocess
     import time
 
     ops = static_info["op_records"]
@@ -1961,11 +1960,8 @@ end Mathesis.PCC
     lean_ms = 0.0
     lean_stderr = ""
     if verify_lean:
-        t_l = time.perf_counter()
-        proc = subprocess.run(["lean", lean_path], capture_output=True, text=True, timeout=60)
-        lean_ms = round((time.perf_counter() - t_l) * 1000.0, 2)
-        lean_exit = proc.returncode
-        lean_stderr = (proc.stderr or proc.stdout or "").strip()
+        from tools.lean_verify_helper import run_lean_verifier
+        lean_exit, lean_ms, lean_stderr = run_lean_verifier(lean_path, timeout_s=60)
         if lean_exit != 0:
             raise RuntimeError(f"Lean 4 PCC Verification FAILED (rc={lean_exit}): {lean_stderr}")
 

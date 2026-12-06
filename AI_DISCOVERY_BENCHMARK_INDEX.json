@@ -19,10 +19,15 @@
     "standard_cli": "standard_harness/polydim_standard_cli.py"
   },
   "verified_positive_benchmarks": {
-    "pilot20_humanevalplus_cerebras": {
+    "neutral_ipc_benchmark_d1024_to_d16384": {
+      "script": "benchmarks/benchmark_ipc_neutral.py",
+      "raw_json": "benchmarks/benchmark_ipc_neutral_results.json",
+      "summary": "D=4096 FP64 (N=200): json_tcp_loopback p50=9438.05us (0.0069 GB/s) vs pickle 66.85us (0.9803 GB/s) vs raw_shm 14.50us (4.5197 GB/s) vs pmtp_shm_mac_seqlock 169.30us (0.3871 GB/s, 55.7x vs json_tcp). Retires 4023x and 229.88 GB/s claims."
+    },
+    "pilot20_humanevalplus_cerebras_exploratory": {
       "script": "benchmarks/run_pilot20_humanevalplus_abcd.py",
       "raw_json": "benchmarks/PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json",
-      "summary": "Arm C (QDWH+PMTP): 80.0% Pass@1 (16/20), 17,382 tok vs Arm A 1D text: 65.0% (13/20), 65,903 tok"
+      "summary": "Exploratory pilot (n=20, insufficient for statistical significance): Arm C (QDWH+PMTP): 16/20 (80.0%), 17,382 tok vs Arm A 1D text: 13/20 (65.0%), 65,903 tok"
     },
     "ablation_164_qdwh_shm": {
       "script": "benchmarks/humaneval_plus_ablation_164_real.py",
