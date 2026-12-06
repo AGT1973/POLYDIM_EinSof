@@ -20,11 +20,20 @@ import math
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 import numpy as np
-from safetensors.numpy import load_file, save_file
 
 from .pmtp_procrustes import PmtpOrthogonalProcrustes
 from .pmtp_security import assert_safe_checkpoint_path
 from .pmtp_sota_operators import polar_retract_order4_np
+
+
+def _require_safetensors():
+    try:
+        from safetensors.numpy import load_file, save_file
+        return load_file, save_file
+    except ImportError as exc:
+        raise ImportError(
+            "safetensors es obligatorio para SafetensorsWeightSpaceOps (pip install safetensors)"
+        ) from exc
 
 
 @dataclass(frozen=True)
@@ -52,6 +61,7 @@ class SafetensorsWeightSpaceOps:
 
     @staticmethod
     def load_safe_dict(path: Union[str, Path]) -> Dict[str, np.ndarray]:
+        load_file, _ = _require_safetensors()
         safe_path = assert_safe_checkpoint_path(path)
         if not safe_path.exists():
             raise FileNotFoundError(f"Checkpoint .safetensors no encontrado: {safe_path}")
@@ -69,6 +79,7 @@ class SafetensorsWeightSpaceOps:
         out_path: Union[str, Path],
         metadata: Optional[Dict[str, str]] = None,
     ) -> Path:
+        _, save_file = _require_safetensors()
         safe_out = assert_safe_checkpoint_path(out_path)
         safe_out.parent.mkdir(parents=True, exist_ok=True)
         clean: Dict[str, np.ndarray] = {}

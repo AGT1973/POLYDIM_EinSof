@@ -8,7 +8,6 @@ de Deep Council Fase 3 (Área 5):
 
 import numpy as np
 import pytest
-from safetensors.numpy import save_file
 
 from pmtp import (
     CellularSheafRouter,
@@ -110,6 +109,7 @@ def test_submersion_horizontal_vertical_split_and_fail_closed():
 # ============================================================================
 
 def test_weight_space_blocks_pickle_and_nan(tmp_path):
+    st_np = pytest.importorskip("safetensors.numpy")
     bad_pt = tmp_path / "evil.pt"
     bad_pt.write_bytes(b"fake_pickle")
     with pytest.raises(PermissionError, match="safetensors"):
@@ -118,12 +118,13 @@ def test_weight_space_blocks_pickle_and_nan(tmp_path):
     nan_st = tmp_path / "nan.safetensors"
     arr = np.eye(8, 4, dtype=np.float64)
     arr[0, 0] = np.nan
-    save_file({"w": arr}, str(nan_st))
+    st_np.save_file({"w": arr}, str(nan_st))
     with pytest.raises(ValueError, match="NaN"):
         SafetensorsWeightSpaceOps.inspect_weight_space(nan_st)
 
 
 def test_weight_space_project_geodesic_blend_task_vec_and_steer(tmp_path):
+    st_np = pytest.importorskip("safetensors.numpy")
     rng = np.random.default_rng(88)
     p_base = tmp_path / "base.safetensors"
     p_a = tmp_path / "model_a.safetensors"
@@ -135,7 +136,7 @@ def test_weight_space_project_geodesic_blend_task_vec_and_steer(tmp_path):
 
     W_raw = rng.standard_normal((32, 6))
     bias = np.array([1.0, -2.0, 3.0], dtype=np.float64)
-    save_file({"attn.q": W_raw, "bias": bias}, str(p_base))
+    st_np.save_file({"attn.q": W_raw, "bias": bias}, str(p_base))
 
     # Proyección directa a St(6, 32)
     proj_res = SafetensorsWeightSpaceOps.project_stiefel_weights(p_base, p_proj)
@@ -147,8 +148,8 @@ def test_weight_space_project_geodesic_blend_task_vec_and_steer(tmp_path):
 
     # Gauge O(k) extremo: model_b = -model_a (sin Procrustes 0.5*A + 0.5*B == 0 -> colapso!)
     W_a = _ortho(32, 6, seed=90)
-    save_file({"attn.q": W_a, "bias": bias}, str(p_a))
-    save_file({"attn.q": -W_a, "bias": bias + 2.0}, str(p_b))
+    st_np.save_file({"attn.q": W_a, "bias": bias}, str(p_a))
+    st_np.save_file({"attn.q": -W_a, "bias": bias + 2.0}, str(p_b))
 
     blend_res = SafetensorsWeightSpaceOps.geodesic_stiefel_blend(
         p_a, p_b, p_blend, t=0.5, stiefel_keys=["attn.q"], align_procrustes=True
