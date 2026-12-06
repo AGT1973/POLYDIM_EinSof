@@ -120,14 +120,26 @@ def main() -> int:
     all_records: List[Dict[str, Any]] = []
     arm_diagnostics: Dict[str, Any] = {}
 
-    arms = [(f"alpha_{a:.2f}", a, False) for a in ALPHAS] + [("randomized_hook_ctrl", 0.15, True)]
+    arms = (
+        [(f"alpha_{a:.2f}", a, False, False) for a in ALPHAS]
+        + [("alpha_0.15_lip_guarded", 0.15, False, True)]
+        + [("randomized_hook_ctrl", 0.15, True, False)]
+    )
 
-    for arm_name, alpha, is_random_ctrl in arms:
+    for arm_name, alpha, is_random_ctrl, use_lip_guard in arms:
         handle = None
+        hook_diag: Dict[str, Any] = {}
         if is_random_ctrl:
             safe_idx, handle = attach_randomized_control_hook(model, args.layer, alpha=alpha, seed=args.seed + 77)
         elif alpha > 0.0:
-            safe_idx, handle = attach_stiefel_layer_hook(model, args.layer, alpha=alpha)
+            safe_idx, handle, hook_diag = attach_stiefel_layer_hook(
+                model,
+                args.layer,
+                alpha=alpha,
+                enforce_lipschitz=use_lip_guard,
+                max_rel_drift=0.05,
+                return_diagnostics=True,
+            )
         else:
             safe_idx = resolve_safe_layer(args.layer, len(model.model.layers))
 
@@ -136,6 +148,9 @@ def main() -> int:
             rel_drift = abs(arm_norm - baseline_norm) / max(baseline_norm, 1e-12)
             arm_diagnostics[arm_name] = {
                 "alpha": alpha,
+                "alpha_effective": hook_diag.get("alpha_effective", alpha),
+                "lipschitz_guarded": use_lip_guard,
+                "hook_diagnostics": hook_diag,
                 "is_randomized_control": is_random_ctrl,
                 "resolved_layer": safe_idx,
                 "mean_hidden_norm": round(arm_norm, 6),
@@ -184,7 +199,7 @@ def main() -> int:
 
     base_scores = [int(r["correct_tolerant"]) for r in all_records if r["arm"] == "alpha_0.00"]
     paired_vs_zero = {}
-    for arm_name, _, _ in arms:
+    for arm_name, _, _, _ in arms:
         if arm_name != "alpha_0.00":
             arm_scores = [int(r["correct_tolerant"]) for r in all_records if r["arm"] == arm_name]
             paired_vs_zero[f"{arm_name}_vs_0.00"] = paired_bootstrap_ci_95(arm_scores, base_scores, seed=args.seed)

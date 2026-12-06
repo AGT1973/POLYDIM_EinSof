@@ -21,6 +21,13 @@
 
 ---
 
+## 2.1 Extensión Kaggle T4 v2 (`n=200` / brazo, `fp32`, `peft 0.21.2`) y Remediación Lipschitz / CoT RiemannLoRA (6 dic 2026)
+- **Ablación `2x2` (`n=200` por brazo, `apply_chat_template`, `max_new_tokens=192`):** `base = 70.0%`, `trigger_only (<|mathesis|>) = 74.0%` (`+4.0 pts`), `sham_token_ctrl = 64.0%` (`+10.0 pts` ventaja específica de `<|mathesis|>`).
+- **Límite Empírico Negativo (Colapso por Cortocircuito sin CoT):** Entrenar `LoRA` sobre `#### <gold>` sin traza CoT degradó a `4.0%` (`lora_fp32_only`) y `2.5%` (`mathesis_plus_lora_fp32`, `32.59 ms` vs `398.67 ms` base) al suprimir la cadena paso a paso. *Remediación implementada:* máscara de prompt (`labels=-100`) sobre trazas CoT completas + `RiemannLoRA` en `fp32` (`train_riemann_lora_fp32` en `benchmarks/fp32_mathesis_ablation_200.py`) con proyección tangente $\Pi_{T_Q}(G)$, retracción Cayley/QR en `fp64` sobre `lora_A.T` $\in \mathrm{St}(D_{\text{in}}, r)$ y `weight_decay = 0` sobre $Q$.
+- **Cota Espectral de Lipschitz para Mezcla Residual $\alpha$ (`attach_stiefel_layer_hook`):** En el barrido de $\alpha$ (`stiefel_defect = 2.698e-14`), $\alpha=0.05$ sostuvo paridad (`70.5%`, drift `0.002215`), mientras $\alpha=0.15$ cayó a `54.5%` (drift `0.002539`) frente a control aleatorio `38.5%` (drift `0.023319`, `9.2x` menor deriva). Para acotar formalmente la perturbación residual $\|(1-\alpha)h + \alpha(hW) - h\|_2 \le \alpha \|W - I\|_2 \|h\|_2 \le \delta_{\max}\|h\|_2$, se implementó `compute_stiefel_lipschitz_bound` ($\alpha_{\max} = \delta_{\max} / \|W - I\|_2$) con recorte automático por defecto (`enforce_lipschitz=True`, $\delta_{\max}=0.05$).
+
+---
+
 ## 3. Figuras Científicas Verificadas (`docs/figures/`, por Priyansh Pareshkumar / `@Athleity`)
 Auditadas 1:1 contra nuestros JSON de silicio y telemetría IBM Heron r2 (`ibm_fez`, job `dc48c3inj2vs73djlu60`):
 - `docs/figures/graph_01_lollipop.png` — Comparativa ROC-AUC Classical ML vs. Quantum-Kernel (`1-WL: 0.6059`, `RBF SVM: 0.6007`, `RF: 0.4514`, `Noisy QSVM: 1.0000`, `POLYDIM: 1.0000`).

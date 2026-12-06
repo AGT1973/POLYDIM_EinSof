@@ -25,13 +25,14 @@
 
 ## 3. 実装・最適化・標準ハーネス
 - `PmtpShmBus` (`SipHash-2-4`) + UTF-8 フォールバック (`pmtp/pmtp_channel.py`)。
-- `riemannian_step_with_decoupled_scale` (`pmtp/pmtp_riemannian_stiefel.py`): $Q \in \mathrm{St}(D,r)$ への weight decay 禁止、尺度因子のみ減衰、接空間モーメント輸送。
+- `riemannian_step_with_decoupled_scale` (`pmtp/pmtp_riemannian_stiefel.py`): $Q \in \mathrm{St}(D,r)$ への weight decay 禁止、尺度因子のみ減衰、接空間モーメント輸送。さらに `fp32` LoRA 向けに prompt マスク付き CoT 学習 (`train_riemann_lora_fp32`) を統合し、回答のみ学習による思考連鎖短絡崩壊を回避する。
+- **残差混合フックの Lipschitz 上界（命題 T-LIP）:** $W \in \mathrm{St}(D,D)$ に対する残差混合 $h_{\text{blend}}(\alpha)=(1-\alpha)h + \alpha h W$ の相対摂動は $\|h_{\text{blend}}(\alpha)-h\|_2 / \|h\|_2 \le \alpha \|W - I_D\|_2$ で上界付けられるため、許容相対ドリフト $\delta_{\max}$ に対し $\alpha \le \alpha_{\max} = \delta_{\max} / \|W - I_D\|_2$ を強制する (`compute_stiefel_lipschitz_bound`)。
 - `mthc.py` `REPEAT=5000` ネイティブ x86_64 ループ（`<16 KB`、`Exit Code 0`）。
 - `standard_harness`（16 harnesses、`trust_remote_code=False`）。
 
 ## 4. 対称的実証境界（正・負）と図版
-- **正:** 同一モデル KV-SHM (`-76%〜-81%` トークン、`-55%` 遅延)、`fp32` `<|mathesis|>` (`16.7%→46.7%`, `96.7%` 形式)、`mthc.py` `REPEAT=5000` (`<16 KB`, `Exit Code 0`)、`130 passed, 2 skipped`。
-- **負:** 未整列 `bf16` C2C (`36.7%` vs `55.0%` vs `78.3%`, `-41.7` pts)、未学習フック (`83%=83%`)、`fp16` トリガ (`0%`)、尺度非分離 Stiefel-LoRA/OFT (`12%`/`2%` vs `24%`)。
+- **正:** 同一モデル KV-SHM (`-76%〜-81%` トークン、`-55%` 遅延)、`fp32` `<|mathesis|>` (`16.7%→46.7%`, `96.7%` 形式; Kaggle T4 `n=200` 拡張版では `base 70.0% → <|mathesis|> 74.0%`, `sham 64.0%`, `alpha=0.05` で `70.5%`、非直交ランダム制御 `38.5%` に対し Stiefel `alpha=0.15` は `54.5%` と `9.2x` 低ドリフト)、`mthc.py` `REPEAT=5000` (`<16 KB`, `Exit Code 0`)、`130 passed, 2 skipped`。
+- **負:** 未整列 `bf16` C2C (`36.7%` vs `55.0%` vs `78.3%`, `-41.7` pts)、未学習フック (`83%=83%`)、`fp16` トリガ (`0%`)、尺度非分離 Stiefel-LoRA/OFT (`12%`/`2%` vs `24%`)、CoT 抜きの `####` 直接教師あり `fp32` LoRA による思考連鎖短絡崩壊 (`4.0%`/`2.5%` vs `base 70.0%`)。
 - **組込図版:** `docs/figures/graph_03_stiefel_isometry.png`。
 
 ## 5. Jxiv 投稿規程（Sec. 1–3）必須開示事項

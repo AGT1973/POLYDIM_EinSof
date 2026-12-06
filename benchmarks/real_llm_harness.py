@@ -230,18 +230,29 @@ def generate_distinct_eval_items(n_items: int = 200, seed: int = 20261203) -> Li
         op_kind = i % 3
         if op_kind == 0:
             prompt = f"Solve step by step and end with #### <number>: ({a} + {b}) * {c} - {a % 17}"
-            ans = (a + b) * c - (a % 17)
+            s1 = a + b
+            s2 = s1 * c
+            rem = a % 17
+            ans = s2 - rem
+            cot = f"{a} + {b} = {s1}. {s1} * {c} = {s2}. {a} mod 17 = {rem}. {s2} - {rem} = {ans}.\n#### {ans}"
         elif op_kind == 1:
             prompt = f"Compute and end with #### <number>: {a} * {c} + {b * 2}"
-            ans = a * c + b * 2
+            p1 = a * c
+            p2 = b * 2
+            ans = p1 + p2
+            cot = f"{a} * {c} = {p1}. {b} * 2 = {p2}. {p1} + {p2} = {ans}.\n#### {ans}"
         else:
             prompt = f"Evaluate and end with #### <number>: ({a + b * c}) - ({b} + {c})"
-            ans = (a + b * c) - (b + c)
+            p1 = b * c
+            s1 = a + p1
+            s2 = b + c
+            ans = s1 - s2
+            cot = f"{a} + {b}*{c} = {s1}. {b} + {c} = {s2}. {s1} - {s2} = {ans}.\n#### {ans}"
         i += 1
         if prompt in seen_prompts:
             continue
         seen_prompts.add(prompt)
-        items.append({"item_id": f"item_{len(items):04d}", "prompt": prompt, "gold": str(ans)})
+        items.append({"item_id": f"item_{len(items):04d}", "prompt": prompt, "gold": str(ans), "cot": cot})
     return items
 
 
