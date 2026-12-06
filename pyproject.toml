@@ -27,12 +27,27 @@ dependencies = [
 dev = [
     "pytest>=7.0",
 ]
+server = [
+    "huggingface_hub>=0.20.0",
+    "safetensors>=0.4.0",
+]
+hf = [
+    "huggingface_hub>=0.20.0",
+    "safetensors>=0.4.0",
+    "transformers>=4.30.0",
+]
 full = [
     "torch>=2.0.0",
     "transformers>=4.30.0",
     "safetensors>=0.4.0",
+    "huggingface_hub>=0.20.0",
     "scipy>=1.9.0"
 ]
+
+[project.scripts]
+polydim = "polydim.cli:main"
+polydim-standard = "standard_harness.polydim_standard_cli:main"
+polydim-server = "polydim.miniserver:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

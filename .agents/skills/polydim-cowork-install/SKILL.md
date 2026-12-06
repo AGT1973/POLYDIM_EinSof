@@ -16,14 +16,11 @@ If `git` is missing or fails, download the canonical bundle directly over HTTPS 
 ## 2. Mode A — Personal Server (Mac Mini Apple Silicon / Mini-PC Linux)
 When the user designates this machine as the **Server** (e.g., Mac Mini M1–M4 Unified Memory):
 1. **Antigravity IDE / CLI (if requested & missing):** Check if Antigravity (`agy`) is installed; guide/install using the official OS installer without forcing the human to debug paths.
-2. **Python 3.10+ & Package Install:** Ensure Python 3.10+ is available (`brew install python` on macOS, `apt`/`winget` on Linux/Windows), then install `pip install -e .` inside the unpacked folder and verify `python hello_polydim.py` and `pytest -v tests/` (`Exit Code 0`).
-3. **Local Ollama + Einsof / Hugging Face GGUF Models ($0 USD):**
-   - Check/install Ollama (`brew install ollama` or official macOS/Linux installer).
-   - Start Ollama listening on the private LAN (`OLLAMA_HOST=0.0.0.0:11434 ollama serve` / `launchctl setenv OLLAMA_HOST "0.0.0.0:11434"` on macOS).
-   - Pull open GGUF models directly from Hugging Face at `$0 USD` (calibrated to RAM):
-     - `ollama pull hf.co/Polydim-Einsof/einsof2-glm4-9b-stiefel-gguf:Q4_K_M`
-     - `ollama pull hf.co/Polydim-Einsof/einsof2-deepseek-prover-v2-stiefel-gguf:Q4_K_M`
-   - Never advise the human to pay for Hugging Face Deploy/Inference API buttons; downloads and `huggingface_hub` / `transformers` `.safetensors` are free.
+2. **Python 3.10+ & One-Command Server Package Install:** Ensure Python 3.10+ is available (`brew install python` on macOS, `apt`/`winget` on Linux/Windows), then install `pip install -e ".[server]"` (or `pip install -e .` if offline/minimal) inside the unpacked folder and verify `python hello_polydim.py`, `polydim-server status`, and `pytest -v tests/` (`Exit Code 0`).
+3. **Autonomous Mini-Server / ALADIN Backup Setup (`polydim-server`, $0 USD):**
+   - Check/install Ollama (`brew install ollama` or official macOS/Linux installer) and start it on the private LAN (`OLLAMA_HOST=0.0.0.0:11434 ollama serve` / `launchctl setenv OLLAMA_HOST "0.0.0.0:11434"` on macOS).
+   - Run `polydim-server init --role mac-mini --pull-gguf` (or `--role backup-aladin` when acting as an ALADIN failover server; add `--with-hf` to also pull `.safetensors` from Hugging Face). This automatically calibrates Q4_K_M GGUF pulls (`einsof2-glm4-9b-stiefel-gguf`, `einsof2-deepseek-prover-v2-stiefel-gguf`, or 1.5B on 8 GB hosts) and writes `launchd`/`systemd` definitions.
+   - Never advise the human to pay for Hugging Face Deploy/Inference API buttons; `polydim-server pull-hf <repo>` and `ollama pull hf.co/...` are 100% free.
 4. **Sovereign MCP & Gateway:**
    - Run `python setup_einsof.py` to register `polydim_einsof` + `mathesis_pmtp` MCP tools in `~/.gemini/config/mcp_config.json`.
    - Optionally expose the OpenAI/Ollama-compatible gateway via `python -m standard_harness.polydim_standard_cli serve --host 0.0.0.0 --port 11435 --backend http://127.0.0.1:11434`.

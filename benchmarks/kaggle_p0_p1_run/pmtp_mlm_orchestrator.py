@@ -98,10 +98,38 @@ def register_trigger_tokens(model: Any, tokenizer: Any, triggers: Tuple[str, ...
     return added
 
 
-def attach_stiefel_layer_hook(model: Any, requested_layer: int, alpha: float = 0.15):
+def compute_stiefel_lipschitz_bound(
+    W_np: np.ndarray,
+    max_rel_drift: float = 0.05,
+) -> Tuple[float, float]:
+    """
+    Computes closed-form Lipschitz blending bound alpha_max for residual hook:
+      ||(1 - alpha) h + alpha (h W) - h||_2 <= alpha * ||W - I||_2 * ||h||_2
+    Guarantees relative hidden-state drift <= max_rel_drift.
+    Returns (alpha_max, spectral_norm_diff).
+    """
+    if W_np.ndim != 2 or W_np.shape[0] != W_np.shape[1]:
+        raise ValueError(f"Expected square Stiefel matrix, got shape {W_np.shape}")
+    if max_rel_drift <= 0.0:
+        raise ValueError(f"max_rel_drift must be > 0, got {max_rel_drift}")
+    eye = np.eye(W_np.shape[0], dtype=np.float64)
+    spectral_diff = float(np.linalg.norm(W_np.astype(np.float64) - eye, ord=2))
+    alpha_max = float(max_rel_drift / max(spectral_diff, 1e-12))
+    return min(1.0, alpha_max), spectral_diff
+
+
+def attach_stiefel_layer_hook(
+    model: Any,
+    requested_layer: int,
+    alpha: float = 0.05,
+    enforce_lipschitz: bool = True,
+    max_rel_drift: float = 0.05,
+    return_diagnostics: bool = False,
+):
     """
     Attaches a residual-stream isometric Stiefel blend hook on an intermediate transformer layer.
     Preserves hidden dimension D (avoids rank-collapse) and uses fp64 polar retraction.
+    When enforce_lipschitz=True, clamps alpha <= max_rel_drift / ||W - I||_2 to bound residual drift.
     """
     if not _HAS_TORCH:
         raise RuntimeError("PyTorch is required to attach model forward hooks.")
@@ -113,6 +141,8 @@ def attach_stiefel_layer_hook(model: Any, requested_layer: int, alpha: float = 0
     W_np, _, _, _ = PmtpStiefelAdapter.polar_safe_v2(
         np.random.default_rng(20261130 + safe_idx).standard_normal((hidden_size, hidden_size))
     )
+    alpha_max, spectral_diff = compute_stiefel_lipschitz_bound(W_np, max_rel_drift=max_rel_drift)
+    alpha_eff = min(float(alpha), alpha_max) if enforce_lipschitz else float(alpha)
     W_t = torch.from_numpy(W_np)
 
     def _hook(_module, _inputs, output):
@@ -120,10 +150,18 @@ def attach_stiefel_layer_hook(model: Any, requested_layer: int, alpha: float = 0
         h = output[0] if is_tuple else output
         W_dev = W_t.to(device=h.device, dtype=h.dtype)
         h_rot = h @ W_dev
-        h_blend = (1.0 - alpha) * h + alpha * h_rot
+        h_blend = (1.0 - alpha_eff) * h + alpha_eff * h_rot
         return (h_blend,) + output[1:] if is_tuple else h_blend
 
     handle = layers[safe_idx].register_forward_hook(_hook)
+    if return_diagnostics:
+        return safe_idx, handle, {
+            "alpha_requested": float(alpha),
+            "alpha_effective": float(alpha_eff),
+            "alpha_lipschitz_max": round(alpha_max, 8),
+            "spectral_diff_w_minus_i": round(spectral_diff, 8),
+            "lipschitz_clamped": bool(enforce_lipschitz and alpha_eff < float(alpha)),
+        }
     return safe_idx, handle
 
 

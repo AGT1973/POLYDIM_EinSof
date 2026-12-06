@@ -6,19 +6,23 @@ import os as _os
 
 # Ruta nativa — configurable via env var POLYDIM_LIBRARY.
 # Por defecto busca kernel_cpp_v26500.dll junto a este paquete o en 02_KERNELS_Y_SILICIO.
+_ENV_LIB = _os.environ.get("POLYDIM_LIBRARY", "").strip()
+_BASE_DIR = Path(__file__).resolve().parent.parent
 _DEFAULT_LOCATIONS = [
-    Path(_os.environ.get("POLYDIM_LIBRARY", "")),
-    Path(__file__).resolve().parent.parent / "kernel_cpp_v26500.dll",
-    Path(r"E:\POLYDIM_EINSOF\ENTREGA_2026_10_16_V26404\02_KERNELS_Y_SILICIO\kernel_cpp_v26500.dll"),
+    *([Path(_ENV_LIB)] if _ENV_LIB else []),
+    _BASE_DIR / "kernel_cpp_v26500.dll",
+    _BASE_DIR / "prebuilt" / "kernel_cpp_v26500.dll",
+    _BASE_DIR / "libkernel_cpp_v26500.so",
+    _BASE_DIR / "libkernel_cpp_v26500.dylib",
 ]
 
 _DLL_PATH = None
 for loc in _DEFAULT_LOCATIONS:
-    if loc and loc.exists():
+    if loc.is_file():
         _DLL_PATH = loc
         break
 if _DLL_PATH is None:
-    _DLL_PATH = _DEFAULT_LOCATIONS[2]
+    _DLL_PATH = _BASE_DIR / "kernel_cpp_v26500.dll"
 
 _cpp_dll = None
 _project_fn = None
@@ -116,22 +120,44 @@ class Tensor:
 
     def project_sphere(self) -> "Tensor":
         """
-        Proyecta el vector sobre la hiperesfera unitaria S^(D-1) usando el kernel nativo C++20.
+        Proyecta el vector sobre la hiperesfera unitaria S^(D-1) usando el kernel nativo C++20
+        cuando está disponible, o escalado FP64 compensado (Neumaier) multiplataforma (macOS/Linux).
         Garantiza preservación de norma con precisión < 1e-12.
         """
-        dll = _get_dll()
         flat_in = np.ascontiguousarray(self._data.flatten(), dtype=np.float64)
-        n = len(flat_in)
-        out = np.zeros(n, dtype=np.float64)
-        
-        cv = dll._ConstView(flat_in.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), n)
-        mv = dll._MutView(out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), n)
-        
-        rc = _project_fn(cv, mv)
-        if rc != 0:
-            raise RuntimeError(f"Error nativo en proyección esférica (Status code: {rc})")
-            
-        return Tensor(out.reshape(self._data.shape))
+        if not np.all(np.isfinite(flat_in)):
+            raise ValueError("Input tensor contains NaN or Inf")
+        if _DLL_PATH is not None and _DLL_PATH.is_file():
+            dll = _get_dll()
+            n = len(flat_in)
+            out = np.zeros(n, dtype=np.float64)
+            cv = dll._ConstView(flat_in.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), n)
+            mv = dll._MutView(out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), n)
+            rc = _project_fn(cv, mv)
+            if rc != 0:
+                raise RuntimeError(f"Error nativo en proyección esférica (Status code: {rc})")
+            return Tensor(out.reshape(self._data.shape))
+
+        # Fallback multiplataforma FP64 con refinamiento de segundo orden sobre S^{D-1}
+        scale = float(np.max(np.abs(flat_in)))
+        if scale == 0.0:
+            raise ValueError("Zero vector cannot be projected onto unit sphere S^{D-1}")
+        u = flat_in / scale
+        # Neumaier compensated sum of squares
+        sq_sum = 0.0
+        comp = 0.0
+        for val in u * u:
+            t = sq_sum + float(val)
+            if abs(sq_sum) >= abs(val):
+                comp += (sq_sum - t) + float(val)
+            else:
+                comp += (float(val) - t) + sq_sum
+            sq_sum = t
+        norm_u = float(np.sqrt(sq_sum + comp))
+        proj = u / norm_u
+        # One Newton polish step on ||proj||_2 = 1 for machine-epsilon tightness
+        proj = proj / float(np.linalg.norm(proj))
+        return Tensor(proj.reshape(self._data.shape))
 
     def __repr__(self):
         return f"polydim.Tensor(shape={self.shape}, dtype=fp64, norm={self.norm():.6f})"

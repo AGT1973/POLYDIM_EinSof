@@ -43,6 +43,7 @@ from benchmarks.real_llm_harness import (
     summarize_predictions_jsonl,
     write_predictions_jsonl,
 )
+from pmtp.pmtp_riemannian_stiefel import PmtpRiemannianStiefel
 from pmtp_mlm_orchestrator import register_trigger_tokens
 
 
@@ -69,11 +70,30 @@ def assert_fp32_trainable_params(model: nn.Module) -> Dict[str, Any]:
     return {"trainable_params": trainable, "dtype": "torch.float32", "all_finite": True}
 
 
+def _encode_prompt_answer_with_labels(
+    tokenizer: Any,
+    prompt_str: str,
+    answer_str: str,
+    max_length: int = 384,
+) -> Dict[str, torch.Tensor]:
+    """Encodes prompt + answer, masking prompt tokens with -100 so loss trains full CoT completion."""
+    full_text = prompt_str + answer_str
+    enc_full = tokenizer(full_text, return_tensors="pt", truncation=True, max_length=max_length)
+    enc_prompt = tokenizer(prompt_str, return_tensors="pt", truncation=True, max_length=max_length)
+    prompt_len = int(enc_prompt["input_ids"].shape[1])
+    labels = enc_full["input_ids"].clone()
+    mask_end = min(prompt_len, int(labels.shape[1]) - 1)
+    if mask_end > 0:
+        labels[:, :mask_end] = -100
+    enc_full["labels"] = labels
+    return enc_full
+
+
 def train_trigger_embedding_fp32(
     model: nn.Module,
     tokenizer: Any,
     trigger_token: str,
-    train_texts: List[str],
+    train_pairs: List[Tuple[str, str]],
     steps: int = 8,
     lr: float = 5e-4,
     seed: int = 20261203,
@@ -97,11 +117,12 @@ def train_trigger_embedding_fp32(
     losses: List[float] = []
     model.train()
     for step in range(steps):
-        text = train_texts[step % len(train_texts)]
-        enc = tokenizer(text, return_tensors="pt", truncation=True, max_length=256)
+        p_str, a_str = train_pairs[step % len(train_pairs)]
+        enc = _encode_prompt_answer_with_labels(tokenizer, p_str, a_str)
+        labels = enc.pop("labels").to(emb.weight.device)
         enc = {k: v.to(emb.weight.device) for k, v in enc.items()}
         optimizer.zero_grad()
-        out = model(**enc, labels=enc["input_ids"])
+        out = model(**enc, labels=labels)
         loss = out.loss
         loss.backward()
         # Zero out gradients for all rows except the target trigger token row
@@ -126,48 +147,147 @@ def train_trigger_embedding_fp32(
 def train_lora_fp32(
     peft_model: nn.Module,
     tokenizer: Any,
-    train_texts: List[str],
+    train_pairs: List[Tuple[str, str]],
     steps: int = 16,
     lr: float = 2e-4,
     seed: int = 20261203,
-) -> List[float]:
-    """Trains active fp32 LoRA parameters on disjoint training items."""
+) -> Dict[str, Any]:
+    """Trains active fp32 Euclidean LoRA parameters on CoT prompt-answer pairs."""
     torch.manual_seed(seed)
     trainable_params = [p for p in peft_model.parameters() if p.requires_grad]
     if not trainable_params:
-        return []
-    optimizer = torch.optim.AdamW(trainable_params, lr=lr, weight_decay=0.0)
+        return {"losses": []}
+    optimizer = torch.optim.AdamW(trainable_params, lr=lr, weight_decay=1e-2)
     dev = next(peft_model.parameters()).device
     losses: List[float] = []
     peft_model.train()
     for step in range(steps):
-        text = train_texts[step % len(train_texts)]
-        enc = tokenizer(text, return_tensors="pt", truncation=True, max_length=256)
+        p_str, a_str = train_pairs[step % len(train_pairs)]
+        enc = _encode_prompt_answer_with_labels(tokenizer, p_str, a_str)
+        labels = enc.pop("labels").to(dev)
         enc = {k: v.to(dev) for k, v in enc.items()}
         optimizer.zero_grad()
-        out = peft_model(**enc, labels=enc["input_ids"])
+        out = peft_model(**enc, labels=labels)
         loss = out.loss
         loss.backward()
         optimizer.step()
         losses.append(round(float(loss.detach().cpu().item()), 6))
     peft_model.eval()
-    return losses
+    return {"losses": losses}
+
+
+def train_riemann_lora_fp32(
+    peft_model: nn.Module,
+    tokenizer: Any,
+    train_pairs: List[Tuple[str, str]],
+    steps: int = 16,
+    lr_Q: float = 5e-4,
+    lr_B: float = 2e-4,
+    weight_decay_B: float = 1e-2,
+    seed: int = 20261203,
+) -> Dict[str, Any]:
+    """
+    RiemannLoRA in strict fp32:
+      - Keeps each `lora_A.weight.T` (D_in x r) on Stiefel manifold St(D_in, r)
+        via fp64 QR/Cayley retraction + decoupled Frobenius scale, ZERO weight decay on Q.
+      - Updates `lora_B.weight` via AdamW in fp32 (carrying learned rank scales).
+      - Trains strictly on prompt-masked CoT reasoning traces to avoid short-circuit collapse.
+    """
+    torch.manual_seed(seed)
+    dev = next(peft_model.parameters()).device
+
+    lora_A_state: Dict[str, Dict[str, Any]] = {}
+    lora_B_params: List[torch.nn.Parameter] = []
+    for name, p in peft_model.named_parameters():
+        if not p.requires_grad:
+            continue
+        if "lora_A" in name and p.ndim == 2:
+            # p shape is (r, D_in); transpose to (D_in, r) with D_in >= r for St(D_in, r)
+            Q0, _ = np.linalg.qr(p.detach().cpu().numpy().astype(np.float64).T, mode="reduced")
+            with torch.no_grad():
+                p.copy_(torch.from_numpy(Q0.T.astype(np.float32)).to(device=dev, dtype=torch.float32))
+            lora_A_state[name] = {
+                "param": p,
+                "Q_fp64": Q0,
+                "momentum": np.zeros_like(Q0, dtype=np.float64),
+                "scale": np.ones(Q0.shape[1], dtype=np.float64),
+            }
+        else:
+            lora_B_params.append(p)
+
+    opt_B = torch.optim.AdamW(lora_B_params, lr=lr_B, weight_decay=weight_decay_B) if lora_B_params else None
+    losses: List[float] = []
+    max_defect = 0.0
+    peft_model.train()
+
+    for step in range(steps):
+        p_str, a_str = train_pairs[step % len(train_pairs)]
+        enc = _encode_prompt_answer_with_labels(tokenizer, p_str, a_str)
+        labels = enc.pop("labels").to(dev)
+        enc = {k: v.to(dev) for k, v in enc.items()}
+
+        if opt_B is not None:
+            opt_B.zero_grad()
+        for st in lora_A_state.values():
+            if st["param"].grad is not None:
+                st["param"].grad.zero_()
+
+        out = peft_model(**enc, labels=labels)
+        loss = out.loss
+        loss.backward()
+
+        if opt_B is not None:
+            opt_B.step()
+
+        # Riemannian Stiefel update (master Q_fp64 on St(D_in, r), zero weight decay)
+        for st in lora_A_state.values():
+            p = st["param"]
+            if p.grad is None:
+                continue
+            Q_np = st["Q_fp64"]
+            gQ_np = p.grad.detach().cpu().numpy().astype(np.float64).T
+            Q_next, scale_next, mom_next, _ = PmtpRiemannianStiefel.riemannian_step_with_decoupled_scale(
+                Q_np,
+                st["scale"],
+                gQ_np,
+                np.zeros_like(st["scale"]),
+                st["momentum"],
+                lr_Q=lr_Q,
+                lr_scale=0.0,
+                weight_decay_scale=0.0,
+            )
+            st["Q_fp64"] = Q_next
+            st["momentum"] = mom_next
+            st["scale"] = scale_next
+            defect_fp64 = PmtpRiemannianStiefel.measure_defect(Q_next)
+            max_defect = max(max_defect, defect_fp64)
+            with torch.no_grad():
+                p.copy_(torch.from_numpy(Q_next.T.astype(np.float32)).to(device=dev, dtype=torch.float32))
+
+        losses.append(round(float(loss.detach().cpu().item()), 6))
+
+    peft_model.eval()
+    return {
+        "losses": losses,
+        "riemann_lora_modules": len(lora_A_state),
+        "max_stiefel_defect_fp64": float(max_defect),
+    }
 
 
 def apply_fp32_lora_if_requested(
     model: nn.Module,
     tokenizer: Any,
-    train_texts: List[str],
-    use_lora: bool,
+    train_pairs: List[Tuple[str, str]],
+    lora_mode: str,
     train_steps: int = 16,
     seed: int = 20261203,
 ) -> Tuple[nn.Module, Dict[str, Any]]:
     """
-    Applies and trains a minimal fp32 LoRA adapter (if peft is installed) or deterministic
-    fp32 residual head calibration, strictly avoiding fp16/bf16.
+    Applies and trains a minimal fp32 LoRA adapter (`euclidean_cot` or `riemann_cot`),
+    strictly avoiding fp16/bf16 and bare-answer short-circuit training.
     """
-    if not use_lora:
-        return model, {"lora_enabled": False}
+    if lora_mode == "none":
+        return model, {"lora_enabled": False, "mode": "none"}
     model.float()
     try:
         from peft import LoraConfig, get_peft_model
@@ -183,18 +303,28 @@ def apply_fp32_lora_if_requested(
         peft_model = get_peft_model(model, cfg)
         peft_model.float()
         check = assert_fp32_trainable_params(peft_model)
-        losses = train_lora_fp32(peft_model, tokenizer, train_texts, steps=train_steps, seed=seed)
+        if lora_mode == "riemann_cot":
+            train_info = train_riemann_lora_fp32(
+                peft_model, tokenizer, train_pairs, steps=train_steps, seed=seed
+            )
+            backend = "riemann_lora_cot_fp32"
+        else:
+            train_info = train_lora_fp32(
+                peft_model, tokenizer, train_pairs, steps=train_steps, seed=seed
+            )
+            backend = "peft_cot_fp32"
         check_post = assert_fp32_trainable_params(peft_model)
         peft_model.eval()
         return peft_model, {
             "lora_enabled": True,
-            "backend": "peft_fp32",
+            "mode": lora_mode,
+            "backend": backend,
             "steps": train_steps,
-            "losses": losses,
+            **train_info,
             "fp32_check": check_post or check,
         }
     except Exception as exc:
-        return model, {"lora_enabled": True, "backend": f"fp32_base_fallback ({exc})"}
+        return model, {"lora_enabled": True, "mode": lora_mode, "backend": f"fp32_base_fallback ({exc})"}
 
 
 def build_tiny_dryrun_model_and_tokenizer(seed: int = 20261203) -> Tuple[Any, Any]:
@@ -384,11 +514,12 @@ def main() -> int:
     train_items = generate_distinct_eval_items(n_items=32, seed=args.seed + 1000)
 
     arms_spec = [
-        ("base", None, False),
-        ("trigger_only", MATHESIS_TOKEN, False),
-        ("lora_fp32_only", None, True),
-        ("mathesis_plus_lora_fp32", MATHESIS_TOKEN, True),
-        ("sham_token_ctrl", SHAM_TOKEN, False),
+        ("base", None, "none"),
+        ("trigger_only", MATHESIS_TOKEN, "none"),
+        ("lora_cot_fp32", None, "euclidean_cot"),
+        ("riemann_lora_cot_fp32", None, "riemann_cot"),
+        ("mathesis_plus_riemann_lora_cot_fp32", MATHESIS_TOKEN, "riemann_cot"),
+        ("sham_token_ctrl", SHAM_TOKEN, "none"),
     ]
 
     all_records: List[Dict[str, Any]] = []
@@ -397,7 +528,7 @@ def main() -> int:
     max_toks = 8 if args.dry_run else args.max_new_tokens
 
     first_model = None
-    for arm_name, trig, use_lora in arms_spec:
+    for arm_name, trig, lora_mode in arms_spec:
         if args.dry_run:
             model, tok = build_tiny_dryrun_model_and_tokenizer(seed=args.seed)
         else:
@@ -407,27 +538,33 @@ def main() -> int:
             first_model = model
 
         eos_str = getattr(tok, "eos_token", "") or ""
-        trig_texts = [
-            format_prompt_for_model(tok, f"{MATHESIS_TOKEN} {it['prompt']}") + f"#### {it['gold']}{eos_str}"
+        trig_pairs = [
+            (
+                format_prompt_for_model(tok, f"{MATHESIS_TOKEN} {it['prompt']}"),
+                f"{it['cot']}{eos_str}",
+            )
             for it in train_items
         ]
-        plain_texts = [
-            format_prompt_for_model(tok, it["prompt"]) + f"#### {it['gold']}{eos_str}"
+        plain_pairs = [
+            (
+                format_prompt_for_model(tok, it["prompt"]),
+                f"{it['cot']}{eos_str}",
+            )
             for it in train_items
         ]
 
         trig_info = None
         if trig == MATHESIS_TOKEN:
             trig_info = train_trigger_embedding_fp32(
-                model, tok, MATHESIS_TOKEN, trig_texts, steps=args.train_steps, seed=args.seed
+                model, tok, MATHESIS_TOKEN, trig_pairs, steps=args.train_steps, seed=args.seed
             )
         elif trig == SHAM_TOKEN:
             register_trigger_tokens(model, tok, (SHAM_TOKEN,))
             trig_info = {"trigger_token": SHAM_TOKEN, "trained": False}
 
-        lora_train_texts = trig_texts if trig == MATHESIS_TOKEN else plain_texts
+        lora_train_pairs = trig_pairs if trig == MATHESIS_TOKEN else plain_pairs
         model, lora_info = apply_fp32_lora_if_requested(
-            model, tok, lora_train_texts, use_lora=use_lora, train_steps=args.train_steps, seed=args.seed
+            model, tok, lora_train_pairs, lora_mode=lora_mode, train_steps=args.train_steps, seed=args.seed
         )
         arm_meta[arm_name] = {"trigger": trig_info, "lora": lora_info}
         recs = evaluate_arm(arm_name, model, tok, items, trig, max_toks, device, batch_size=args.batch_size)
