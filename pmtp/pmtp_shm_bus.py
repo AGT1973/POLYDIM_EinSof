@@ -372,8 +372,10 @@ class PmtpShmBus:
             for sid, info in list(self.slabs.items()):
                 if info.get("released", False) or info.get("is_attached", False):
                     continue
-                last_act = info.get("last_activity_at", info.get("acquired_at", now_mono))
-                age = now_mono - last_act
+                last_act = info.get("last_activity_at")
+                acq = info.get("acquired_at", now_mono)
+                effective_ts = max(acq, last_act) if last_act is not None else acq
+                age = now_mono - effective_ts
                 if age > self.lease_ttl_seconds:
                     to_expire.append((sid, info, age))
 
@@ -383,8 +385,10 @@ class PmtpShmBus:
                 cur_info = self.slabs.get(sid)
                 if cur_info is None or cur_info.get("released", False) or cur_info.get("is_attached", False):
                     continue
-                last_act = cur_info.get("last_activity_at", cur_info.get("acquired_at", now_mono))
-                if (time.monotonic() - last_act) <= self.lease_ttl_seconds:
+                last_act = cur_info.get("last_activity_at")
+                acq = cur_info.get("acquired_at", now_mono)
+                effective_ts = max(acq, last_act) if last_act is not None else acq
+                if (time.monotonic() - effective_ts) <= self.lease_ttl_seconds:
                     continue
                 shm = cur_info.get("shm")
                 try:
@@ -593,7 +597,7 @@ class PmtpShmBus:
             "perm_mode": perm_mode,
             "backend": "memfd" if use_memfd else "shm",
             "acquired_at": now_mono,
-            "last_activity_at": now_mono,
+            "last_activity_at": None,
             "last_activity_ns": now_ns,
             "lock_fd": lock_fd,
             "lock_path": lock_path,
