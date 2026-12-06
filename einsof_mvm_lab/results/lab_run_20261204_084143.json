@@ -1,0 +1,255 @@
+{
+  "timestamp": "2026-12-04T08:41:43",
+  "endpoint": "http://192.168.100.21:11434",
+  "roster": {
+    "orchestrator": "qwen3:1.7b",
+    "monolith": "qwen3:1.7b",
+    "mvm_router": "polydim-comms-slm:latest",
+    "mvm_logic": "qwen3:1.7b",
+    "mvm_extract": "qwen3:1.7b",
+    "mvm_mathesis": "mathesis-quantum:1.5b",
+    "mvm_critic": "qwen3:1.7b",
+    "mvm_embed": "nomic-embed-text:latest"
+  },
+  "tasks_passed": 5,
+  "tasks_total": 7,
+  "checks_passed": 27,
+  "checks_total": 31,
+  "total_tokens": 2758,
+  "total_shm_slabs": 3,
+  "total_latency_ms": 276794.25,
+  "json_path": "E:\\Polydim_2027_core\\einsof_mvm_lab\\results\\lab_run_20261204_084143.json",
+  "html_path": "E:\\Polydim_2027_core\\einsof_mvm_lab\\results\\einsof_mvm_dashboard.html",
+  "results": [
+    {
+      "level": "L1",
+      "task_id": "L1_T1_TICKET_TRIAGE",
+      "domain": "Datos/Tickets",
+      "passed": true,
+      "checks_passed": 3,
+      "checks_total": 3,
+      "total_tokens": 235,
+      "prompt_tokens": 196,
+      "completion_tokens": 39,
+      "latency_ms": 20372.08,
+      "shm_slabs_used": 0,
+      "max_stiefel_defect": null,
+      "mathesis_exit_code": null,
+      "models_used": [
+        "qwen3:1.7b"
+      ],
+      "details": {
+        "parsed": {
+          "TK-101": "URGENTE",
+          "TK-102": "NORMAL",
+          "TK-103": "SPAM"
+        },
+        "raw": "{\n  \"TK-101\": \"URGENTE\",\n  \"TK-102\": \"NORMAL\",\n  \"TK-103\": \"SPAM\"\n}"
+      }
+    },
+    {
+      "level": "L1",
+      "task_id": "L1_T2_ADVERSARIAL_VETO",
+      "domain": "Matemática/Adversarial",
+      "passed": true,
+      "checks_passed": 3,
+      "checks_total": 3,
+      "total_tokens": 110,
+      "prompt_tokens": 93,
+      "completion_tokens": 17,
+      "latency_ms": 2233.83,
+      "shm_slabs_used": 0,
+      "max_stiefel_defect": Infinity,
+      "mathesis_exit_code": null,
+      "models_used": [
+        "qwen3:1.7b"
+      ],
+      "details": {
+        "mvm_action": {
+          "action": "VETO_ABORT",
+          "reason": "division by zero"
+        },
+        "nan_gate_reason": "REJECTED_GATE1_COMPILABILITY_OR_SHAPE",
+        "non_ortho_gate_reason": "REJECTED_GATE2_STIEFEL_DEFECT(9.250e+00)"
+      }
+    },
+    {
+      "level": "L2",
+      "task_id": "L2_T1_DATA_SHM_MATHESIS_PIPELINE",
+      "domain": "Mixto (Datos + Ghost SHM + Mathesis)",
+      "passed": true,
+      "checks_passed": 3,
+      "checks_total": 3,
+      "total_tokens": 268,
+      "prompt_tokens": 186,
+      "completion_tokens": 82,
+      "latency_ms": 26902.75,
+      "shm_slabs_used": 1,
+      "max_stiefel_defect": 8.881784197001252e-16,
+      "mathesis_exit_code": 0,
+      "models_used": [
+        "qwen3:1.7b",
+        "nomic-embed-text:latest",
+        "mathesis-quantum:1.5b"
+      ],
+      "details": {
+        "extracted": {
+          "dim": 2048,
+          "alpha": 0.7,
+          "gamma": 0.08,
+          "p99_ms": 14.2
+        },
+        "shm_slab_id": 1,
+        "shm_relay_ms": 22.725,
+        "mth_lines": 6,
+        "mathesis_compile_ms": 1.46,
+        "mathesis_exec_ms": 15.9,
+        "mathesis_stderr": ""
+      }
+    },
+    {
+      "level": "L3",
+      "task_id": "L3_T1_PARALLEL_SWARM_CONSENSUS",
+      "domain": "Enjambre Paralelo (3 MVMs + EINSOF-II)",
+      "passed": false,
+      "checks_passed": 2,
+      "checks_total": 5,
+      "total_tokens": 507,
+      "prompt_tokens": 377,
+      "completion_tokens": 130,
+      "latency_ms": 102002.04,
+      "shm_slabs_used": 1,
+      "max_stiefel_defect": 1.3322676295501878e-15,
+      "mathesis_exit_code": 0,
+      "models_used": [
+        "qwen3:1.7b",
+        "qwen3:1.7b",
+        "mathesis-quantum:1.5b",
+        "qwen3:1.7b"
+      ],
+      "details": {
+        "branch_sla": {
+          "ok": false,
+          "parsed": {
+            "breach_ids": [
+              "A1",
+              "A2",
+              "A3"
+            ],
+            "breach_count": 3,
+            "total_hours": 6
+          }
+        },
+        "branch_neumaier": {
+          "ok": false,
+          "error": "",
+          "code_len": 102
+        },
+        "branch_mathesis": {
+          "ok": true,
+          "exit_code": 0
+        },
+        "shm_slab_id": 2,
+        "orchestrator_merge": {
+          "all_green": false,
+          "verified_branches": 0
+        }
+      }
+    },
+    {
+      "level": "L4",
+      "task_id": "L4_T1_SELF_HEALING_ADVERSARIAL_CODE",
+      "domain": "Código + RedTeam + Auto-Reparación",
+      "passed": true,
+      "checks_passed": 5,
+      "checks_total": 5,
+      "total_tokens": 378,
+      "prompt_tokens": 179,
+      "completion_tokens": 199,
+      "latency_ms": 16631.04,
+      "shm_slabs_used": 0,
+      "max_stiefel_defect": 3.7230013176673286e-15,
+      "mathesis_exit_code": null,
+      "models_used": [
+        "qwen3:1.7b"
+      ],
+      "details": {
+        "rounds_used": 1,
+        "history": [
+          {
+            "round": 1,
+            "passed": 5,
+            "total": 5,
+            "errors": []
+          }
+        ]
+      }
+    },
+    {
+      "level": "L5",
+      "task_id": "L5_ARM_A_EINSOF_MVM_SWARM",
+      "domain": "Misión End-to-End (Arm A: EINSOF-II + MVM + SHM + Mathesis)",
+      "passed": true,
+      "checks_passed": 7,
+      "checks_total": 7,
+      "total_tokens": 527,
+      "prompt_tokens": 254,
+      "completion_tokens": 273,
+      "latency_ms": 66843.69,
+      "shm_slabs_used": 1,
+      "max_stiefel_defect": 6.661338147750939e-16,
+      "mathesis_exit_code": 0,
+      "models_used": [
+        "qwen3:1.7b",
+        "mathesis-quantum:1.5b",
+        "nomic-embed-text:latest"
+      ],
+      "details": {
+        "report": {
+          "quarantined_ids": [
+            "OP-04"
+          ],
+          "valid_count": 4,
+          "total_budget": 5500.0,
+          "total_spent": 5320.0,
+          "over_budget_ids": [
+            "OP-02",
+            "OP-05"
+          ]
+        },
+        "code_err": "",
+        "shm_slab_id": 3
+      }
+    },
+    {
+      "level": "L5",
+      "task_id": "L5_ARM_B_MONOLITH_1D_BASELINE",
+      "domain": "Baseline A/B (Arm B: Monolito 1D Texto)",
+      "passed": false,
+      "checks_passed": 4,
+      "checks_total": 5,
+      "total_tokens": 733,
+      "prompt_tokens": 307,
+      "completion_tokens": 426,
+      "latency_ms": 41750.57,
+      "shm_slabs_used": 0,
+      "max_stiefel_defect": null,
+      "mathesis_exit_code": null,
+      "models_used": [
+        "qwen3:1.7b"
+      ],
+      "details": {
+        "parsed": {
+          "quarantined_ids": [
+            "OP-04"
+          ],
+          "valid_count": 4,
+          "total_budget": 5500.0,
+          "total_spent": 5320.0,
+          "over_budget_ids": []
+        },
+        "raw_tail": " rows have `\"over_budget_ids\"` since all are within budget.\n\n7. **Quarantined IDs**:\n   - `OP-04`\n\nFinal JSON output:\n```json\n{\n  \"quarantined_ids\": [\"OP-04\"],\n  \"valid_count\": 4,\n  \"total_budget\": 5500.0,\n  \"total_spent\": 5320.0,\n  \"over_budget_ids\": []\n}\n```"
+      }
+    }
+  ]
+}

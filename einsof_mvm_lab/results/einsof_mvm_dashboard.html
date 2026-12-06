@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>EINSOF-II + MVM Progressive Benchmark Lab</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0f172a; color:#e2e8f0; margin:24px; }
+  h1 { color:#38bdf8; margin-bottom:4px; }
+  .meta { color:#94a3b8; margin-bottom:20px; font-size:14px; }
+  .cards { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:20px; }
+  .card { background:#1e293b; border:1px solid #334155; border-radius:10px; padding:14px 18px; min-width:160px; }
+  .card .val { font-size:24px; font-weight:700; color:#f8fafc; }
+  .card .lbl { font-size:12px; color:#94a3b8; text-transform:uppercase; }
+  table { width:100%; border-collapse:collapse; background:#1e293b; border-radius:10px; overflow:hidden; }
+  th, td { padding:10px 12px; border-bottom:1px solid #334155; text-align:left; font-size:13px; }
+  th { background:#0b1220; color:#38bdf8; }
+  code { background:#0b1220; padding:2px 5px; border-radius:4px; color:#fbbf24; }
+</style>
+</head>
+<body>
+  <h1>EINSOF-II + MVM Swarm Progressive Benchmark Lab (L1 &rarr; L5)</h1>
+  <div class="meta">Timestamp: 2026-12-05T14:25:38 | Endpoint: <code>http://192.168.100.21:11434</code> | Cost: <b>$0.00 USD</b></div>
+  <div class="cards">
+    <div class="card"><div class="lbl">Tasks Passed</div><div class="val">6 / 7</div></div>
+    <div class="card"><div class="lbl">Checks Passed</div><div class="val">29 / 31</div></div>
+    <div class="card"><div class="lbl">Total Tokens</div><div class="val">2949</div></div>
+    <div class="card"><div class="lbl">Ghost SHM Slabs</div><div class="val">3</div></div>
+    <div class="card"><div class="lbl">Wall Time</div><div class="val">214956.0 ms</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Nivel</th><th>Tarea / Dominio</th><th>Estado</th><th>Checks</th>
+        <th>Tokens</th><th>Latencia</th><th>SHM</th><th>Defecto Stiefel</th><th>Mathesis RC</th><th>Modelos</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><b>L1</b></td><td><code>L1_T1_TICKET_TRIAGE</code><br><small style='color:#94a3b8'>Datos/Tickets</small></td><td><span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-weight:700">PASS</span></td><td>3/3</td><td>235 <small style='color:#94a3b8'>(196p/39c)</small></td><td>2899.98 ms</td><td>0</td><td><code>—</code></td><td><code>—</code></td><td><small>qwen3:1.7b</small></td></tr><tr><td><b>L1</b></td><td><code>L1_T2_ADVERSARIAL_VETO</code><br><small style='color:#94a3b8'>Matemática/Adversarial</small></td><td><span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-weight:700">PASS</span></td><td>3/3</td><td>110 <small style='color:#94a3b8'>(93p/17c)</small></td><td>1255.14 ms</td><td>0</td><td><code>inf</code></td><td><code>—</code></td><td><small>qwen3:1.7b</small></td></tr><tr><td><b>L2</b></td><td><code>L2_T1_DATA_SHM_MATHESIS_PIPELINE</code><br><small style='color:#94a3b8'>Mixto (Datos + Ghost SHM + Mathesis)</small></td><td><span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-weight:700">PASS</span></td><td>3/3</td><td>268 <small style='color:#94a3b8'>(186p/82c)</small></td><td>8246.32 ms</td><td>1</td><td><code>8.88e-16</code></td><td><code>0</code></td><td><small>qwen3:1.7b, nomic-embed-text:latest, mathesis-quantum:1.5b</small></td></tr><tr><td><b>L3</b></td><td><code>L3_T1_PARALLEL_SWARM_CONSENSUS</code><br><small style='color:#94a3b8'>Enjambre Paralelo (3 MVMs + EINSOF-II)</small></td><td><span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-weight:700">PASS</span></td><td>5/5</td><td>721 <small style='color:#94a3b8'>(449p/272c)</small></td><td>111957.89 ms</td><td>1</td><td><code>6.12e-16</code></td><td><code>0</code></td><td><small>qwen3:1.7b, qwen3:1.7b, mathesis-quantum:1.5b, qwen3:1.7b</small></td></tr><tr><td><b>L4</b></td><td><code>L4_T1_SELF_HEALING_ADVERSARIAL_CODE</code><br><small style='color:#94a3b8'>Código + RedTeam + Auto-Reparación</small></td><td><span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-weight:700">PASS</span></td><td>5/5</td><td>403 <small style='color:#94a3b8'>(179p/224c)</small></td><td>16755.99 ms</td><td>0</td><td><code>3.72e-15</code></td><td><code>—</code></td><td><small>qwen3:1.7b</small></td></tr><tr><td><b>L5</b></td><td><code>L5_ARM_A_EINSOF_MVM_SWARM</code><br><small style='color:#94a3b8'>Misión End-to-End (Arm A: EINSOF-II + MVM + SHM + Mathesis)</small></td><td><span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-weight:700">PASS</span></td><td>7/7</td><td>527 <small style='color:#94a3b8'>(254p/273c)</small></td><td>44037.35 ms</td><td>1</td><td><code>6.66e-16</code></td><td><code>0</code></td><td><small>qwen3:1.7b, mathesis-quantum:1.5b, nomic-embed-text:latest</small></td></tr><tr><td><b>L5</b></td><td><code>L5_ARM_B_MONOLITH_1D_BASELINE</code><br><small style='color:#94a3b8'>Baseline A/B (Arm B: Monolito 1D Texto)</small></td><td><span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:999px;font-weight:700">FAIL</span></td><td>3/5</td><td>685 <small style='color:#94a3b8'>(307p/378c)</small></td><td>29728.75 ms</td><td>0</td><td><code>—</code></td><td><code>—</code></td><td><small>qwen3:1.7b</small></td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

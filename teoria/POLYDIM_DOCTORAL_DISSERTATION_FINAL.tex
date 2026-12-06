@@ -25,6 +25,7 @@
 \theoremstyle{definition}
 \newtheorem{definition}{Definition}
 \newtheorem{remark}{Remark}
+\newtheorem{protocol}{Protocol}
 
 % Listings styling for low-level systems & FFI
 \lstset{
@@ -48,7 +49,7 @@
   \textbf{Ariel H. Garc\'ia Traba}\\
   \textit{Independent Systems \& Applied Math Researcher}\\
   \textit{EinsofOS Independent Research Initiative (Buenos Aires, Argentina)}\\
-  \texttt{polydim.einsof@gmail.com} \quad\vert\quad \texttt{ORCID: 0009-0001-2787-6067}
+  \texttt{polydim.einsof@gmail.com} \quad$\vert$\quad \texttt{ORCID: 0009-0001-2787-6067}
   \thanks{Independent working monograph (unreviewed preprint; not yet submitted to or defended before an academic doctoral jury).}
 }
 
@@ -57,7 +58,7 @@
 \maketitle
 
 \begin{abstract}
-Standard inter-agent LLM pipelines frequently serialize numerical activations and reasoning state into text/JSON over network boundaries. This working monograph evaluates \textbf{POLYDIM / EinsofOS}, an open-source research prototype combining local OS shared-memory tensor transport (\textbf{PMTP}: \emph{Phantom Memory Transfer Protocol}) with subspace-isometric projections onto the compact Stiefel manifold $\mathrm{St}(k, D) = \{X \in \mathbb{R}^{D\times k} : X^\top X = I_k\} \subset (S^{D-1})^k$. Crucially, IEEE-754 `float64` JSON roundtrips preserve exact numeric bits (losing $0$ bits); shared memory reduces UTF-8 parsing CPU overhead and socket roundtrips, whereas Stiefel projections with $k < D$ preserve geometry on the $k$-dimensional subspace only (and are not lossless over $\mathbb{R}^D$). In reproducible host benchmarks (`D=4096` `float64`, `N=200` post-warmup; see `benchmarks/benchmark_ipc_neutral.py`), authenticated \texttt{PmtpShmBus} (`SipHash-2-4` + cross-process lock guard) achieves $p_{50} = 169.30\,\mu\text{s}$ ($0.3871\,\text{GB/s}$ effective R+W) compared to $9{,}438.05\,\mu\text{s}$ for JSON over TCP loopback ($55.7\times$) and $14.50\,\mu\text{s}$ for unauthenticated \texttt{multiprocessing.shared\_memory}. Combinatorial bounds are tracked in Lean~4 (`Nat` without Mathlib), and PostgreSQL~16 serves solely as an empirical telemetry index.
+Standard inter-agent LLM pipelines frequently serialize numerical activations and reasoning state into text/JSON over network boundaries. This working monograph evaluates \textbf{POLYDIM / EinsofOS}, an open-source research prototype combining local OS shared-memory tensor transport (\textbf{PMTP}: \emph{Phantom Memory Transfer Protocol}) with subspace-isometric projections onto the compact Stiefel manifold $\mathrm{St}(k, D) = \{X \in \mathbb{R}^{D\times k} : X^\top X = I_k\} \subset (S^{D-1})^k$. Crucially, IEEE-754 \texttt{float64} JSON roundtrips preserve exact numeric bits (losing $0$ bits); shared memory reduces UTF-8 parsing CPU overhead and socket roundtrips, whereas Stiefel projections with $k < D$ preserve geometry on the $k$-dimensional subspace only (and are not lossless over $\mathbb{R}^D$). In reproducible host benchmarks ($D=4096$ \texttt{float64}, $N=200$ post-warmup; see \texttt{benchmarks/benchmark\_ipc\_neutral.py}), authenticated \texttt{PmtpShmBus} (\texttt{SipHash-2-4} + cross-process lock guard) achieves $p_{50} = 169.30\,\mu\text{s}$ ($0.3871\,\text{GB/s}$ effective R+W) compared to $9{,}438.05\,\mu\text{s}$ for JSON over TCP loopback ($55.7\times$) and $14.50\,\mu\text{s}$ for unauthenticated \texttt{multiprocessing.shared\_memory}. Combinatorial bounds are tracked in Lean~4 (\texttt{Nat} without Mathlib), and PostgreSQL~16 serves solely as an empirical telemetry index.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -405,7 +406,7 @@ Encapsulating raw shared pointers in Dart \texttt{NativeFinalizer} constructs gu
 \end{theorem}
 
 \begin{theorem}[ISO C++20 Data-Race Freedom via Atomic Reader Ticket Reservation --- \label{thm:polydim_0900}]
-In a lock-free shared memory region where readers execute non-atomic \texttt{std::memcpy} on $D \times K$ slabs, publishing an isolated atomic index (\texttt{std::atomic<uint32_t> published\_idx}) incurs Data Races (Undefined Behavior under ISO C++20 \S 6.9.2) whenever a descheduled reader is overtaken by a fast writer (ABA wrap-around). Data-Race Freedom (DRF) strictly requires atomic slot reservation with reader counts (\texttt{reader\_count[3]} and RAII lease guards): readers increment \texttt{reader\_count[slot]} via \texttt{fetch\_add(1, memory\_order\_acquire)}, writers verify \texttt{reader\_count[slot] == 0} via \texttt{compare\_exchange\_strong} before mutating, and readers release via \texttt{fetch\_sub(1, memory\_order\_release)}, establishing formal \emph{happens-before} edges across all processes.
+In a lock-free shared memory region where readers execute non-atomic \texttt{std::memcpy} on $D \times K$ slabs, publishing an isolated atomic index (\texttt{std::atomic<uint32\_t> published\_idx}) incurs Data Races (Undefined Behavior under ISO C++20 \S 6.9.2) whenever a descheduled reader is overtaken by a fast writer (ABA wrap-around). Data-Race Freedom (DRF) strictly requires atomic slot reservation with reader counts (\texttt{reader\_count[3]} and RAII lease guards): readers increment \texttt{reader\_count[slot]} via \texttt{fetch\_add(1, memory\_order\_acquire)}, writers verify \texttt{reader\_count[slot] == 0} via \texttt{compare\_exchange\_strong} before mutating, and readers release via \texttt{fetch\_sub(1, memory\_order\_release)}, establishing formal \emph{happens-before} edges across all processes.
 \end{theorem}
 
 \begin{theorem}[Canonical Generational Seqlock \& Parity Linearization --- \label{thm:polydim_0905}]
@@ -495,7 +496,7 @@ Continuous Verification Cycles & Unverified & \textbf{26,155 Cycles} & \textbf{1
 As demonstrated in Table~\ref{tab:multi_silicon_benchmarks}, scaling dimension from $D = 10^5$ to $D = 10^7$ preserves strict $\mathcal{O}(D)$ linear execution time. On the AMD CPU floor, Rust and C++20 exhibit bitwise parity ($\Delta_{\text{cross}} = 0.00 \times 10^0$). On Dual Tesla T4 GPUs, Triton SRAM tile reduction computes unit norms across $10^7$ doubles in $4.82\,\text{ms}$. On Google Cloud TPU, XLA graph fusion executes the entire Stiefel retraction within high-bandwidth SRAM/HBM without host roundtrips.
 
 \subsection{Adversarial Torture Suite Invariants}
-Physical execution under \texttt{e28_asymptotic_silicon_benchmarks.py} confirmed 27/27 adversarial assertions passed:
+Physical execution under \texttt{e28\_asymptotic\_silicon\_benchmarks.py} confirmed 27/27 adversarial assertions passed:
 \begin{enumerate}
     \item \textbf{Subnormal Floats ($10^{-315}$ at $D = 10^6$):} Preserves unit norm ($\|X\|_2 = 1.0 \pm 10^{-12}$) without underflow flush.
     \item \textbf{Extreme Exponents ($10^{300}$ at $D = 10^6$):} Pre-scaling absorbs exponent overflow without NaN generation.
@@ -559,7 +560,7 @@ Future work will focus on extending the LeaseGuard subsystem to distributed cros
 
 Under \textbf{Rule 0 (Anti-Amnesia Bootstrap \& PostgreSQL 16 Exclusivity)}, all 1,739 theorems of the POLYDIM-EINSOF project reside in \texttt{polydim\_vec\_db} (table \texttt{polydim\_theorems}). This appendix presents the formal taxonomy across the 6 architectural blocks, cataloging representative theorems, invariant guarantees, and physical silicon verification harnesses.
 
-\subsection{Block 1: Hyperspherical Geometry $\mathcal{S}^{D-1}$ & Clifford Algebras}
+\subsection{Block 1: Hyperspherical Geometry $\mathcal{S}^{D-1}$ \& Clifford Algebras}
 \textbf{Analytical Domain:} Foundations of high-dimensional Riemannian geometry, geodesic parallel transport on unit spheres, Grassmannian projections, and spinor Clifford representations $\mathcal{C}\ell(p, q)$ eliminating the 1D tokenization worm.\\
 \textbf{Total Certified Theorems:} 420 (IDs 1--420)\\
 \textbf{Silicon Status:} 100\% Verified with Exit Code 0 across continuous physical cycles.
@@ -597,7 +598,7 @@ Under \textbf{Rule 0 (Anti-Amnesia Bootstrap \& PostgreSQL 16 Exclusivity)}, all
 \end{longtable}
 \end{center}
 
-\subsection{Block 2: Discrete Stiefel Manifolds & Kulisch Superaccumulators}
+\subsection{Block 2: Discrete Stiefel Manifolds \& Kulisch Superaccumulators}
 \textbf{Analytical Domain:} Low-rank Cayley-Sherman-Morrison-Woodbury retractions on $\mathrm{St}(D, K)$, exact asymptotic limits, and Kulisch 4,288-bit superaccumulation with bit-exact IEEE-754 RNE reduction.\\
 \textbf{Total Certified Theorems:} 362 (IDs 421--877)\\
 \textbf{Silicon Status:} 100\% Verified with Exit Code 0 across continuous physical cycles.
@@ -619,7 +620,7 @@ Under \textbf{Rule 0 (Anti-Amnesia Bootstrap \& PostgreSQL 16 Exclusivity)}, all
 \textbf{421} & 156 & Acotamiento de Curvatura Seccional Negativa Constante K = -1 \label{thm:polydim_0421} & \texttt{verify\_th\_421.py} & \texttt{EXIT\_0} \\
 \textbf{422} & 157 & Estabilizadores de Celda de Haah 3D con Fractones Topológicos Inmóviles \label{thm:polydim_0422} & \texttt{verify\_th\_422.py} & \texttt{EXIT\_0} \\
 \textbf{423} & 157 & Supresión Exponencial de Tasa de Error Lógico en Códigos de Superficie \label{thm:polydim_0423} & \texttt{verify\_th\_423.py} & \texttt{EXIT\_0} \\
-\textbf{424} & 157 & Conmutación Exacta y Ortogonalidad de Síndromes Cuánticos en Toros T\tex... \label{thm:polydim_0424} & \texttt{verify\_th\_424.py} & \texttt{EXIT\_0} \\
+\textbf{424} & 157 & Conmutación Exacta y Ortogonalidad de Síndromes Cuánticos en Toros $T^d$ \label{thm:polydim_0424} & \texttt{verify\_th\_424.py} & \texttt{EXIT\_0} \\
 \textbf{425} & 158 & Descomposición SVD Truncada con Cota de Error de Frobenius en Redes Tens... \label{thm:polydim_0425} & \texttt{verify\_th\_425.py} & \texttt{EXIT\_0} \\
 \textbf{426} & 158 & Optimización de Árbol de Contracción de Redes PEPS 2D vía Treewidth Mínimo \label{thm:polydim_0426} & \texttt{verify\_th\_426.py} & \texttt{EXIT\_0} \\
 \textbf{427} & 158 & Preservación de Simetrías Continuas U(1) y SU(2) en Bloques Tensoriales \label{thm:polydim_0427} & \texttt{verify\_th\_427.py} & \texttt{EXIT\_0} \\
@@ -635,7 +636,7 @@ Under \textbf{Rule 0 (Anti-Amnesia Bootstrap \& PostgreSQL 16 Exclusivity)}, all
 \end{longtable}
 \end{center}
 
-\subsection{Block 3: Topological Invariants, Hodge 1-Laplacian & Betti Numbers}
+\subsection{Block 3: Topological Invariants, Hodge 1-Laplacian \& Betti Numbers}
 \textbf{Analytical Domain:} Simplicial complex topology, Hodge-Helmholtz $L_2$ orthogonal decompositions, persistent harmonic 1-forms, and consensus synchronization across multi-agent interaction graphs.\\
 \textbf{Total Certified Theorems:} 323 (IDs 878--1200)\\
 \textbf{Silicon Status:} 100\% Verified with Exit Code 0 across continuous physical cycles.
@@ -743,7 +744,7 @@ Under \textbf{Rule 0 (Anti-Amnesia Bootstrap \& PostgreSQL 16 Exclusivity)}, all
 \textbf{1581} & 26787 & Vector C: Contención de spinlocks vs mutex con backoff exponencial \label{thm:polydim_1581} & \texttt{verify\_th\_1581.py} & \texttt{EXIT\_0} \\
 \textbf{1582} & 26788 & Vector D: Google Cloud TPU v2..v6e bfloat16 range vs binary64 exactitude \label{thm:polydim_1582} & \texttt{verify\_th\_1582.py} & \texttt{EXIT\_0} \\
 \textbf{1583} & 26789 & Vector A: Lifetime tracking de AnchoredArray en wrappers PyCapsule y mmap \label{thm:polydim_1583} & \texttt{verify\_th\_1583.py} & \texttt{EXIT\_0} \\
-\textbf{1584} & 26790 & Vector B: Kulisch superaccumulator: cota libre de acarreo en radix 2\tex... \label{thm:polydim_1584} & \texttt{verify\_th\_1584.py} & \texttt{EXIT\_0} \\
+\textbf{1584} & 26790 & Vector B: Kulisch superaccumulator: cota libre de acarreo en radix $2^{32}$ \label{thm:polydim_1584} & \texttt{verify\_th\_1584.py} & \texttt{EXIT\_0} \\
 \textbf{1585} & 26791 & Vector C: Afinidad de hilos (thread pinning) en procesadores con CCDs as... \label{thm:polydim_1585} & \texttt{verify\_th\_1585.py} & \texttt{EXIT\_0} \\
 \bottomrule
 \end{longtable}

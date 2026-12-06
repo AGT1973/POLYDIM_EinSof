@@ -1,0 +1,30 @@
+{
+  "deseq2_r_version": "1.46.0",
+  "r_host": "ariel@192.168.100.21",
+  "genes": 20,
+  "samples": 6,
+  "size_factors_mathesis": [
+    0.917269494132,
+    1.18452049928,
+    0.787953208142,
+    1.040066936301,
+    1.315188414887,
+    0.850970148852
+  ],
+  "size_factors_r_deseq2": [
+    0.917269494132,
+    1.18452049928,
+    0.787953208142,
+    1.040066936301,
+    1.315188414887,
+    0.850970148852
+  ],
+  "size_factors_max_abs_diff": 8.881784197001252e-16,
+  "norm_counts_sum_abs_diff": 1.4551915228366852e-11,
+  "lfc_pearson_r": 0.99999982,
+  "lfc_max_abs_diff": 0.002347,
+  "stiefel_defect": 6.661338147750939e-16,
+  "mathesis_exit_code": 0,
+  "shm_slab_id": 1,
+  "passed": true
+}

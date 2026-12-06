@@ -1,0 +1,66 @@
+{
+  "timestamp": "2026-12-05T13:52:57",
+  "endpoint": "http://192.168.100.21:11434",
+  "roster": {
+    "orchestrator": "qwen3:1.7b",
+    "monolith": "qwen3:1.7b",
+    "mvm_router": "polydim-comms-slm:latest",
+    "mvm_logic": "qwen3:1.7b",
+    "mvm_extract": "qwen3:1.7b",
+    "mvm_mathesis": "mathesis-quantum:1.5b",
+    "mvm_critic": "qwen3:1.7b",
+    "mvm_embed": "nomic-embed-text:latest"
+  },
+  "tasks_passed": 0,
+  "tasks_total": 1,
+  "checks_passed": 3,
+  "checks_total": 5,
+  "total_tokens": 256,
+  "total_shm_slabs": 1,
+  "total_latency_ms": 185706.53,
+  "json_path": "E:\\Polydim_2027_core\\einsof_mvm_lab\\results\\lab_run_20261205_135257.json",
+  "html_path": "E:\\Polydim_2027_core\\einsof_mvm_lab\\results\\einsof_mvm_dashboard.html",
+  "results": [
+    {
+      "level": "L3",
+      "task_id": "L3_T1_PARALLEL_SWARM_CONSENSUS",
+      "domain": "Enjambre Paralelo (3 MVMs + EINSOF-II)",
+      "passed": false,
+      "checks_passed": 3,
+      "checks_total": 5,
+      "total_tokens": 256,
+      "prompt_tokens": 190,
+      "completion_tokens": 66,
+      "latency_ms": 185656.35,
+      "shm_slabs_used": 1,
+      "max_stiefel_defect": 1.1102230246251565e-15,
+      "mathesis_exit_code": 0,
+      "models_used": [
+        "qwen3:1.7b",
+        "qwen3:1.7b",
+        "mathesis-quantum:1.5b",
+        "qwen3:1.7b"
+      ],
+      "details": {
+        "branch_sla": {
+          "ok": false,
+          "parsed": {}
+        },
+        "branch_neumaier": {
+          "ok": false,
+          "error": "",
+          "code_len": 0
+        },
+        "branch_mathesis": {
+          "ok": true,
+          "exit_code": 0
+        },
+        "shm_slab_id": 1,
+        "orchestrator_merge": {
+          "all_green": false,
+          "verified_branches": 1
+        }
+      }
+    }
+  ]
+}

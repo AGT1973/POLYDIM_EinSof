@@ -1,0 +1,84 @@
+{
+  "seed": 20261203,
+  "contact_external_reviewer": "rlore@comway.com.ar",
+  "python": "3.15.0",
+  "platform": "Windows-11-10.0.22621-SP0",
+  "items": [
+    {
+      "item": "1_helena_png_128x64_rgba",
+      "dim": 4096,
+      "png_bytes": 31626,
+      "png_path": "E:\\Polydim_2027_core\\truninger_repro_pack\\results\\helena_d4096_128x64_rgba.png",
+      "encode_ms": 1.5413,
+      "decode_ms": 0.3099,
+      "max_abs_error_fp64": 0.0,
+      "cosine_similarity": 1.0,
+      "stiefel_defect": 0.0,
+      "json_1d_chars": 83501,
+      "est_1d_tokens": 20875,
+      "vision_tile_tokens_gemini_spec": 258,
+      "token_reduction_pct_vs_1d": 98.76,
+      "live_api_usage_note": "Bit-exact codec verified offline ($0 USD). For live provider usage.prompt_tokens capture, pass GEMINI_API_KEY and invoke gemini_vision_usage_probe().",
+      "passed": true
+    },
+    {
+      "item": "2_track3_aml_stiefel_detector",
+      "seed": 20261203,
+      "dataset_type": "synthetic_reproducible_subspace_benchmark",
+      "n_train": 700,
+      "n_test": 300,
+      "dim": 64,
+      "subspace_k": 8,
+      "stiefel_defect": 2.6218905207234415e-15,
+      "roc_auc": 1.0,
+      "roc_auc_ci95": [
+        1.0,
+        1.0
+      ],
+      "negative_control_permuted_auc": 0.52549,
+      "passed": true
+    },
+    {
+      "item": "3_qpu_ibm_fez_mermin5",
+      "backend": "ibm_fez",
+      "job_id": "dbmcj2l8mdtc73d7nuqg",
+      "job_url": "https://quantum.ibm.com/jobs/dbmcj2l8mdtc73d7nuqg",
+      "total_shots": 64000,
+      "classical_bound": 4.0,
+      "quantum_ideal": 16.0,
+      "m5_qpu_measured": 13.364,
+      "m5_ci95_conservative": [
+        13.24,
+        13.488
+      ],
+      "violation_sigma": 148.06,
+      "m5_post_trex": 14.0081,
+      "m5_post_dual_trex_lindblad": 14.857,
+      "raw_bitstring_note": "Summary telemetry JSON from IBM Quantum job dbmcj2l8mdtc73d7nuqg verified. Full raw per-shot bitstring export requires IBM Quantum token pull for job_id.",
+      "passed": true
+    },
+    {
+      "item": "4_mathesis_native_vs_numpy_cold_exec",
+      "os": "Windows-11-10.0.22621-SP0",
+      "target_format": "pe",
+      "mth_source": "E:\\Polydim_2027_core\\truninger_repro_pack\\results\\truninger_bench_d64.mth",
+      "binary_path": "E:\\Polydim_2027_core\\truninger_repro_pack\\results\\truninger_bench_d64.exe",
+      "binary_size_kb": 4.5,
+      "compile_ms": 14.758,
+      "all_exit_codes_zero": true,
+      "mathesis_median_ms": 6.878,
+      "mathesis_ci95_ms": [
+        6.383,
+        8.748
+      ],
+      "numpy_cold_median_ms": 328.206,
+      "numpy_cold_ci95_ms": [
+        319.84,
+        342.671
+      ],
+      "cold_exec_speedup_x": 47.72,
+      "passed": true
+    }
+  ],
+  "all_passed": true
+}
