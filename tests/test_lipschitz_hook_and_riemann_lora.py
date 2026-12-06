@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 import math
-import torch
+import pytest
 import numpy as np
 
 from pmtp_mlm_orchestrator import attach_stiefel_layer_hook, compute_stiefel_lipschitz_bound
 from pmtp.pmtp_riemannian_stiefel import PmtpRiemannianStiefel
-from benchmarks.fp32_mathesis_ablation_200 import (
-    build_tiny_dryrun_model_and_tokenizer,
-    apply_fp32_lora_if_requested,
-)
-from benchmarks.real_llm_harness import format_prompt_for_model, generate_distinct_eval_items
+
+
+def test_compute_stiefel_lipschitz_bound_pure_numpy():
+    W_probe = np.eye(8, dtype=np.float64)
+    W_probe[0, 0], W_probe[1, 1] = -1.0, -1.0
+    alpha_max, spec_diff = compute_stiefel_lipschitz_bound(W_probe, max_rel_drift=0.05)
+    assert math.isclose(spec_diff, 2.0, rel_tol=1e-9)
+    assert math.isclose(alpha_max, 0.025, rel_tol=1e-9)
 
 
 def test_lipschitz_alpha_bound_enforced():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    from benchmarks.fp32_mathesis_ablation_200 import build_tiny_dryrun_model_and_tokenizer
+    from benchmarks.real_llm_harness import format_prompt_for_model
+
     model, tok = build_tiny_dryrun_model_and_tokenizer(seed=20261206)
     d = int(model.config.hidden_size)
     W_probe = np.eye(d, dtype=np.float64)
@@ -45,6 +53,15 @@ def test_lipschitz_alpha_bound_enforced():
 
 
 def test_riemann_lora_cot_fp32_orthogonality():
+    pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    pytest.importorskip("peft")
+    from benchmarks.fp32_mathesis_ablation_200 import (
+        build_tiny_dryrun_model_and_tokenizer,
+        apply_fp32_lora_if_requested,
+    )
+    from benchmarks.real_llm_harness import format_prompt_for_model, generate_distinct_eval_items
+
     model, tok = build_tiny_dryrun_model_and_tokenizer(seed=20261206)
     items = generate_distinct_eval_items(n_items=8, seed=20261206)
     pairs = [(format_prompt_for_model(tok, it["prompt"]), it["cot"]) for it in items]
