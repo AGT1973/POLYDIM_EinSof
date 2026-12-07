@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import socket
 import struct
 import threading
@@ -106,17 +107,19 @@ def _decode_message(auth_key: bytes, data: bytes,
     if len(data) < _HEADER_SIZE + meta_len:
         raise ValueError("Payload truncado")
     meta_bytes = data[_HEADER_SIZE: _HEADER_SIZE + meta_len]
-    # Anti-replay: ventana temporal ±300s + registro acotado de nonces
-    if enforce_freshness and ts_ns > 0:
+    # 1. Verificar MAC primero (fail-closed antes de filtrar nonce/timestamp)
+    mac_expected = _blake2s_mac(auth_key, nonce, ts_ns, slab_id, meta_bytes)
+    if not _hmac_compare(mac_recv, mac_expected):
+        raise ValueError("MAC BLAKE2s inválido — mensaje corrupto o forjado")
+    # 2. Anti-replay: ventana temporal ±300s (sin bypass ts_ns=0) + registro acotado de nonces
+    if enforce_freshness:
+        if ts_ns <= 0:
+            raise ValueError("Timestamp inválido (ts_ns <= 0) con enforce_freshness=True")
         skew = abs(time.time_ns() - ts_ns)
         if skew > _MAX_TIMESTAMP_SKEW_NS:
             raise ValueError(f"Timestamp fuera de ventana de frescura: skew_ns={skew} > {_MAX_TIMESTAMP_SKEW_NS}")
     if nonce in seen_nonces:
         raise ValueError(f"Replay detectado: nonce={nonce} ya fue visto")
-    # MAC verify
-    mac_expected = _blake2s_mac(auth_key, nonce, ts_ns, slab_id, meta_bytes)
-    if not _hmac_compare(mac_recv, mac_expected):
-        raise ValueError("MAC BLAKE2s inválido — mensaje corrupto o forjado")
     # Nonce se acepta solo después de verificar MAC; cota de memoria _MAX_SEEN_NONCES
     if isinstance(seen_nonces, deque):
         seen_nonces.append(nonce)
@@ -151,11 +154,15 @@ class AladinTelepathyClient:
 
     def __init__(self, host: str = "192.168.100.21", port: int = 9999,
                  auth_key: bytes = b""):
+        if len(auth_key) < 1:
+            env_key = os.environ.get("PMTP_ALADIN_KEY", "")
+            if env_key:
+                auth_key = env_key.encode("utf-8")[:32]
+            else:
+                auth_key = os.urandom(32)
+                log.warning("PMTP_ALADIN_KEY no configurada; usando clave efímera aleatoria de 32B")
         if len(auth_key) > 32:
             raise ValueError("auth_key debe tener ≤32 bytes para BLAKE2s")
-        if len(auth_key) < 1:
-            # Permitir clave por defecto para pruebas
-            auth_key = b"\x00"
         self.host = host
         self.port = port
         self._auth_key: bytes = auth_key

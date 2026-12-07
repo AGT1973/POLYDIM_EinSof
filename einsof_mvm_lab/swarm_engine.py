@@ -221,7 +221,7 @@ class EinsofMvmSwarmEngine:
         out_dir.mkdir(parents=True, exist_ok=True)
         is_win = sys.platform == "win32"
         is_linux = sys.platform.startswith("linux")
-        target = "win64" if is_win else "linux64"
+        target = "win64" if is_win else "elf64"
         ext = ".exe" if is_win else ""
         exe_path = out_dir / f"mth_swarm_{int(time.time_ns() % 10_000_000)}{ext}"
 
@@ -253,12 +253,24 @@ class EinsofMvmSwarmEngine:
             )
 
         t1 = time.perf_counter()
-        proc = subprocess.run(
-            [str(exe_path)],
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
+        try:
+            proc = subprocess.run(
+                [str(exe_path)],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            exec_ms = (time.perf_counter() - t1) * 1000.0
+            return MathesisExecReceipt(
+                compiled=True,
+                exit_code=-1,
+                exe_path=str(exe_path),
+                compile_ms=round(compile_ms, 2),
+                exec_ms=round(exec_ms, 2),
+                stdout="",
+                stderr=f"Execution error: {exc}",
+            )
         exec_ms = (time.perf_counter() - t1) * 1000.0
         return MathesisExecReceipt(
             compiled=True,

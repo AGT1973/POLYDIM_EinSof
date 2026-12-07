@@ -18,7 +18,7 @@ import platform
 
 # Hashes canónicos POSIX (LF) universales (independientes de CRLF / git autocrlf)
 CANONICAL_LF_HASHES = {
-    "mthc.py": "be8e4718a446bdcbc3e8c3e085aae7fdd2ac0c2438c3078ab5133904fb4987c9",
+    "mthc.py": "bdbf6fe0e31f320daf03c704b928d7dc526bef68d2537ce054cb3783c9a6a621",
     "setup_mathesis.py": "3c8c793c1bb6aed3a79a323c77d5d10d77d8339b741757a01c480b019d96d531",
     "test_mthc_suite.py": "946fe57be72e5c2b86c087904f1689d5375e41d423269ea99128513a111357c7",
     "primer_ejecutable.mth": "e9ab5569f8c54cdb6a193678bbe64d43e7be77fc2a0860183a6c60201ed8986d"
@@ -26,7 +26,7 @@ CANONICAL_LF_HASHES = {
 
 # Hashes Windows CRLF (checkout con autocrlf=true)
 WINDOWS_CRLF_HASHES = {
-    "mthc.py": "7944fa02df9750559df750cde64d6bc01b336ae06d57504c6df0785523b6ff53",
+    "mthc.py": "fed788befa35f60df4e3329bbb7043bde4d9c31dfa2d4008940c94c01f969bc2",
     "setup_mathesis.py": "489bc283cbbe3b313c3c73ae0cdfc92fc36bad001f37facc8f2141d38c0fdad0",
     "test_mthc_suite.py": "5b51bb3b7e4cebe3f0739e43389dbe38eb97b05a2e0d0a6110487960abef6dab",
     "primer_ejecutable.mth": "57df1bd5582fa3b8bfa43bef3c536aa1f91d5226a756eed2a6ffe3da869b8f57"

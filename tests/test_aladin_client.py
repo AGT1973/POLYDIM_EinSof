@@ -69,6 +69,28 @@ def test_aladin_send_ptr_offline(offline_client: AladinTelepathyClient):
         assert client.send_slab_ptr(slab_id=101, metadata=metadata) is False
 
 
+def test_aladin_security_hardening():
+    """Verifica rechazo de ts_ns=0, MAC antes de replay y clave no nula por defecto."""
+    import struct
+    from pmtp.pmtp_aladin import _HEADER_FMT
+
+    c = AladinTelepathyClient(host=UNAVAILABLE_HOST, port=UNAVAILABLE_PORT)
+    assert c._auth_key != b"\x00" and len(c._auth_key) == 32
+
+    meta = b'{"ok":1}'
+    mac_zero = _blake2s_mac(AUTH_KEY, 99, 0, 7, meta)
+    msg_zero_ts = struct.pack(_HEADER_FMT, ALADIN_MAGIC, ALADIN_VERSION, 99, 0, 7, len(meta), mac_zero) + meta
+    seen: set[int] = set()
+    with pytest.raises(ValueError, match="Timestamp inválido"):
+        _decode_message(AUTH_KEY, msg_zero_ts, seen, enforce_freshness=True)
+    assert 99 not in seen
+
+    bad_msg = struct.pack(_HEADER_FMT, ALADIN_MAGIC, ALADIN_VERSION, 100, time.time_ns(), 7, len(meta), b"\xaa" * 32) + meta
+    with pytest.raises(ValueError, match="MAC BLAKE2s inválido"):
+        _decode_message(AUTH_KEY, bad_msg, seen, enforce_freshness=True)
+    assert 100 not in seen
+
+
 # ---------------------------------------------------------------------------
 # 3. test_aladin_nonce_anti_replay
 # Verificar que dos mensajes con el mismo nonce son rechazados.

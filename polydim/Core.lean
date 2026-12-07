@@ -273,7 +273,8 @@ theorem rotor_sandwich_prod
 
 /--
 ==============================================================================
-TEOREMA CUMBRE 1: CLIFFORD SPINOR ISOMETRY THEOREM
+TEOREMA CONDICIONAL 1: CLIFFORD SPINOR ISOMETRY THEOREM
+(Condicional a los axiomas de la estructura `CliffordAlgebra`, sin instancia concreta aquí).
 Para cualquier rotación espinorial R ∈ Spin(p, q) actuando sobre estados
 ψ, φ ∈ S^{D-1}, la métrica de Riemann inducida por el álgebra de Clifford
 y el producto interno geométrico son estrictamente isométricos:
@@ -335,9 +336,10 @@ structure LatentTensor (D : Nat) where
   dim_pos    : D > 0
   H_X        : Nat
   I_XY       : Nat
-  /-- SEV1-LEAN-01 SOTA FIX: Cota analítica formal derivada de la entropía diferencial
-      en S^{D-1}: h(S^{D-1}) = (D/2)·log₂(2πe) - (1/2)·log₂(D) ≥ D · 2 bits para todo D ≥ 2.
-      Erradica la sobreestimación empírica D * 4. -/
+  /-- Hipótesis proxy discreta en `Nat`: `H_X ≥ D * 2` en unidades cuantizadas de bits.
+      Nota epistemológica: NO representa la entropía diferencial continua de la distribución
+      uniforme sobre S^{D-1} (que tiende a -∞ cuando D → ∞), ni la cota asintótica
+      (D/2)·log₂(2πe) - (1/2)·log₂(D) (que es < 2D para D < 64). -/
   geom_bound : H_X ≥ D * 2
   info_pos   : I_XY > 0
   deriving Repr

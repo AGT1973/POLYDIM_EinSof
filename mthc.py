@@ -148,8 +148,12 @@ class Lexer:
             while self.pos < len(self.source) and self.source[self.pos].isdigit():
                 num_str += self.advance()
 
+        try:
+            val = float(num_str) if is_float else int(num_str)
+        except ValueError as exc:
+            raise SyntaxError(f"{self.filename}:{start_line}:{start_col}: Número inválido '{num_str}'") from exc
         return Token(TokenType.FLOAT if is_float else TokenType.INTEGER,
-                     float(num_str) if is_float else int(num_str), start_line, start_col)
+                     val, start_line, start_col)
 
     def read_ident(self) -> Token:
         start_line, start_col = self.line, self.col
@@ -341,7 +345,10 @@ class Parser:
             k = str(k_tok.value).upper()
             self.expect(TokenType.EQUALS)
             v_tok = self.advance()
-            if v_tok.type in (TokenType.HEX, TokenType.INTEGER, TokenType.FLOAT):
+            if v_tok.type == TokenType.MINUS and self.current().type in (TokenType.HEX, TokenType.INTEGER, TokenType.FLOAT):
+                num_tok = self.advance()
+                attrs[k] = -num_tok.value
+            elif v_tok.type in (TokenType.HEX, TokenType.INTEGER, TokenType.FLOAT):
                 attrs[k] = v_tok.value
             elif v_tok.type in (TokenType.IDENT, TokenType.KEYWORD):
                 v_str = str(v_tok.value)
@@ -349,6 +356,12 @@ class Parser:
                     next_tok = self.advance()
                     v_str += '+' + str(next_tok.value)
                 attrs[k] = v_str
+            elif v_tok.type == TokenType.STRING:
+                attrs[k] = str(v_tok.value)
+            else:
+                raise SyntaxError(
+                    f"{self.filename}:{v_tok.line}:{v_tok.col}: Valor de atributo no soportado para '{k}': {v_tok.type.name} ({v_tok.value!r})"
+                )
         return ASTNode(ASTNodeType.OPCODE_STMT, op_name, attrs=attrs, line=op_tok.line)
 
 
@@ -1187,13 +1200,13 @@ class WindowsPEVectorEmitter:
 
         sym_loop = len(self.code)
         self.code.extend(b'\xF2\x0F\x10\x04\xC6')      # movsd xmm0, [rsi + rax*8] (p)
-        self.code.extend(b'\xF2\x0F\x10\x04\xC2')      # movsd xmm1, [rdx + rax*8] (q)
+        self.code.extend(b'\xF2\x0F\x10\x0C\xC2')      # movsd xmm1, [rdx + rax*8] (q)
         self.code.extend(b'\x66\x0F\x28\xD0')          # movapd xmm2, xmm0
         self.code.extend(b'\xF2\x0F\x59\xD4')          # mulsd xmm2, xmm4 (c*p)
         self.code.extend(b'\x66\x0F\x28\xD9')          # movapd xmm3, xmm1
         self.code.extend(b'\xF2\x0F\x59\xDD')          # mulsd xmm3, xmm5 (s*q)
         self.code.extend(b'\xF2\x0F\x5C\xD3')          # subsd xmm2, xmm3 (p' = c*p - s*q)
-        self.code.extend(b'\xF2\x0F\x11\x04\xC7')      # movsd [rdi + rax*8], xmm2
+        self.code.extend(b'\xF2\x0F\x11\x14\xC7')      # movsd [rdi + rax*8], xmm2
 
         self.code.extend(b'\xF2\x0F\x59\xC5')          # mulsd xmm0, xmm5 (s*p)
         self.code.extend(b'\xF2\x0F\x59\xCC')          # mulsd xmm1, xmm4 (c*q)
@@ -1499,13 +1512,13 @@ class LinuxELFVectorEmitter:
 
         sym_loop = len(self.code)
         self.code.extend(b'\xF2\x0F\x10\x04\xC6')      # movsd xmm0, [rsi + rax*8] (p)
-        self.code.extend(b'\xF2\x0F\x10\x04\xC2')      # movsd xmm1, [rdx + rax*8] (q)
+        self.code.extend(b'\xF2\x0F\x10\x0C\xC2')      # movsd xmm1, [rdx + rax*8] (q)
         self.code.extend(b'\x66\x0F\x28\xD0')          # movapd xmm2, xmm0
         self.code.extend(b'\xF2\x0F\x59\xD4')          # mulsd xmm2, xmm4 (c*p)
         self.code.extend(b'\x66\x0F\x28\xD9')          # movapd xmm3, xmm1
         self.code.extend(b'\xF2\x0F\x59\xDD')          # mulsd xmm3, xmm5 (s*q)
         self.code.extend(b'\xF2\x0F\x5C\xD3')          # subsd xmm2, xmm3 (p' = c*p - s*q)
-        self.code.extend(b'\xF2\x0F\x11\x04\xC7')      # movsd [rdi + rax*8], xmm2
+        self.code.extend(b'\xF2\x0F\x11\x14\xC7')      # movsd [rdi + rax*8], xmm2
 
         self.code.extend(b'\xF2\x0F\x59\xC5')          # mulsd xmm0, xmm5 (s*p)
         self.code.extend(b'\xF2\x0F\x59\xCC')          # mulsd xmm1, xmm4 (c*q)
@@ -2370,7 +2383,10 @@ def compile_mathesis(
         pcc_receipt = emit_lean_proof_and_verify(static_info, source, output_path, verify_lean=verify_lean)
 
     t = target.lower()
-    is_linux = t in ("elf64", "linux", "elf_obj") or output_path.endswith(".elf") or output_path.endswith(".o")
+    valid_targets = {"win64", "elf64", "linux", "coff", "win64_obj", "elf_obj", "linux_obj"}
+    if t not in valid_targets:
+        raise ValueError(f"TargetError: target '{target}' no soportado (válidos: {sorted(valid_targets)})")
+    is_linux = t in ("elf64", "linux", "elf_obj", "linux_obj") or output_path.endswith(".elf") or output_path.endswith(".o")
     is_obj = compile_only or t in ("coff", "win64_obj", "elf_obj", "linux_obj") or output_path.endswith(".obj") or output_path.endswith(".o")
 
     if is_linux:

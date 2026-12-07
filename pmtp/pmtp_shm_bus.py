@@ -250,13 +250,18 @@ class PmtpShmBus:
         self._instance_nonce: str = secrets.token_hex(4)
         self.slabs: Dict[int, Dict[str, Any]] = {}
         self._next_slab_seq: int = 1
-        self._local_lock = threading.Lock()
+        self._local_lock = threading.RLock()
+        self._slab_locks: Dict[int, threading.RLock] = {}
 
         if auth_key is not None:
             key_raw = bytes(auth_key)
         else:
             env_secret = os.environ.get("PMTP_SHM_KEY")
-            key_raw = env_secret.encode("utf-8") if env_secret else os.urandom(32)
+            if env_secret:
+                key_raw = env_secret.encode("utf-8")
+            else:
+                key_raw = os.urandom(32)
+                logger.debug("PMTP_SHM_KEY no definida; usando clave efímera intra-proceso")
         self._auth_key: bytes = derive_pmtp_key16(key_raw)
 
         # Subsistema de métricas
@@ -286,12 +291,22 @@ class PmtpShmBus:
             pass
         return fd, lock_path
 
+    def _get_slab_lock(self, slab_id: int) -> threading.RLock:
+        with self._local_lock:
+            lk = self._slab_locks.get(slab_id)
+            if lk is None:
+                lk = threading.RLock()
+                self._slab_locks[slab_id] = lk
+            return lk
+
     @contextmanager
     def _slab_guard(self, slab_id: int, timeout_s: float = 5.0):
-        """Exclusión mutua intra-proceso (threading.Lock) + cross-process (flock / msvcrt byte-0)."""
-        with self._local_lock:
-            info = self.slabs.get(slab_id)
-            fd = info.get("lock_fd") if info is not None else None
+        """Exclusión mutua por slab (per-slab RLock) + cross-process (flock / msvcrt byte-0)."""
+        slab_lock = self._get_slab_lock(slab_id)
+        with slab_lock:
+            with self._local_lock:
+                info = self.slabs.get(slab_id)
+                fd = info.get("lock_fd") if info is not None else None
             if fd is None:
                 yield
                 return
