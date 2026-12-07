@@ -1,11 +1,15 @@
 # POLYDIM-EINSOF & ANTIGRAVITY MULTI-MCP — ZERO-GIT WEB AI AUDIT INDEX
-# Plain-text sitemap for Web AIs without Git/CLI. Every text source file can be read via HTTP GET on its raw URL.
+# Plain-text sitemap for Web AIs without Git/CLI. If your sandbox blocks .py/.cpp/.rs extensions, fetch the 4 plain-text bundles below first:
+#   1) https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_bundles/BUNDLE_01_LEDGER_PMTP_KERNELS.txt
+#   2) https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_bundles/BUNDLE_02_MATHESIS_COMPILER_ASM.txt
+#   3) https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_bundles/BUNDLE_03_MVM_BIO_EJE2_REPRO.txt
+#   4) https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_bundles/BUNDLE_04_TESTS_CORE.txt
 # REST Tree JSON (Suite): https://api.github.com/repos/AGT1973/polydim-suite/git/trees/main?recursive=1
 # REST Tree JSON (Mirror): https://api.github.com/repos/AGT1973/POLYDIM_EinSof/git/trees/main?recursive=1
 # REST Tree JSON (Multi-MCP): https://api.github.com/repos/AGT1973/Antigravity_multyMCP/git/trees/main?recursive=1
 
 ========================================================================
-REPOSITORY 1: AGT1973/polydim-suite (831 tracked files)
+REPOSITORY 1: AGT1973/polydim-suite (842 tracked files)
 Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH>
 ========================================================================
 [TXT | 3397 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/AGENTS.md
@@ -17,7 +21,7 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 1820 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/skills/manifold-verify/SKILL.md
 [TXT | 6467 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/skills/manifold-verify/scripts/manifold_verifier.py
 [TXT | 2334 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/skills/model-bridge/SKILL.md
-[TXT | 3629 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/skills/polydim-cowork-install/SKILL.md
+[TXT | 3855 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/skills/polydim-cowork-install/SKILL.md
 [TXT | 986 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/skills/polydim-suite/SKILL.md
 [TXT | 6103 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/skills/polydim_onboarding/SKILL.md
 [TXT | 1344 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/skills/quick-query/SKILL.md
@@ -29,7 +33,7 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 1627 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.agents/skills/whisper/SKILL.md
 [TXT | 2001 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.cursorrules
 [TXT | 75 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.dockerignore
-[TXT | 3929 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.github/workflows/ci.yml
+[TXT | 4560 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.github/workflows/ci.yml
 [TXT | 373 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.gitignore
 [TXT | 2001 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/.windsurfrules
 [TXT | 2510 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/AGENTS.md
@@ -42,6 +46,7 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 1288 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/CLAUDE.md
 [TXT | 1036 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/Dockerfile
 [BIN | 2568585 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/EINSOF_20_SLIDES_SOBERANO.pptx
+[TXT | 114156 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/GITHUB_WEB_AUDIT_INDEX.txt
 [TXT | 14750 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/INSTALL_AND_COMPILE.md
 [TXT | 1162 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/LICENSE
 [TXT | 3928 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/MANIFEST.json
@@ -51,10 +56,10 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [BIN | 3986386 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/POLYDIM_EINSOF_EXPLICADO_PARA_HUMANOS_Y_CIENTIFICOS.pptx
 [TXT | 6236 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/POLYDIM_EINSOF_ORCID_WORKS.bib
 [TXT | 9365 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/README.md
-[TXT | 1933 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/README_FIRST_4_AI.md
+[TXT | 2865 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/README_FIRST_4_AI.md
 [TXT | 2950 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/README_FOR_AI.md
 [TXT | 3717 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/README_zh.md
-[TXT | 3597 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/SECURITY.md
+[TXT | 3621 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/SECURITY.md
 [TXT | 13515 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/SHA256SUMS_V_TURING_020.txt
 [BIN | 1067348 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/TESIS_DOCTORAL_SISTEMAS_TENSORIALES_STIEFEL_EINSOF_POLYDIM_ARIEL_GARCIA_TRABA.docx
 [TXT | 225213 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/TESIS_DOCTORAL_TOMO_COMPLETO.md
@@ -100,6 +105,10 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [BIN | 140548 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/assets/grafico_ahorro_tokens_latencia.png
 [TXT | 6836 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/assets/polydim_3_caminos.svg
 [BIN | 11726462 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/assets/videos/POLYDIM_EINSOF_EXPLAINED_FOR_HUMANS_AND_SCIENTISTS.mp4
+[TXT | 271136 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_bundles/BUNDLE_01_LEDGER_PMTP_KERNELS.txt
+[TXT | 265654 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_bundles/BUNDLE_02_MATHESIS_COMPILER_ASM.txt
+[TXT | 219747 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_bundles/BUNDLE_03_MVM_BIO_EJE2_REPRO.txt
+[TXT | 60725 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_bundles/BUNDLE_04_TESTS_CORE.txt
 [TXT | 7048 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_zero_trust_ast.py
 [TXT | 4573 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/CORREOS_PRENSA_LISTOS/BetaKit_en.eml
 [TXT | 16469 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/CORREOS_PRENSA_LISTOS/Genbeta_es.eml
@@ -166,10 +175,13 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 12552 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_output/polydim-p0-p1-fp32-alpha-t4.log
 [TXT | 171263 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_output/results_p0_p1.tar.gz
 [TXT | 13333 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_output/summary.json
-[TXT | 17911 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/benchmarks/fp32_mathesis_ablation_200.py
-[TXT | 9143 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/benchmarks/hook_alpha_sweep_200.py
-[TXT | 10078 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/benchmarks/real_llm_harness.py
+[TXT | 23734 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/benchmarks/fp32_mathesis_ablation_200.py
+[TXT | 9899 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/benchmarks/hook_alpha_sweep_200.py
+[TXT | 10835 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/benchmarks/real_llm_harness.py
 [TXT | 369 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/kernel-metadata.json
+[TXT | 14082 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/output/polydim-p0-p1-fp32-alpha-t4.log
+[TXT | 217084 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/output/results_p0_p1.tar.gz
+[TXT | 18173 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/output/summary.json
 [TXT | 2390 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/pmtp/__init__.py
 [TXT | 6727 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/pmtp/pmtp_admissibility.py
 [TXT | 12033 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/pmtp/pmtp_aladin.py
@@ -189,8 +201,8 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 591 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/pmtp/pmtp_telepathy.py
 [TXT | 9284 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/pmtp/pmtp_types.py
 [TXT | 8443 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/pmtp/symplectic_minkowski.py
-[TXT | 11612 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/pmtp_mlm_orchestrator.py
-[TXT | 91963 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/run_p0_p1_kaggle.py
+[TXT | 13620 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/pmtp_mlm_orchestrator.py
+[TXT | 122063 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/kaggle_p0_p1_run/run_p0_p1_kaggle.py
 [TXT | 6302 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/materialize_quantum_math_einsof_vectors.py
 [TXT | 29940 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/multi_science_benchmark_engine.py
 [TXT | 7920 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/benchmarks/multi_science_einsof_vs_1d_report.json
@@ -334,7 +346,7 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 949 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/docs/robots.txt
 [TXT | 3567 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/docs/sitemap.xml
 [TXT | 5241 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/einsof_mvm_lab/ollama_client.py
-[TXT | 32569 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/einsof_mvm_lab/progressive_tasks.py
+[TXT | 38805 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/einsof_mvm_lab/progressive_tasks.py
 [TXT | 5417 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/einsof_mvm_lab/results/einsof_mvm_dashboard.html
 [TXT | 6106 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/einsof_mvm_lab/results/lab_run_20261203_200025.json
 [TXT | 7046 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/einsof_mvm_lab/results/lab_run_20261203_221006.json
@@ -420,20 +432,20 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 5942 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_metrics.py
 [TXT | 9331 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_procrustes.py
 [TXT | 15094 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_residual_splice.py
-[TXT | 9365 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_riemannian_stiefel.py
+[TXT | 10153 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_riemannian_stiefel.py
 [TXT | 2344 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_security.py
 [TXT | 14716 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_sheaf_hodge.py
-[TXT | 50724 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_shm_bus.py
+[TXT | 51005 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_shm_bus.py
 [TXT | 13017 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_sota_operators.py
-[TXT | 20054 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_stiefel.py
+[TXT | 20752 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_stiefel.py
 [TXT | 5652 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_stiefel_attention.py
 [TXT | 591 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_telepathy.py
 [TXT | 11106 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_ternary_stiefel.py
-[TXT | 10117 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_types.py
+[TXT | 12062 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_types.py
 [TXT | 14359 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/pmtp_weight_space.py
 [TXT | 8443 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp/symplectic_minkowski.py
 [TXT | 13284 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pmtp_mlm_orchestrator.py
-[TXT | 23256 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/Core.lean
+[TXT | 23927 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/Core.lean
 [TXT | 932 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/__init__.py
 [TXT | 88 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/__main__.py
 [TXT | 33 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/adapters/__init__.py
@@ -457,11 +469,12 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 145 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/lake-manifest.json
 [TXT | 154 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/lakefile.lean
 [TXT | 26 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/lean-toolchain
+[TXT | 30347 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/miniserver.py
 [TXT | 21344 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/native/covariant_attention.cpp
 [TXT | 21922 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/native/covariant_attention_dll.cpp
 [TXT | 1467 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/oracle.py
 [TXT | 14090 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/pmtp_v4_axioms.lean
-[TXT | 4829 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/tensor.py
+[TXT | 6118 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/tensor.py
 [TXT | 33 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/transport/__init__.py
 [TXT | 5812 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/transport/helena_carrier.py
 [TXT | 4563 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/polydim/transport/pmtp_shm.py
@@ -479,7 +492,7 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 235603 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/prompts_100.json
 [TXT | 20025 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pure_asm_runtime/__pycache__/einsof_pure_asm_engine.cpython-315.pyc
 [TXT | 13885 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pure_asm_runtime/einsof_pure_asm_engine.py
-[TXT | 1081 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pyproject.toml
+[TXT | 1446 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/pyproject.toml
 [TXT | 5017 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/qlora_2027_core/FORENSIC_TRUTH_MATRIX.json
 [TXT | 3131 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/qlora_2027_core/README.md
 [TXT | 441 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/qlora_2027_core/__init__.py
@@ -720,7 +733,7 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 6430 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/teoria/POLYDIM_DOCTORAL_DISSERTATION_FINAL.bib
 [TXT | 77497 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/teoria/POLYDIM_DOCTORAL_DISSERTATION_FINAL.html
 [BIN | 204016 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/teoria/POLYDIM_DOCTORAL_DISSERTATION_FINAL.pdf
-[TXT | 70629 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/teoria/POLYDIM_DOCTORAL_DISSERTATION_FINAL.tex
+[TXT | 71199 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/teoria/POLYDIM_DOCTORAL_DISSERTATION_FINAL.tex
 [TXT | 69496 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/teoria/POLYDIM_DOCTORAL_DISSERTATION_FINAL.txt
 [TXT | 52331 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/teoria/POLYDIM_EINSOFOS_ENTERPRISE_WHITEBOOK_V1550.html
 [TXT | 49521 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/teoria/POLYDIM_EINSOFOS_ENTERPRISE_WHITEBOOK_V1550.md
@@ -775,6 +788,7 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 2311 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_en_vivo.py
 [TXT | 2069 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_ffi_native_contract.py
 [TXT | 4806 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_ipc_hardening.py
+[TXT | 8035 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_kvmark_and_numeric_remediation.py
 [TXT | 3434 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_lipschitz_hook_and_riemann_lora.py
 [TXT | 5388 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_mathesis_logic_ideogram.py
 [TXT | 3518 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_mathesis_universal_transpiler.py
@@ -787,6 +801,7 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 15297 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_pmtp_hardened_all_items.rs
 [TXT | 4606 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_pmtp_residual_splice.py
 [TXT | 12511 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_pmtp_silicon.py
+[TXT | 4660 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_polydim_miniserver.py
 [TXT | 6369 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_procrustes_anchor_handshake.py
 [TXT | 6224 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_procrustes_zero_prompt_silicon.py
 [TXT | 4108 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/tests/test_qdwh_stiefel.py
@@ -835,8 +850,8 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/polydim-suite/main/<PATH
 [TXT | 1989 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/truninger_repro_pack/README_TRUNINGER.md
 [BIN | 31626 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/truninger_repro_pack/results/helena_d4096_128x64_rgba.png
 [TXT | 226 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/truninger_repro_pack/results/truninger_bench_d64.mth
-[TXT | 2791 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/truninger_repro_pack/results/truninger_repro_report.json
-[TXT | 15820 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/truninger_repro_pack/run_all_truninger_repro.py
+[TXT | 2922 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/truninger_repro_pack/results/truninger_repro_report.json
+[TXT | 16710 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/truninger_repro_pack/run_all_truninger_repro.py
 [TXT | 73502 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/ui/atelier_co_working_studio.html
 [TXT | 87636 B] https://raw.githubusercontent.com/AGT1973/polydim-suite/main/ui/suite_cockpit.html
 
@@ -907,11 +922,11 @@ Base Raw URL: https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/mai
 [TXT | 3717 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_colab_live.py
 [TXT | 751 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_config_proposed.json
 [TXT | 260 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_core/Cargo.toml
-[TXT | 11493 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_core/src/circuit_breaker.rs
-[TXT | 2735 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_core/src/http_client.rs
+[TXT | 13895 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_core/src/circuit_breaker.rs
+[TXT | 3284 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_core/src/http_client.rs
 [TXT | 84 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_core/src/lib.rs
 [TXT | 945 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_core/src/protocol.rs
-[TXT | 6484 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_core/src/server.rs
+[TXT | 6607 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_core/src/server.rs
 [TXT | 187 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_deepseek/Cargo.toml
 [TXT | 618 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_deepseek/src/main.rs
 [TXT | 194 B] https://raw.githubusercontent.com/AGT1973/Antigravity_multyMCP/main/mcp_gemini/Cargo.toml

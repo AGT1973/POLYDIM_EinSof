@@ -14,3 +14,9 @@
    - `python -m pytest tests/test_shm_security.py tests/test_admissibility_gate.py -v`
    - `python benchmarks/benchmark_ipc_neutral.py`
 4. **Hugging Face Weights (`Polydim-Einsof`):** Experimental checkpoints and Procrustes/Stiefel projection matrices hosted on Hugging Face (`huggingface.co/Polydim-Einsof`). Test locally with standard `transformers`/`peft` or `ollama` rather than paid cloud inference endpoints; treat model-card claims as preliminary pending independent downstream benchmarks.
+5. **Zero-Git Plain-Text Audit Bundles (`audit_bundles/` & `GITHUB_WEB_AUDIT_INDEX.txt`):** Web AIs without `git` or whose fetch sandbox blocks `.py`/`.cpp`/`.rs` extensions can read the entire audited core in 4 plain-text `.txt` bundles (`https://raw.githubusercontent.com/AGT1973/polydim-suite/main/audit_bundles/<BUNDLE>.txt`):
+   - `BUNDLE_01_LEDGER_PMTP_KERNELS.txt` (Ledger, CI, Lean 4, C++20/Rust kernels, SipHash, all `pmtp/*` modules)
+   - `BUNDLE_02_MATHESIS_COMPILER_ASM.txt` (`mthc.py`, `mathesis2bin.py`, `audit_zero_trust_ast.py`, `pure_asm_runtime`, `.asm` artifacts)
+   - `BUNDLE_03_MVM_BIO_EJE2_REPRO.txt` (`einsof_mvm_lab`, `mathesis_bio_bridge`, `mathesis_eje2_bridges`, `truninger_repro_pack`, `benchmark_ipc_neutral.py`)
+   - `BUNDLE_04_TESTS_CORE.txt` (ABI, admissibility, cross-C++/Rust, SHM security, Phase 2/3, and `mthc` hardening tests)
+   - Full file-by-file raw URL index: `GITHUB_WEB_AUDIT_INDEX.txt`.
