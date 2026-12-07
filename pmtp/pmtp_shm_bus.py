@@ -1152,3 +1152,38 @@ class PmtpShmBus:
             ssm_elements=ssm_elements,
             kv_block_elements=kv_block_elements,
         )
+
+    def export_atelier_slab(
+        self,
+        slab_id: int,
+        D: int,
+        k: int,
+        isometry_error: float = 0.0,
+        latency_us: float = 0.0,
+    ) -> bytes:
+        """Exporta un slab de PmtpShmBus al formato canonico 64B `AtelierSlabHeader` (C++20/Rust) firmado."""
+        from .pmtp_types import pack_atelier_slab
+
+        arr, _hdr = self.read_snapshot_leased(slab_id, verify_mac=True)
+        arr_f64 = np.ascontiguousarray(arr, dtype=np.float64)
+        if arr_f64.size != D * k:
+            raise ValueError(f"Dimension mismatch on slab {slab_id}: {arr_f64.size} != {D * k}")
+        return pack_atelier_slab(
+            arr_f64.tobytes(),
+            D=D,
+            k=k,
+            auth_key16=self._auth_key,
+            isometry_error=isometry_error,
+            latency_us=latency_us,
+        )
+
+    def import_atelier_slab(self, raw_slab: bytes):
+        """Verifica `AtelierSlabHeader` + SipHash-2-4 MAC64 e ingesta el tensor FP64 en PmtpShmBus."""
+        from .pmtp_types import verify_atelier_slab_mac64, HEADER_COMPACT_SIZE
+
+        ok, hdr = verify_atelier_slab_mac64(raw_slab, self._auth_key)
+        if not ok:
+            raise ValueError("AtelierSlabHeader MAC64 or ABI validation failed (fail-closed)")
+        arr = np.frombuffer(raw_slab[HEADER_COMPACT_SIZE:], dtype=np.float64).copy()
+        desc = self.publish_tensor(arr)
+        return desc, hdr

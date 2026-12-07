@@ -122,6 +122,49 @@ def verify_atelier_slab_mac64(raw_slab: bytes, auth_key16: bytes) -> tuple[bool,
     ok = hmac.compare_digest(struct.pack("<Q", expected_u64), struct.pack("<Q", hdr.mac64))
     return ok, hdr
 
+
+def pack_atelier_slab(
+    payload_bytes: bytes,
+    D: int,
+    k: int,
+    auth_key16: bytes,
+    isometry_error: float = 0.0,
+    latency_us: float = 0.0,
+    timestamp_ns: Optional[int] = None,
+    heartbeat_ns: Optional[int] = None,
+    sequence: int = 2,
+) -> bytes:
+    """Empaqueta un slab canonico 64B `AtelierSlabHeader` + payload FP64 con SipHash-2-4 MAC64."""
+    import time
+    from pmtp.pmtp_shm_bus import siphash24_u64
+
+    if len(auth_key16) != 16:
+        raise ValueError(f"auth_key16 must be 16 bytes, got {len(auth_key16)}")
+    if D <= 0 or k <= 0:
+        raise ValueError(f"Dimensiones invalidas D={D}, k={k}")
+    if len(payload_bytes) != D * k * 8:
+        raise ValueError(f"Payload mismatch: {len(payload_bytes)} != {D * k * 8}")
+
+    now_ns = time.time_ns()
+    ts = int(now_ns if timestamp_ns is None else timestamp_ns)
+    hb = int(now_ns if heartbeat_ns is None else heartbeat_ns)
+    hdr_zero = AtelierSlabHeader(
+        magic=PMTP_MAGIC_NUMBER,
+        version=PMTP_ABI_MIN_VERSION,
+        D=int(D),
+        k=int(k),
+        isometry_error=float(isometry_error),
+        latency_us=float(latency_us),
+        timestamp_ns=ts,
+        heartbeat_ns=hb,
+        sequence=int(sequence),
+        mac64=0,
+    )
+    prefix48 = hdr_zero.pack()[:48]
+    mac64 = siphash24_u64(auth_key16, prefix48 + payload_bytes)
+    hdr_signed = hdr_zero._replace(mac64=mac64)
+    return hdr_signed.pack() + payload_bytes
+
 # Formato PolydimWireHeader 128B (Paridad C-Dart FFI @Packed(1)):
 # magic(4B I), version(2B H), flags(2B H), slab_id(16B 16s),
 # timestamp_ns(8B Q), dimension_d(8B Q), rank_k(8B Q), dtype(4B I),

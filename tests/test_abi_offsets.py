@@ -155,3 +155,34 @@ def test_cross_language_cpp_to_python_abi_exchange(tmp_path):
     defect_py = float(np.max(np.abs(mat.T @ mat - np.eye(8))))
     assert defect_py <= 1e-14
     assert abs(defect_py - hdr.isometry_error) <= 1e-14
+
+
+def test_atelier_pmtp_shm_bus_unified_roundtrip():
+    """Verifica puente bidireccional unificado AtelierSlabHeader (64B) <-> PmtpShmBus."""
+    import numpy as np
+    from pmtp.pmtp_shm_bus import PmtpShmBus
+    from pmtp.pmtp_types import pack_atelier_slab, verify_atelier_slab_mac64
+
+    bus = PmtpShmBus(prefix="abi_unified_test", max_slabs=8, max_dim=4096, auth_key=b"unified-abi-key-16bytes!")
+    try:
+        D, k = 32, 4
+        q, _ = np.linalg.qr(np.random.default_rng(7).standard_normal((D, k)))
+        q = np.ascontiguousarray(q, dtype=np.float64)
+        defect = float(np.max(np.abs(q.T @ q - np.eye(k))))
+
+        raw_in = pack_atelier_slab(q.tobytes(), D=D, k=k, auth_key16=bus._auth_key, isometry_error=defect)
+        ok, hdr_in = verify_atelier_slab_mac64(raw_in, bus._auth_key)
+        assert ok and hdr_in.D == D and hdr_in.k == k
+
+        desc, hdr_imp = bus.import_atelier_slab(raw_in)
+        assert hdr_imp.D == D and hdr_imp.k == k
+
+        recovered = bus.read_tensor(desc, verify_stiefel=False, verify_mac=True)
+        assert np.allclose(recovered.reshape((D, k)), q, atol=1e-15)
+
+        slab_id = next(iter(bus.slabs.keys()))
+        raw_out = bus.export_atelier_slab(slab_id=slab_id, D=D, k=k, isometry_error=defect)
+        ok_out, hdr_out = verify_atelier_slab_mac64(raw_out, bus._auth_key)
+        assert ok_out and hdr_out.D == D and hdr_out.k == k
+    finally:
+        bus.release_all()
