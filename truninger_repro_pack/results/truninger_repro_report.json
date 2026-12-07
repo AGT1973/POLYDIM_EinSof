@@ -58,25 +58,31 @@
       "passed": true
     },
     {
-      "item": "4_mathesis_native_vs_numpy_cold_exec",
+      "item": "4_mathesis_native_vs_numpy_cold_and_warm",
       "os": "Windows-11-10.0.22621-SP0",
       "target_format": "pe",
-      "mth_source": "E:\\Polydim_2027_core\\truninger_repro_pack\\results\\truninger_bench_d64.mth",
-      "binary_path": "E:\\Polydim_2027_core\\truninger_repro_pack\\results\\truninger_bench_d64.exe",
+      "mth_source": "E:\\SUITE\\truninger_repro_pack\\results\\truninger_bench_d64.mth",
+      "binary_path": "E:\\SUITE\\truninger_repro_pack\\results\\truninger_bench_d64.exe",
       "binary_size_kb": 4.5,
-      "compile_ms": 14.758,
+      "compile_ms": 1.687,
       "all_exit_codes_zero": true,
-      "mathesis_median_ms": 6.878,
+      "mathesis_median_ms": 6.558,
       "mathesis_ci95_ms": [
-        6.383,
-        8.748
+        6.227,
+        6.973
       ],
-      "numpy_cold_median_ms": 328.206,
+      "numpy_cold_median_ms": 315.574,
       "numpy_cold_ci95_ms": [
-        319.84,
-        342.671
+        310.669,
+        323.355
       ],
-      "cold_exec_speedup_x": 47.72,
+      "cold_exec_speedup_x": 48.12,
+      "numpy_warm_median_ms": 0.0113,
+      "numpy_warm_ci95_ms": [
+        0.0113,
+        0.0115
+      ],
+      "warm_exec_speedup_x": 0.0017,
       "passed": true
     }
   ],

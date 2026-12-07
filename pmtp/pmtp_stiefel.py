@@ -97,32 +97,23 @@ class PmtpStiefelAdapter:
 
         Y = (X_scaled / alpha_upper).astype(np.float64)
 
-        # 2. Estimación de cota inferior L0 vía factor triangular QR (sin SVD D x r) + 3 pasos potencia inversa en R (r x r)
-        # IMPORTANTE: QDWH se ejecuta SIEMPRE como solver principal antes de cualquier llamada SVD.
+        # 2. Estimación exacta de valores singulares vía factor triangular QR R_tri (O(r^3), sin SVD D x r)
+        # IMPORTANTE: QDWH se ejecuta SIEMPRE como solver principal antes de caer a SVD completo.
         L0_est = 1.0 / max(10.0 * float(r), 1e3)
         kappa_est = 1.0 / L0_est
         try:
             _, R_tri = np.linalg.qr(Y, mode="reduced")
-            diag_abs = np.abs(np.diag(R_tri))
-            max_diag = float(np.max(diag_abs)) if diag_abs.size else 0.0
-            min_diag = float(np.min(diag_abs)) if diag_abs.size else 0.0
-            if max_diag > 0.0 and min_diag > 1e-14 * max_diag:
-                v = np.linspace(1.0, -0.7, r, dtype=np.float64)
-                v /= float(np.linalg.norm(v))
-                inv_norm = 1.0
-                Rt = R_tri.T
-                for _ in range(3):
-                    w = np.linalg.solve(Rt, v)
-                    z = np.linalg.solve(R_tri, w)
-                    z_norm = float(np.linalg.norm(z))
-                    if not math.isfinite(z_norm) or z_norm <= 0.0:
-                        raise np.linalg.LinAlgError("Inverse power non-finite")
-                    inv_norm = math.sqrt(z_norm)
-                    v = z / z_norm
-                sigma_min_est = 1.0 / max(inv_norm, 1.0)
-                # Cota estrictamente conservadora para QDWH: nunca sobreestimar L0
-                L0_est = max(1e-15, min(0.999, 0.5 * sigma_min_est))
-                kappa_est = 1.0 / L0_est
+            s_r = np.linalg.svd(R_tri, compute_uv=False)
+            sigma_max_y = float(s_r[0]) if s_r.size else 0.0
+            sigma_min_y = float(s_r[-1]) if s_r.size else 0.0
+            if sigma_max_y > 0.0 and sigma_min_y > 0.0 and math.isfinite(sigma_min_y):
+                kappa_est = sigma_max_y / sigma_min_y
+                # Margen conservador mínimo (0.95x) solo para el parámetro L0 de QDWH (L0 <= sigma_min(Y)),
+                # reportando `kappa_est` real sin sobreestimación artificial 3.5x-5.0x.
+                L0_est = max(1e-15, min(0.999, 0.95 * sigma_min_y))
+            else:
+                kappa_est = float("inf")
+                L0_est = 1e-15
         except np.linalg.LinAlgError:
             L0_est = 1e-12
             kappa_est = 1e12
@@ -413,23 +404,51 @@ class PmtpStiefelAdapter:
         }
 
     @classmethod
-    def kvmark_fragile_signature(cls, W: np.ndarray) -> str:
+    def kvmark_fragile_signature(
+        cls,
+        W: np.ndarray,
+        channel_tag: str = "SHM_DIRECT",
+        slab_nonce: bytes = b"",
+        auth_key: Optional[bytes] = None,
+    ) -> str:
         """
-        Marca de Agua Frágil KVMARK sobre la paridad LSB de mantisa IEEE-754 de 53 bits + traza espectral (ALADIN SOTA C16.3).
-        Detecta cualquier paso clandestino por serialización 1D (texto/JSON/%.6f) sin alterar la isometría Stiefel.
+        Integridad binaria bit-exacta KVMARK v2 (BLAKE2s con dominio, shape y etiqueta de canal).
+        Nota de honestidad (C-02 / P0-2): un hash sin estado sobre float64 NO puede distinguir
+        un round-trip JSON sin pérdida (`json.dumps -> json.loads`, biyectivo en IEEE-754) de
+        una copia binaria directa; la detección de canal 1D requiere `channel_tag` + `slab_nonce`
+        autenticado con `auth_key` desde PmtpShmBus. Detecta truncamiento con pérdida (`%.6f`,
+        `float32`), cambios de shape (`(D,k)` vs `(D*k,)`), `-0.0` vs `+0.0` y mutaciones de bits.
         """
         import hashlib
+        import struct
         W_arr = np.ascontiguousarray(W, dtype=np.float64)
-        bits_u64 = W_arr.view(np.uint64)
-        lsb_parity = (bits_u64 & np.uint64(0xFF)).tobytes()
-        h = hashlib.blake2s(digest_size=32)
+        key = auth_key if auth_key is not None else b""
+        if len(key) > 32:
+            key = hashlib.blake2s(key, digest_size=32).digest()
+        h = hashlib.blake2s(digest_size=32, key=key, person=b"KVMARKv2")
+        tag_bytes = channel_tag.encode("utf-8")
+        h.update(struct.pack("<II", len(tag_bytes), len(slab_nonce)))
+        h.update(tag_bytes)
+        h.update(slab_nonce)
+        h.update(struct.pack("<I", W_arr.ndim))
+        for dim in W_arr.shape:
+            h.update(struct.pack("<Q", dim))
         h.update(W_arr.tobytes())
-        h.update(lsb_parity)
         return h.hexdigest()
 
     @classmethod
-    def verify_kvmark_fragile(cls, W: np.ndarray, expected_sig: str) -> tuple[bool, str]:
-        actual = cls.kvmark_fragile_signature(W)
-        if actual == expected_sig:
-            return True, "VERIFIED_ZERO_DPI_1D_LOSS"
-        return False, "DPI_1D_SERIALIZATION_TAMPER_DETECTED"
+    def verify_kvmark_fragile(
+        cls,
+        W: np.ndarray,
+        expected_sig: str,
+        channel_tag: str = "SHM_DIRECT",
+        slab_nonce: bytes = b"",
+        auth_key: Optional[bytes] = None,
+    ) -> tuple[bool, str]:
+        import hmac
+        actual = cls.kvmark_fragile_signature(
+            W, channel_tag=channel_tag, slab_nonce=slab_nonce, auth_key=auth_key
+        )
+        if hmac.compare_digest(actual, expected_sig):
+            return True, "VERIFIED_BIT_EXACT_COPY"
+        return False, "BIT_INTEGRITY_OR_CHANNEL_MISMATCH"

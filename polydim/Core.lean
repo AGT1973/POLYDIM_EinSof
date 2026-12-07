@@ -14,15 +14,16 @@
 
 /-
 ==============================================================================
-POLYDIM EINSOF: FORMAL MATHEMATICAL VERIFICATION IN LEAN 4 CORE (v4.34+)
-CROWNING THEORETICAL CONTRIBUTIONS OF THE DOCTORAL THESIS:
-1. CLIFFORD SPINOR ISOMETRY ON HYPERSPHERICAL VARIETY S^{D-1}
-2. PMTP DATA PROCESSING INEQUALITY (DPI) & ZERO-LOSS ENTROPY PRESERVATION
-==============================================================================
-Formalización en Cálculo de Construcciones Inductivas (Lean 4 Core puro).
-Sin dependencias externas (Mathlib-free), compilable directamente a C y objeto
-nativo de silicio (.c, .o) con Exit Code 0.
-Rigor constructivo estricto: Cero omisiones, Cero placeholders, Cero axiomas ad-hoc.
+POLYDIM EINSOF: CONDITIONAL COMBINATORIAL SKELETON IN LEAN 4 CORE (v4.34+)
+SCOPE & HONEST EPISTEMIC BOUNDARY (P0-1 / C-04):
+1. This file is a standalone, Mathlib-free CONDITIONAL COMBINATORIAL SKELETON
+   over `Nat` (discrete proxy). It does NOT formalize real-valued inner-product
+   spaces, differential entropy over R, or IEEE-754 floating-point drift.
+2. `pmtp_transfer X := X` (identity) and `norm_sq : Nat := 1` are discrete
+   placeholders modeling lossless bit-copy transport.
+3. Dominance theorems below are strictly CONDITIONAL on explicit capacity
+   hypotheses (`h_cap : seq_length * bits_per_token < D * 2`); an explicit
+   adversarial counterexample (`C_token >= H_X`) is included at the end.
 ==============================================================================
 -/
 
@@ -363,8 +364,23 @@ structure DiscreteTokenizer (D : Nat) (X : LatentTensor D) where
   C_token            : Nat
   h_capacity         : C_token = seq_length * bits_per_token
   bottleneck_info    : C_token < X.I_XY
-  bottleneck_entropy : C_token < X.H_X
   deriving Repr
+
+/--
+Lema derivado (no asumido como campo): si la capacidad del tokenizador
+`seq_length * bits_per_token` es menor que la cota geométrica `D * 2`,
+entonces `C_token < X.H_X` se deduce de `X.geom_bound`.
+-/
+theorem derived_bottleneck_entropy
+    {D : Nat}
+    (X : LatentTensor D)
+    (tok : DiscreteTokenizer D X)
+    (h_cap : tok.seq_length * tok.bits_per_token < D * 2) :
+    tok.C_token < X.H_X := by
+  have h1 : tok.C_token < D * 2 := by
+    rw [tok.h_capacity]
+    exact h_cap
+  exact Nat.lt_of_lt_of_le h1 X.geom_bound
 
 /--
 Canal 1D Tokenizado y Desigualdad de Procesamiento de Datos (DPI):
@@ -423,35 +439,22 @@ def entropy_deficit (D : Nat) (X : LatentTensor D) (tok : DiscreteTokenizer D X)
 
 
 /- ============================================================================
-   PARTE VI: TEOREMA CUMBRE 2: PRESERVACIÓN DPI EN PMTP VS COLAPSO 1D
+   PARTE VI: TEOREMA CONDICIONAL: PRESERVACIÓN DE IDENTIDAD VS CUELLO DE BOTELLA
    ============================================================================ -/
 
 /--
-==============================================================================
-TEOREMA CUMBRE 2: PMTP DPI & ZERO-LOSS ENTROPY PRESERVATION THEOREM
-Para todo tensor latente de activación X ∈ R^D y objetivo de razonamiento Y:
-1. El colapso a secuencia 1D de tokens T = tokenizer(X) sufre una degradación
-   estricta de información mutua por la cota del cuello de botella:
-       I(T; Y) < I(X; Y)
-2. El déficit entrópico de colapso es estrictamente positivo:
-       ΔH_collapse > 0
-3. El déficit entrópico satisface la cota asintótica de la tesis:
-       ΔH_collapse ≥ D · log₂(2πe) - O(L · log₂|V|)
-4. El transporte directo por memoria compartida PMTP preserva de forma idéntica
-   la información mutua completa:
-       I(X_pmtp; Y) = I(X; Y)
-5. La destrucción entrópica discreta en PMTP es exactamente CERO:
-       ΔH_pmtp = 0
-6. PMTP supera estrictamente al canal discreto tokenizado en retención cognitiva:
-       I(T; Y) < I(X_pmtp; Y)
-Deducción formal constructiva completa en Lean 4 Core sin omisiones ni tácticas diferidas.
-==============================================================================
+TEOREMA CONDICIONAL (Esqueleto Combinatorio sobre `Nat`):
+Bajo las hipótesis explícitas `tok.bottleneck_info` (`C_token < I_XY`),
+`chan_tok.dpi_upper_bound` (`I_TY ≤ C_token`) y `h_cap` (`seq_length * bits_per_token < D * 2`),
+el transporte identidad `pmtp_transfer` retiene estrictamente más información
+que el canal discreto acotado por `C_token`.
 -/
 theorem pmtp_dpi_entropy_preservation
     {D : Nat}
     (X : LatentTensor D)
     (tok : DiscreteTokenizer D X)
-    (chan_tok : TokenizedChannel D X tok) :
+    (chan_tok : TokenizedChannel D X tok)
+    (h_cap : tok.seq_length * tok.bits_per_token < D * 2) :
     chan_tok.I_TY < X.I_XY ∧
     entropy_deficit D X tok > 0 ∧
     entropy_deficit D X tok ≥ D * 2 - tok.C_token ∧
@@ -462,25 +465,25 @@ theorem pmtp_dpi_entropy_preservation
   have h_strict_I : chan_tok.I_TY < X.I_XY :=
     Nat.lt_of_le_of_lt chan_tok.dpi_upper_bound tok.bottleneck_info
 
-  -- Cláusula 2: ΔH_collapse > 0 por exceso entrópico continuo sobre la capacidad discreta
+  -- Cláusula 2: ΔH_collapse > 0 derivada de `X.geom_bound` y `h_cap`
   have h_def_pos : entropy_deficit D X tok > 0 := by
     unfold entropy_deficit
-    exact Nat.sub_pos_of_lt tok.bottleneck_entropy
+    exact Nat.sub_pos_of_lt (derived_bottleneck_entropy X tok h_cap)
 
   -- Cláusula 3: ΔH_collapse ≥ D · 2 - C_token (cota geométrica formal de la variedad S^{D-1})
   have h_def_bound : entropy_deficit D X tok ≥ D * 2 - tok.C_token := by
     unfold entropy_deficit
     exact Nat.sub_le_sub_right X.geom_bound tok.C_token
 
-  -- Cláusula 4: I(X_pmtp; Y) = I(X; Y) (demostración constructiva por identidad de slab)
+  -- Cláusula 4: I(X_pmtp; Y) = I(X; Y) (por definición identidad `pmtp_transfer X := X`)
   have h_pmtp_I : pmtp_mutual_info X = X.I_XY :=
     pmtp_mutual_info_identity X
 
-  -- Cláusula 5: ΔH_pmtp = 0 (demostración constructiva por conservación de estado continuo)
+  -- Cláusula 5: ΔH_pmtp = 0 (anulación de diferencial en la función identidad)
   have h_pmtp_zero : pmtp_entropy_destruction X = 0 :=
     pmtp_zero_entropy_loss X
 
-  -- Cláusula 6: I(T; Y) < I(X_pmtp; Y) (ventaja cognitiva estricta de PMTP sobre 1D)
+  -- Cláusula 6: I(T; Y) < I(X_pmtp; Y)
   have h_pmtp_adv : chan_tok.I_TY < pmtp_mutual_info X := by
     rw [h_pmtp_I]
     exact h_strict_I
@@ -488,19 +491,47 @@ theorem pmtp_dpi_entropy_preservation
   exact ⟨h_strict_I, h_def_pos, h_def_bound, h_pmtp_I, h_pmtp_zero, h_pmtp_adv⟩
 
 /--
-COROLARIO 2 (Dominancia Estricta de PMTP sobre Canales Discretos):
-La transmisión PMTP garantiza que el margen de información retenido sobre
-el objetivo Y supera al de cualquier tokenizador 1D por al menos 1 unidad de información.
-Derivación constructiva libre de axiomatización tautológica.
+COROLARIO CONDICIONAL: bajo `h_cap`, `pmtp_mutual_info X - chan_tok.I_TY > 0`.
 -/
 theorem pmtp_strict_information_dominance
     {D : Nat}
     (X : LatentTensor D)
     (tok : DiscreteTokenizer D X)
-    (chan_tok : TokenizedChannel D X tok) :
+    (chan_tok : TokenizedChannel D X tok)
+    (h_cap : tok.seq_length * tok.bits_per_token < D * 2) :
     pmtp_mutual_info X - chan_tok.I_TY > 0 := by
-  have h_strict := pmtp_dpi_entropy_preservation X tok chan_tok
+  have h_strict := pmtp_dpi_entropy_preservation X tok chan_tok h_cap
   have h_lt := h_strict.2.2.2.2.2
   exact Nat.sub_pos_of_lt h_lt
+
+/--
+CONTRAEJEMPLO ADVERSARIAL (Demuestra condicionalidad no universal):
+Si un tokenizador tiene capacidad `C_token = 20 ≥ H_X = 8` (para `D = 4`),
+entonces `h_cap` es falsa y el déficit entrópico es `0` (no positivo).
+-/
+def adversarial_latent_d4 : LatentTensor 4 where
+  dim_pos := by decide
+  H_X := 8
+  I_XY := 25
+  geom_bound := by decide
+  info_pos := by decide
+
+def adversarial_high_cap_tokenizer : DiscreteTokenizer 4 adversarial_latent_d4 where
+  vocab_size := 4
+  vocab_ge_two := by decide
+  seq_length := 10
+  seq_pos := by decide
+  bits_per_token := 2
+  C_token := 20
+  h_capacity := by decide
+  bottleneck_info := by decide
+
+theorem adversarial_tokenizer_violates_bottleneck :
+    ¬ (adversarial_high_cap_tokenizer.seq_length * adversarial_high_cap_tokenizer.bits_per_token < 4 * 2) ∧
+    entropy_deficit 4 adversarial_latent_d4 adversarial_high_cap_tokenizer = 0 := by
+  constructor
+  · decide
+  · unfold entropy_deficit adversarial_high_cap_tokenizer adversarial_latent_d4
+    decide
 
 end Polydim.Formal

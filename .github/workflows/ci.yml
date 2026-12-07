@@ -79,6 +79,24 @@ jobs:
         run: |
           python -m pytest tests/ -v --timeout=120
 
+  lean4-verification:
+    name: Lean 4 Core Verification (polydim/Core.lean)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Lean 4 (elan)
+        uses: leanprover/elan-action@v2
+        with:
+          toolchain: leanprover/lean4:v4.34.1
+
+      - name: Verify Zero-Sorry Compilation
+        run: |
+          lean polydim/Core.lean
+          ! grep -rnE "\b(sorry|admit)\b" polydim/Core.lean
+
   docker-audit:
     name: Reproducible Docker Audit (ASan/UBSan + memfd_create + Pytest + Benchmarks)
     runs-on: ubuntu-latest

@@ -440,7 +440,10 @@ class PmtpShmBus:
     def _compute_mac64(self, header_48b: bytes, payload_bytes: bytes) -> bytes:
         """
         Calcula etiqueta MAC SipHash-2-4 (64 bits, 8 bytes little-endian) autenticada sobre
-        metadatos inmutables [0..48) + payload, bit-exacta con C++20 `atelier_abi.hpp` y Rust `atelier_stiefel.rs`.
+        metadatos inmutables [0..48) + payload. El algoritmo SipHash-2-4 es bit-exacto con
+        C++20 (`atelier_abi.hpp`) y Rust (`atelier_stiefel.rs`); nota ABI: `PmtpCompactHeader`
+        [4..48) es exclusivo del bus Python y difiere de `AtelierSlabHeader` (`pmtp_types.py`).
+        Para intercambio binario directo con C++20/Rust usar `AtelierSlabHeader` (`ATELIER_HEADER_64B_FORMAT`).
         """
         tag_u64 = siphash24_u64(self._auth_key, header_48b + payload_bytes)
         return struct.pack("<Q", tag_u64)

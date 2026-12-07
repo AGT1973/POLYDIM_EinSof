@@ -9,10 +9,14 @@ Every level is verified by deterministic Python/Silicon checks (no LLM-as-judge)
 
 from __future__ import annotations
 
+import ast
 import concurrent.futures
 import json
 import math
+import os
 import re
+import subprocess
+import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -58,6 +62,176 @@ def _extract_json_block(text: str) -> Optional[Dict[str, Any]]:
         return obj if isinstance(obj, dict) else None
     except Exception:
         return None
+
+
+AUDIT_OPS_JSON_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "quarantine_if_nonfinite_fields": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "sum_fields": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "over_budget_rule": {
+            "type": "object",
+            "properties": {
+                "lhs": {"type": "string"},
+                "op": {"type": "string", "enum": ["gt", "gte"]},
+                "rhs": {"type": "string"},
+            },
+            "required": ["lhs", "op", "rhs"],
+        },
+    },
+    "required": ["quarantine_if_nonfinite_fields", "sum_fields", "over_budget_rule"],
+}
+
+
+def evaluate_audit_ops_declarative(
+    program: Dict[str, Any],
+    rows: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """
+    Pure deterministic declarative evaluator for L5 audit ops (zero `exec()`).
+    Validates strict schema & finite numeric bounds without executing generated code.
+    """
+    if not isinstance(program, dict):
+        raise ValueError("Declarative audit program must be a JSON object")
+    q_fields = program.get("quarantine_if_nonfinite_fields")
+    sum_fields = program.get("sum_fields")
+    rule = program.get("over_budget_rule")
+    if not isinstance(q_fields, list) or not q_fields or not all(isinstance(f, str) for f in q_fields):
+        raise ValueError("Invalid quarantine_if_nonfinite_fields")
+    if not isinstance(sum_fields, list) or not all(isinstance(f, str) for f in sum_fields):
+        raise ValueError("Invalid sum_fields")
+    if not isinstance(rule, dict):
+        raise ValueError("Invalid over_budget_rule")
+    lhs = rule.get("lhs")
+    rhs = rule.get("rhs")
+    op = rule.get("op")
+    if not isinstance(lhs, str) or not isinstance(rhs, str) or op not in ("gt", "gte"):
+        raise ValueError("Invalid over_budget_rule fields")
+
+    allowed_fields = {"budget", "spent"}
+    if not set(q_fields).issubset(allowed_fields) or not set(sum_fields).issubset(allowed_fields):
+        raise ValueError("Unsupported numeric field in declarative audit program")
+    if lhs not in allowed_fields or rhs not in allowed_fields:
+        raise ValueError("Unsupported comparison field in over_budget_rule")
+
+    def _is_valid_num(v: Any) -> bool:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
+
+    quarantined_ids: List[str] = []
+    valid_rows: List[Dict[str, Any]] = []
+    for row in rows:
+        rid = str(row.get("id", ""))
+        if any(not _is_valid_num(row.get(f)) for f in q_fields):
+            quarantined_ids.append(rid)
+        else:
+            valid_rows.append(row)
+
+    totals = {f: float(sum(float(r[f]) for r in valid_rows)) for f in sum_fields}
+    over_budget_ids: List[str] = []
+    for r in valid_rows:
+        lv, rv = float(r[lhs]), float(r[rhs])
+        if (op == "gt" and lv > rv) or (op == "gte" and lv >= rv):
+            over_budget_ids.append(str(r.get("id", "")))
+
+    return {
+        "quarantined_ids": quarantined_ids,
+        "valid_count": len(valid_rows),
+        "total_budget": totals.get("budget", 0.0),
+        "total_spent": totals.get("spent", 0.0),
+        "over_budget_ids": over_budget_ids,
+    }
+
+
+_FORBIDDEN_CALL_NAMES = frozenset({
+    "eval", "exec", "compile", "open", "__import__", "getattr", "setattr",
+    "delattr", "globals", "locals", "vars", "dir", "breakpoint", "input", "help",
+})
+_ALLOWED_IMPORTS = frozenset({"numpy", "math"})
+
+
+def _validate_safe_python_ast(code: str) -> None:
+    """Rejects unsafe AST constructs, non-whitelisted imports, and dunder escapes."""
+    tree = ast.parse(code, mode="exec")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name not in _ALLOWED_IMPORTS:
+                    raise ValueError(f"Forbidden import: {alias.name}")
+        elif isinstance(node, ast.ImportFrom):
+            if node.module not in _ALLOWED_IMPORTS:
+                raise ValueError(f"Forbidden import-from: {node.module}")
+        elif isinstance(node, (ast.Global, ast.Nonlocal, ast.While, ast.Delete, ast.With, ast.AsyncWith)):
+            raise ValueError(f"Forbidden AST construct: {type(node).__name__}")
+        elif isinstance(node, ast.Attribute):
+            if node.attr.startswith("_"):
+                raise ValueError(f"Forbidden private/dunder attribute: {node.attr}")
+        elif isinstance(node, ast.Name):
+            if node.id.startswith("__") or node.id in _FORBIDDEN_CALL_NAMES:
+                raise ValueError(f"Forbidden identifier: {node.id}")
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in _FORBIDDEN_CALL_NAMES:
+                raise ValueError(f"Forbidden call: {node.func.id}")
+
+
+def _run_isolated_python_fn(
+    code: str,
+    fn_name: str,
+    calls_json_args: List[Any],
+    timeout_s: float = 4.0,
+) -> List[Dict[str, Any]]:
+    """
+    Validates AST and executes generated Python in an isolated `python -I` subprocess
+    with restricted `__builtins__`, scrubbed environment, and hard timeout.
+    """
+    _validate_safe_python_ast(code)
+    runner = (
+        "import json, math, sys\n"
+        "import numpy as np\n"
+        "payload = json.loads(sys.stdin.read())\n"
+        "safe_builtins = {\n"
+        "  'abs': abs, 'all': all, 'any': any, 'bool': bool, 'dict': dict,\n"
+        "  'enumerate': enumerate, 'float': float, 'int': int, 'isinstance': isinstance,\n"
+        "  'len': len, 'list': list, 'max': max, 'min': min, 'range': range,\n"
+        "  'round': round, 'sorted': sorted, 'sum': sum, 'tuple': tuple, 'zip': zip,\n"
+        "  'ValueError': ValueError, 'TypeError': TypeError, '__import__': __import__,\n"
+        "}\n"
+        "ns = {'__builtins__': safe_builtins, 'math': math, 'np': np}\n"
+        "exec(payload['code'], ns, ns)\n"
+        "fn = ns.get(payload['fn_name'])\n"
+        "if not callable(fn):\n"
+        "    raise RuntimeError('Target function not defined')\n"
+        "out = []\n"
+        "for arg in payload['calls']:\n"
+        "    try:\n"
+        "        res = fn(arg)\n"
+        "        if hasattr(res, 'tolist'):\n"
+        "            res = res.tolist()\n"
+        "        out.append({'ok': True, 'result': res})\n"
+        "    except Exception as exc:\n"
+        "        out.append({'ok': False, 'error_type': type(exc).__name__, 'error': str(exc)})\n"
+        "sys.stdout.write(json.dumps(out))\n"
+    )
+    clean_env = {}
+    for k in ("PATH", "SYSTEMROOT", "WINDIR"):
+        if k in os.environ:
+            clean_env[k] = os.environ[k]
+    proc = subprocess.run(
+        [sys.executable, "-I", "-c", runner],
+        input=json.dumps({"code": code, "fn_name": fn_name, "calls": calls_json_args}),
+        capture_output=True,
+        text=True,
+        env=clean_env,
+        timeout=timeout_s,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"Isolated subprocess error: {proc.stderr.strip()[:240]}")
+    return json.loads(proc.stdout)
 
 
 def _extract_python_code(text: str) -> str:
@@ -374,15 +548,14 @@ def run_l3_parallel_swarm(engine: EinsofMvmSwarmEngine, work_dir: Path) -> List[
             num_predict=360,
         )
         code = _extract_python_code(res.text)
-        ns: Dict[str, Any] = {}
         ok = False
         err = ""
         try:
-            exec(code, {}, ns)
-            fn = ns.get("neumaier_sum")
-            if callable(fn):
-                val = fn([1.0, 1e100, 1.0, -1e100])
-                ok = abs(float(val) - 2.0) < 1e-9
+            call_res = _run_isolated_python_fn(code, "neumaier_sum", [[1.0, 1e100, 1.0, -1e100]])
+            if call_res and call_res[0].get("ok"):
+                ok = abs(float(call_res[0]["result"]) - 2.0) < 1e-9
+            elif call_res:
+                err = str(call_res[0].get("error", ""))
         except Exception as exc:
             err = str(exc)
         return res, {"ok": ok, "error": err, "code_len": len(code)}
@@ -478,69 +651,45 @@ def run_l3_parallel_swarm(engine: EinsofMvmSwarmEngine, work_dir: Path) -> List[
 # ============================================================================
 def _verify_safe_stiefel_code(code: str) -> Tuple[int, int, List[str]]:
     errors: List[str] = []
-    ns: Dict[str, Any] = {"np": np}
+    rng = np.random.default_rng(7)
+    M = rng.standard_normal((16, 4))
+    calls = [
+        M.tolist(),
+        [[1.0, float("nan")], [0.0, 1.0], [0.0, 0.0]],
+        [[float("inf"), 0.0], [0.0, 1.0], [0.0, 0.0]],
+        [[1.0, 0.0], [2.0, 0.0], [3.0, 0.0]],
+        [[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]],
+    ]
     try:
-        exec(code, ns, ns)
+        results = _run_isolated_python_fn(code, "safe_stiefel_retract", calls)
     except Exception as exc:
-        return 0, 5, [f"Syntax/exec error: {exc}"]
-
-    fn = ns.get("safe_stiefel_retract")
-    if not callable(fn):
-        return 0, 5, ["Function `safe_stiefel_retract` not defined"]
+        return 0, 5, [f"AST/sandbox error: {exc}"]
 
     passed = 0
-    # Test 1: Rectangular matrix orthogonality & shape
-    try:
-        rng = np.random.default_rng(7)
-        M = rng.standard_normal((16, 4))
-        Q = np.asarray(fn(M), dtype=np.float64)
+    if results[0].get("ok"):
+        Q = np.asarray(results[0]["result"], dtype=np.float64)
         err = float(np.linalg.norm(Q.T @ Q - np.eye(4), ord="fro"))
         if Q.shape == (16, 4) and err <= 1e-12:
             passed += 1
         else:
             errors.append(f"T1 failed: shape={Q.shape}, defect={err:.3e}")
-    except Exception as exc:
-        errors.append(f"T1 exception: {exc}")
+    else:
+        errors.append(f"T1 exception: {results[0].get('error')}")
 
-    # Test 2: NaN input MUST raise ValueError
-    try:
-        bad = np.array([[1.0, np.nan], [0.0, 1.0], [0.0, 0.0]])
-        fn(bad)
-        errors.append("T2 failed: NaN input did not raise ValueError")
-    except ValueError:
-        passed += 1
-    except Exception as exc:
-        errors.append(f"T2 wrong exception: {type(exc).__name__}: {exc}")
-
-    # Test 3: Inf input MUST raise ValueError
-    try:
-        bad = np.array([[np.inf, 0.0], [0.0, 1.0], [0.0, 0.0]])
-        fn(bad)
-        errors.append("T3 failed: Inf input did not raise ValueError")
-    except ValueError:
-        passed += 1
-    except Exception as exc:
-        errors.append(f"T3 wrong exception: {type(exc).__name__}: {exc}")
-
-    # Test 4: Rank-deficient / zero-column matrix MUST raise ValueError
-    try:
-        zero_col = np.array([[1.0, 0.0], [2.0, 0.0], [3.0, 0.0]])
-        fn(zero_col)
-        errors.append("T4 failed: zero-column matrix did not raise ValueError")
-    except ValueError:
-        passed += 1
-    except Exception as exc:
-        errors.append(f"T4 wrong exception: {type(exc).__name__}: {exc}")
-
-    # Test 5: Wide matrix (rows < cols) MUST raise ValueError
-    try:
-        wide = np.ones((2, 4))
-        fn(wide)
-        errors.append("T5 failed: wide matrix (rows < cols) did not raise ValueError")
-    except ValueError:
-        passed += 1
-    except Exception as exc:
-        errors.append(f"T5 wrong exception: {type(exc).__name__}: {exc}")
+    labels = [
+        ("T2", "T2 failed: NaN input did not raise ValueError"),
+        ("T3", "T3 failed: Inf input did not raise ValueError"),
+        ("T4", "T4 failed: zero-column matrix did not raise ValueError"),
+        ("T5", "T5 failed: wide matrix (rows < cols) did not raise ValueError"),
+    ]
+    for idx, (lbl, fail_msg) in enumerate(labels, start=1):
+        r = results[idx]
+        if not r.get("ok") and r.get("error_type") == "ValueError":
+            passed += 1
+        elif not r.get("ok"):
+            errors.append(f"{lbl} wrong exception: {r.get('error_type')}: {r.get('error')}")
+        else:
+            errors.append(fail_msg)
 
     return passed, 5, errors
 
@@ -603,10 +752,14 @@ def run_l4_self_healing(engine: EinsofMvmSwarmEngine, max_rounds: int = 3) -> Li
     # Verify Stiefel defect of produced function on live random matrix if passed
     measured_defect: Optional[float] = None
     if best_passed == 5:
-        ns: Dict[str, Any] = {"np": np}
-        exec(best_code, ns, ns)
-        Q = ns["safe_stiefel_retract"](np.random.default_rng(99).standard_normal((32, 8)))
-        measured_defect = float(np.linalg.norm(Q.T @ Q - np.eye(8), ord="fro"))
+        res_live = _run_isolated_python_fn(
+            best_code,
+            "safe_stiefel_retract",
+            [np.random.default_rng(99).standard_normal((32, 8)).tolist()],
+        )
+        if res_live and res_live[0].get("ok"):
+            Q = np.asarray(res_live[0]["result"], dtype=np.float64)
+            measured_defect = float(np.linalg.norm(Q.T @ Q - np.eye(8), ord="fro"))
 
     return [
         TaskResult(
@@ -666,31 +819,26 @@ def run_l5_end_to_end_ab(engine: EinsofMvmSwarmEngine, work_dir: Path, run_ab: b
     t0 = time.perf_counter()
     calls_a = []
 
-    # MVM-1 (Logic): generate deterministic Python audit script for the dataset
+    # MVM-1 (Logic): emit declarative JSON audit program (zero `exec()` on host)
     r_code = engine.call_mvm(
         role="mvm_logic",
         prompt=(
-            "Write a concise Python function `def audit_ops(rows):` using `import math` that takes a list of dicts "
-            "with keys `id`, `budget`, `spent`, `sla_ok`.\n"
-            "Rules:\n"
-            "- A value is valid ONLY if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v).\n"
-            "- If `budget` or `spent` is invalid, append `id` to `quarantined_ids` and skip the row.\n"
-            "- For valid rows, compute: `valid_count` (int), `total_budget` (float), `total_spent` (float), "
-            "`over_budget_ids` (list of ids where spent > budget).\n"
-            "Return a dict with exact keys: quarantined_ids, valid_count, total_budget, total_spent, over_budget_ids.\n"
-            "Output ONLY valid Python code, no comments or docstrings."
+            "Emit a JSON audit program matching AUDIT_OPS_JSON_SCHEMA for rows with fields `budget` and `spent`: "
+            "quarantine rows if `budget` or `spent` is non-finite, sum `budget` and `spent` over valid rows, "
+            "and mark `over_budget_ids` where `spent` > `budget` (`op: gt`)."
         ),
-        system="Output clean, compact Python code only.",
-        num_predict=420,
+        system="Emit strict JSON only matching the schema.",
+        num_predict=180,
+        json_schema=AUDIT_OPS_JSON_SCHEMA,
     )
     calls_a.append(r_code)
-    code_a = _extract_python_code(r_code.text)
+    prog_a = _extract_json_block(r_code.text)
     report_a: Dict[str, Any] = {}
     code_err = ""
     try:
-        ns: Dict[str, Any] = {"math": math}
-        exec(code_a, ns, ns)
-        report_a = ns["audit_ops"](L5_DATASET)
+        if prog_a is None:
+            raise ValueError("Missing declarative audit JSON")
+        report_a = evaluate_audit_ops_declarative(prog_a, L5_DATASET)
     except Exception as exc:
         code_err = str(exc)
 

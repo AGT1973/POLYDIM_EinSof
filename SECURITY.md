@@ -6,7 +6,7 @@ Only the latest release on the `main` branch receives active security updates an
 
 | Version | Supported          | Security Status |
 | ------- | ------------------ | --------------- |
-| 1.0.x (main) | :white_check_mark: | Active Verification (CI/CD 9/9 OS Matrix) |
+| 1.0.x (main) | :white_check_mark: | Active Verification (5-Cell OS×Py Matrix + Docker ASan + Lean 4) |
 | < 1.0.0 | :x:                | Historical Preprints (Archived in Zenodo) |
 
 ---

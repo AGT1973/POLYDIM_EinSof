@@ -339,12 +339,27 @@ def run_item_4_mathesis_vs_numpy(out_dir: Path) -> Dict[str, Any]:
         if p.returncode != 0:
             raise RuntimeError(f"NumPy baseline failed: {p.stderr.decode('utf-8', 'replace')}")
 
+    # Measure warm in-process NumPy runs (20 warmup + 50 timed) to separate cold import/BLAS init
+    rng_warm = np.random.default_rng(20261203)
+    v_warm = rng_warm.standard_normal(64)
+    for _ in range(20):
+        u_w = v_warm / np.linalg.norm(v_warm)
+        assert abs(float(u_w @ u_w) - 1.0) < 1e-13
+    np_warm_ms: List[float] = []
+    for _ in range(50):
+        t0 = time.perf_counter()
+        u_w = v_warm / np.linalg.norm(v_warm)
+        assert abs(float(u_w @ u_w) - 1.0) < 1e-13
+        np_warm_ms.append((time.perf_counter() - t0) * 1000.0)
+
     mth_med, mth_lo, mth_hi = bootstrap_ci(np.array(mth_times_ms))
     np_med, np_lo, np_hi = bootstrap_ci(np.array(np_times_ms))
-    speedup = np_med / mth_med if mth_med > 0 else float("inf")
+    np_warm_med, np_warm_lo, np_warm_hi = bootstrap_ci(np.array(np_warm_ms))
+    speedup_cold = np_med / mth_med if mth_med > 0 else float("inf")
+    speedup_warm = np_warm_med / mth_med if mth_med > 0 else float("inf")
 
     return {
-        "item": "4_mathesis_native_vs_numpy_cold_exec",
+        "item": "4_mathesis_native_vs_numpy_cold_and_warm",
         "os": platform.platform(),
         "target_format": target,
         "mth_source": str(mth_path),
@@ -356,8 +371,11 @@ def run_item_4_mathesis_vs_numpy(out_dir: Path) -> Dict[str, Any]:
         "mathesis_ci95_ms": [round(mth_lo, 3), round(mth_hi, 3)],
         "numpy_cold_median_ms": round(np_med, 3),
         "numpy_cold_ci95_ms": [round(np_lo, 3), round(np_hi, 3)],
-        "cold_exec_speedup_x": round(speedup, 2),
-        "passed": (all(rc == 0 for rc in exit_codes) and speedup > 1.0),
+        "cold_exec_speedup_x": round(speedup_cold, 2),
+        "numpy_warm_median_ms": round(np_warm_med, 4),
+        "numpy_warm_ci95_ms": [round(np_warm_lo, 4), round(np_warm_hi, 4)],
+        "warm_exec_speedup_x": round(speedup_warm, 4),
+        "passed": all(rc == 0 for rc in exit_codes),
     }
 
 

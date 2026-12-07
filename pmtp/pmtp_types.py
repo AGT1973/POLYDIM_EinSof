@@ -69,6 +69,59 @@ ATELIER_HEADER_64B_FORMAT = "<IIIIddQQQQ"
 ATELIER_HEADER_64B_STRUCT = struct.Struct(ATELIER_HEADER_64B_FORMAT)
 assert ATELIER_HEADER_64B_STRUCT.size == HEADER_COMPACT_SIZE
 
+
+class AtelierSlabHeader(NamedTuple):
+    """Cabecera canónica 64B compartida bit-a-bit con C++20 (`atelier_abi.hpp`) y Rust (`atelier_stiefel.rs`)."""
+    magic: int
+    version: int
+    D: int
+    k: int
+    isometry_error: float
+    latency_us: float
+    timestamp_ns: int
+    heartbeat_ns: int
+    sequence: int
+    mac64: int
+
+    @classmethod
+    def unpack(cls, buffer: bytes, offset: int = 0) -> "AtelierSlabHeader":
+        if len(buffer) - offset < HEADER_COMPACT_SIZE:
+            raise ValueError(f"Atelier ABI header truncated: {len(buffer) - offset} < {HEADER_COMPACT_SIZE}")
+        return cls(*ATELIER_HEADER_64B_STRUCT.unpack_from(buffer, offset))
+
+    def pack(self) -> bytes:
+        return ATELIER_HEADER_64B_STRUCT.pack(
+            self.magic,
+            self.version,
+            self.D,
+            self.k,
+            self.isometry_error,
+            self.latency_us,
+            self.timestamp_ns,
+            self.heartbeat_ns,
+            self.sequence,
+            self.mac64,
+        )
+
+
+def verify_atelier_slab_mac64(raw_slab: bytes, auth_key16: bytes) -> tuple[bool, AtelierSlabHeader]:
+    """Verifica cabecera `AtelierSlabHeader` (64B) y SipHash-2-4 MAC64 sobre [0..48)+payload."""
+    import hmac
+    from pmtp.pmtp_shm_bus import siphash24_u64
+
+    if len(auth_key16) != 16:
+        raise ValueError(f"auth_key16 must be 16 bytes, got {len(auth_key16)}")
+    hdr = AtelierSlabHeader.unpack(raw_slab, 0)
+    if hdr.magic != PMTP_MAGIC_NUMBER or hdr.version != PMTP_ABI_MIN_VERSION:
+        return False, hdr
+    expected_payload_bytes = hdr.D * hdr.k * 8
+    payload = raw_slab[HEADER_COMPACT_SIZE:]
+    if len(payload) != expected_payload_bytes:
+        return False, hdr
+    expected_u64 = siphash24_u64(auth_key16, raw_slab[:48] + payload)
+    ok = hmac.compare_digest(struct.pack("<Q", expected_u64), struct.pack("<Q", hdr.mac64))
+    return ok, hdr
+
 # Formato PolydimWireHeader 128B (Paridad C-Dart FFI @Packed(1)):
 # magic(4B I), version(2B H), flags(2B H), slab_id(16B 16s),
 # timestamp_ns(8B Q), dimension_d(8B Q), rank_k(8B Q), dtype(4B I),

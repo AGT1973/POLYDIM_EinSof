@@ -16,7 +16,8 @@ class PmtpRiemannianStiefel:
     1. Retracción Cayley-Woodbury O(D*r^2): inversión exacta en subespacio 2r x 2r.
     2. Proyector Tangente canónico Pi_TW(G) = G - W * sym(W^T G).
     3. Geodésica analítica de Edelman sobre Stiefel.
-    4. Garantía de ortogonalidad a nivel de máquina: ||R^T R - I||_inf <= 2e-15.
+    4. Garantía de ortogonalidad post-retracción: ||R^T R - I_r||_inf <= defect_tol (1e-13)
+       con fallback automático a `qr_retraction` cuando el redondeo O(u*(1 + alpha*cond(K))) lo supera.
     """
 
     @staticmethod
@@ -38,19 +39,24 @@ class PmtpRiemannianStiefel:
         W: np.ndarray,
         Delta: np.ndarray,
         alpha: float = 1.0,
-        cond_max: float = 1e6
+        cond_max: float = 1e6,
+        defect_tol: float = 1e-13,
     ) -> np.ndarray:
         """
         Retracción racional de Cayley optimizada con Sherman-Morrison-Woodbury:
         R_W(Delta) = (I_D - 0.5 * alpha * Omega)^(-1) * (I_D + 0.5 * alpha * Omega) * W
         con Omega = Delta W^T - W Delta^T = U J U^T.
         Garantías SOTA:
-        1. Proyección defensiva tangencial Pi_TW(Delta) para preservar antisimetría.
-        2. Guarda espectral de condicionamiento sobre el núcleo K con fallback QR incondicional.
+        1. Validación estricta NaN/Inf en W, Delta y alpha.
+        2. Proyección defensiva tangencial Pi_TW(Delta) para preservar antisimetría.
+        3. Guarda espectral cond(K) <= cond_max + verificación post-retracción
+           ||R^T R - I_r||_inf <= defect_tol con fallback automático único a `qr_retraction`.
         Complejidad computacional: O(D * r^2) en lugar de O(D^3).
         """
         if W.shape != Delta.shape:
             raise ValueError(f"cayley_woodbury dimension mismatch: W={W.shape}, Delta={Delta.shape}")
+        if not np.isfinite(alpha) or not np.all(np.isfinite(W)) or not np.all(np.isfinite(Delta)):
+            raise ValueError("Non-finite input (NaN/Inf) in cayley_woodbury_retraction")
         D, r = W.shape
 
         # 1. Proyección defensiva sobre el espacio tangente T_W St(D, r) (SOTA Red Team)
@@ -92,6 +98,11 @@ class PmtpRiemannianStiefel:
 
         # R_W = V + 0.5 * U * K_inv_UtV in R^(D x r)
         R = V + 0.5 * np.dot(U, K_inv_UtV)
+        if not np.all(np.isfinite(R)):
+            return cls.qr_retraction(W, Delta_tangent, alpha=alpha)
+        defect = float(np.max(np.abs(np.dot(R.T, R) - eye_r)))
+        if not np.isfinite(defect) or defect > defect_tol:
+            return cls.qr_retraction(W, Delta_tangent, alpha=alpha)
         return R
 
     @classmethod

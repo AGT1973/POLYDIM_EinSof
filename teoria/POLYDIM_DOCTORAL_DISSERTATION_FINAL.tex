@@ -93,7 +93,7 @@ Whenever the entropy of the source exceeds the channel capacity ($H(X) > C_{\tex
 \label{eq:defect}
 \Delta I = H(X) - I(X; Z_T) \ge 65{,}536 - 4{,}352 = 61{,}184\,\text{bits}
 \end{equation}
-is strictly positive, irreversible, and permanently degrades downstream multi-agent reasoning accuracy. In contrast, Native High-Dimensional Manifold IPC (PMTP) implements an injective transport over shared memory for the machine representation, achieving $I(X; \hat{X}) = H(X)$ and $\Delta I = 0.0$ with zero tokenization overhead.
+is strictly positive for the raw tensor capacity bound, and motivates investigating continuous transport. However, geometric isometry on $\mathrm{St}(D,K)$ ($\text{Gate 2}$) does not automatically guarantee downstream task equivalence ($\text{Gate 3}$, cf.\ \texttt{CLAIMS.md} C-02; in an early $n=20$ pilot, PMTP scored $75\%$ vs.\ $80\%$ for text). In contrast, Native High-Dimensional Manifold IPC (PMTP) implements an injective bit-exact transport over shared memory for the machine representation, achieving $I(X; \hat{X}) = H(X)$ and $\Delta I = 0.0$ at the transport layer.
 
 \subsection{Dissertation Contributions}
 To eliminate this defect, this dissertation introduces the \textbf{POLYDIM / EinsofOS} high-dimensional manifold substrate, establishing five foundational contributions:
@@ -137,7 +137,7 @@ Cross-agent communication is modeled over a simplicial complex $\mathcal{G} = (\
 where $B_1$ and $B_2$ are boundary matrices. The topological consensus functional $\mathcal{R}(\omega) = \omega^T \Delta_1 \omega$ strictly vanishes if and only if the latent flow is harmonic, guaranteeing zero topological curl across multi-agent hand-offs.
 
 \subsection{Representative Analytical Theorems (Architectural Block 1)}
-We now present representative theorems certified in PostgreSQL 16 governing Block 1:
+We now present representative theorems tracked in the PostgreSQL 16 empirical telemetry index governing Block 1 (formal combinatorial statements are in \texttt{polydim/Core.lean}):
 
 \begin{theorem}[Householder Spherical Parallel Transport --- \label{thm:polydim_0001}]
 Let $x, y \in \mathcal{S}^{D-1}$ be non-antipodal points ($\langle x, y \rangle > -1$). The parallel transport of a tangent vector $v \in T_x \mathcal{S}^{D-1}$ along the minimal geodesic arc to $T_y \mathcal{S}^{D-1}$ evaluates via the Householder reflection:
@@ -165,7 +165,7 @@ Under arbitrary local dependence between multi-agent latent hypotheses, the sequ
 \end{theorem}
 
 \begin{theorem}[Symplectic Contact Integrator in $T^* \mathcal{S}^{D-1}$ --- \label{thm:polydim_0020}]
-The discrete Euler-Lagrange flow on the cotangent bundle $T^* \mathcal{S}^{D-1}$ preserves the canonical symplectic form $\mathrm{d}p \wedge \mathrm{d}q$ exactly across arbitrary time horizons, guaranteeing unconditional bounded Hamiltonian energy drift.
+For a sufficiently small step size $h < h_0$ under standard non-resonance conditions, a symplectic Euler-Lagrange integrator of order $p$ on $T^* \mathcal{S}^{D-1}$ preserves the canonical symplectic form $\mathrm{d}p \wedge \mathrm{d}q$ and preserves a modified Hamiltonian $\tilde{H} = H + \mathcal{O}(h^p)$ up to exponentially small terms over long horizons, yielding bounded energy drift $\mathcal{O}(h^p)$ (Hairer, Lubich \& Wanner, \textit{Geometric Numerical Integration}).
 \end{theorem}
 
 \section{Discrete Stiefel \& Clifford Geometry}
