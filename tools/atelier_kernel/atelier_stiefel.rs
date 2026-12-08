@@ -206,8 +206,8 @@ pub fn siphash24_mac64(key16: &[u8; 16], data: &[u8]) -> u64 {
 
 #[inline]
 fn constant_time_eq64(a: u64, b: u64) -> bool {
-    let diff = std::hint::black_box(a ^ b);
-    diff == 0
+    let diff = std::sync::atomic::AtomicU64::new(a ^ b);
+    diff.load(std::sync::atomic::Ordering::SeqCst) == 0
 }
 
 /// Acumulador de Neumaier para compensacion exacta de errores de redondeo IEEE-754

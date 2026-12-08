@@ -163,10 +163,11 @@ def _atomic_write_shm_slab(
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(str(tmp_path), flags, 0o600)
     try:
-        try:
-            os.fchmod(fd, 0o600)
-        except OSError:
-            pass
+        if hasattr(os, "fchmod"):
+            try:
+                os.fchmod(fd, 0o600)
+            except OSError:
+                pass
         with os.fdopen(fd, "wb") as fout:
             fout.write(header_bytes)
             fout.write(tensor_bytes)
