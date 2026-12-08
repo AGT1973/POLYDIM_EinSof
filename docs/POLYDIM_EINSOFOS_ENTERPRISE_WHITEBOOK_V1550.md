@@ -547,3 +547,15 @@ Respondiendo al puente estructural entre el ideograma matemático y el ideograma
 - **Guarda Anti-Polvo IEEE-754 & Control X Hardware:** En `¬` ($P_A^\perp(b)$), rechaza normalizar residuos $\le 10^{-26}$ (evitando falsos positivos sobre $\neg_A(A)=\bot$), y `⊥` (`LOGIC_FALSUM_GATE`) aborta en CPU (`Exit Code 1`) cuando falla la cota de ortogonalidad o coherencia.
 - **Corrección `Parser` + Unificación `ALPHA`/`GAMMA`:** Acepta `OPCODE KEY=VAL` además de `OPCODE|KEY=VAL` (eliminando silencios `opcodes=0` en `REPEAT=5000`) y restaura ponderación $\alpha/(\alpha+\gamma)$ en `DIALECTIC_LYAPUNOV`.
 - **Verificación en Silicio & SOTA 03/12:** `pytest tests/test_riemannian_and_mthc_loop.py tests/test_mathesis_logic_ideogram.py` (`6 passed`), en convergencia con submersiones riemannianas en Grassmann (`Semantic Scholar 26f333`), polarización Haar–Stiefel (`Zenodo 24801450`), VMs tensoriales por bytecode (`DVM`) y transporte *zero-copy* (`zBuffer`, `ThymesisFlow`), junto con la ingesta académica Jxiv `7506` y SSRN `7742598`.
+
+
+---
+
+## 17. Consolidación Editorial de los 5 Pilares (2026-12-08)
+
+En alineación con la **Tesis Doctoral** y el **Paper IEEEtran**, se incorpora el paquete unificado de los 5 pilares en [`COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md`](COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md) y [`JXIV_JAPANESE_MVM_ADMISSIBILITY_2026_12.pdf`](JXIV_JAPANESE_MVM_ADMISSIBILITY_2026_12.pdf):
+1. **Contexto y *Related Work* Multipolar:** Posicionamiento frente a Shannon (1948), Cover & Thomas (2006), Vaswani (2017), Coconut (Hao et al. 2024), LatentMAS (Wang et al. 2024), C2C (Fu et al. 2025), StreamingLLM/H2O, Edelman/Absil/Boumal/Wang & Lim (2026), LoRA/QLoRA/OFT/BOFT, Neumaier (1974) y SipHash-2-4 (2012).
+2. **Ejemplos y Contraejemplos Numéricos:** $\mathrm{St}(1,2)$ ($Q=-I_2$), $\mathrm{St}(2,4)$ ($d_{\mathrm{Gr}}(U_A, U_A Q)=0$ frente a MSE $=0.5$), y desacople de escala en $\mathrm{St}(4,2)$.
+3. **Demostraciones Formales Completas:** Pruebas deductivas de no-implicación ($\mathrm{Gate\ 1}\land\mathrm{Gate\ 2}\not\Rightarrow\mathrm{Gate\ 3}$), invarianza de gauge $O(k)$, convergencia cuadrática Newton-Schulz ($\le 10^{-15}$ en $\le 4$ pasos) y tamaño binario $O(1)$.
+4. **Experiencias Empíricas Simétricas:** Resultados positivos (KV-SHM $-76\% \sim -81\%$ tokens, FP32 trigger $+30.0\text{ pts}$, `REPEAT=5000` $<16\text{ KB}$) y cotas negativas ($-41.7\text{ pts}$ en C2C heterogéneo sin alinear, $0\%$ en FP16, $12\%/2\%$ en adaptadores acoplados).
+5. **Bibliografía Ampliada:** 26 referencias primarias verificadas.

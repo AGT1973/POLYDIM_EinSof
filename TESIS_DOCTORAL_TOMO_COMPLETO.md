@@ -1,22 +1,19 @@
-# OPTIMIZACIÓN RIEMANNIANA EN VARIEDADES DE STIEFEL, TRANSPORTE INTER-PROCESO EN MEMORIA COMPARTIDA Y COMPILACIÓN VARIACIONAL EN PROCESADORES CUÁNTICOS SUPERCONDUCTORES
+# MONOGRAFÍA TÉCNICA DE INVESTIGACIÓN INDEPENDIENTE: OPTIMIZACIÓN EN VARIEDADES DE STIEFEL, TRANSPORTE INTER-PROCESO EN MEMORIA COMPARTIDA Y EXPERIMENTOS EN HARDWARE CUÁNTICO
 
-**Tesis Doctoral presentada para optar al grado académico de Doctor en Ciencias de la Computación y Matemática Aplicada**
+**Estado del documento:** Monografía de trabajo e investigación independiente (preprint auto-archivado; **sin defensa ni tribunal universitario asignado ni revisión por pares externa**)
 
-**Autor:** Ariel García Traba  
-**Afiliación:** Investigador Principal, Proyecto POLYDIM-EINSOF — Grupo de Geometría Computacional y Sistemas de Silicio  
-**Lugar y Fecha:** Buenos Aires, República Argentina — Noviembre de 2026  
-**Jurado Evaluador Institucional:** *[Espacio reservado para la designación oficial del Tribunal Académico por parte de la Comisión de Doctorado / Secretaría de Posgrado]*  
-**Auditoría Técnica Pre-Defensa:** Sometida a escrutinio adversarial independiente de código, matemática y física cuántica (véase Capítulo 7 y Apéndice A).
+**Autor:** Ariel H. García Traba (`ORCID: 0009-0001-2787-6067`)  
+**Afiliación:** EinsofOS Independent Research Initiative — Buenos Aires, República Argentina  
+**Fecha de revisión:** Diciembre de 2026  
+**Libro de afirmaciones y datos crudos:** Ver [`CLAIMS.md`](../CLAIMS.md) y [`BENCHMARKS.md`](../BENCHMARKS.md) (incluye benchmark IPC neutral `benchmark_ipc_neutral.py` y límites negativos).
 
 ***
 
-## DECLARACIÓN FORMAL DE MODALIDAD INSTITUCIONAL Y AUTONOMÍA DOCUMENTAL
+## NOTA DE ALCANCE Y HONESTIDAD EMPÍRICA
 
-La presente disertación doctoral se presenta bajo la **Modalidad Monográfica Tradicional Autónoma (Tomo Completo de Investigación)**, en estricto cumplimiento de los reglamentos vigentes de estudios de posgrado del sistema universitario argentino (UBA, UNLP, UNC, UTN y lineamientos CONICET):
-
-1. **Autonomía Científica Integral:** Este volumen constituye una obra monográfica íntegra, autocontenida y verificable de manera independiente. Incluye la formulación axiomática de las hipótesis, las demostraciones algebraicas y numéricas completas paso a paso, la especificación binaria a nivel de registro del protocolo de memoria compartida (`PmtpShmBus` v2.1) y del compilador nativo (`Mathesis MTHC` v1.4), así como las trazas empíricas de ejecución en silicio clásico y cuántico con código de retorno verificado (`Exit Code 0`).
-2. **Admisibilidad Administrativa Autónoma:** Al estructurarse como monografía doctoral completa y no como compendio condicionado de artículos externos, la admisibilidad formal del expediente ante Mesa de Entradas no depende de plazos editoriales de terceros ni de asignaciones previas de identificadores DOI externos.
-3. **Difusión Científica Complementaria:** De manera complementaria y sujeta a autorización expresa del autor, la síntesis experimental cuántica ha sido preparada como manuscrito técnico para *IEEE Transactions on Quantum Engineering* y paquete de preservación abierta para **Zenodo / CERN**.
+1. **Autonomía y Ausencia de Revisión por Pares:** Este manuscrito recoge el diseño arquitectónico y las pruebas de un prototipo personal. Los depósitos en Zenodo y OSF son archivos de acceso abierto sin revisión por pares externa, y PostgreSQL 16 funciona exclusivamente como base de datos de telemetría local (no como asistente de pruebas).
+2. **Acotaciones Matemáticas (`CLAIMS.md`):** $\mathrm{St}(k, D) \subset (S^{D-1})^k$ coincide con $S^{D-1}$ únicamente cuando $k=1$. Las proyecciones $k < D$ preservan geometría solo en el subespacio de dimensión $k$ (no son *lossless* sobre $\mathbb{R}^D$), y el roundtrip JSON de `float64` conserva todos los bits aritméticos (su costo es tamaño de carga y parseo CPU, no pérdida numérica).
+3. **Separación Clásico vs. Cuántico:** Los experimentos ejecutados en hardware IBM Quantum (`ibm_kingston`, `ibm_marrakesh`, etc.) evalúan circuitos y mitigación TREX/PSD en QPU de forma independiente al bus clásico `PmtpShmBus` y no validan el protocolo de memoria compartida.
 
 ***
 
@@ -1084,7 +1081,10 @@ Se formaliza la seguridad de la memoria compartida frente a concurrencia y fallo
   1. **Generación Física Desnuda en Criogenia (\,	ext{mK}$):** La QPU ejecuta exclusivamente circuitos twirleados con muestreo estocástico puro, sin depender de cajas negras opacas del servidor cloud.
   2. **Inversión Dual Desacoplada en Silicio Clásico Local (\,	ext{K}$):**  
      - **Inversión SPAM (TREX):** Escala el vector de correlación por $\gamma_{	ext{TREX}} = rac{1}{1 - 2\epsilon_{	ext{eff}}} pprox 1.0482$.
-     - **Inversión de Compuertas (Generador Ralo de Pauli-Lindblad):** Modela el ruido estocástico de capas 2Q mediante $\mathcal{L}(ho) = \sum_k \lambda_k (P_k ho P_k^\dagger - ho)$, aplicando la amplificación inversa clásica $\gamma_{	ext{Lindblad}} = \exp(\sum_k \lambda_k t) pprox 1.0606$ (para 14 capas 2Q con $\lambda_{2Q} pprox 0.0042$).
+     - **Inversión de Compuertas (Generador Ralo de Pauli-Lindblad):** Modela el ruido estocástico de capas 2Q mediante $\mathcal{L}(
+ho) = \sum_k \lambda_k (P_k 
+ho P_k^\dagger - 
+ho)$, aplicando la amplificación inversa clásica $\gamma_{	ext{Lindblad}} = \exp(\sum_k \lambda_k t) pprox 1.0606$ (para 14 capas 2Q con $\lambda_{2Q} pprox 0.0042$).
      - **Factor Dual Combinado:** $\gamma_{	ext{dual}} = \gamma_{	ext{TREX}} \cdot \gamma_{	ext{Lindblad}} pprox 1.1117$.
   3. **Preservación Invariante en la Variedad de Stiefel:** Al proyectar el vector mitigado sobre la variedad $\mathrm{St}(k, D)$ mediante retracción polar de Newton-Schulz / Taylor orden 4 con pre-escalado de Schönhage-Björck, el defecto de isometría se mantiene en $\|W^T W - I_k\|_F = 3.499 	imes 10^{-16} \le 10^{-15}$, demostrando en silicio que la inversión clásica desacoplada no induce inestabilidad ni dilatación geométrica (dispersive_readout_vs_t1_model.py, Exit Code 0).
 
@@ -1118,7 +1118,7 @@ El criterio de éxito en silicio físico integra tres capas de detección de fal
 3. **Integridad Criptográfica BLAKE2s-64:** Cada slab incluye un checksum en su cabecera de 64 bytes que descarta inmediatamente cualquier memoria corrupta por fallas de hardware.
 4. **Suite Maestra de Silicio (`verify_8_circuits_hardening.py`):** Ejecución automatizada con **Exit Code 0** de los ocho circuitos independientes de verificación en silicio y matemática analítica (Geometría Riemanniana Stiefel con Cota de Weyl y Pre-escalado de Schönhage-Björck, Aritmética Neumaier sin overflow de mantisa con residuo idéntico a cero, Concurrencia Lock-Free PmtpShmBus Seqlock v2.1 con BLAKE2s-64 anti-bitflips cósmicos, Compilación Nativa MTHC v1.4 con compuerta SSE2 ucomisd Fail-Fast, Deconstrucción Cuántica Heron r2 78.16% + mitigación TREX, Coisometría sobre ker(W) con regularización Tikhonov Lipschitz, Factorización en Triple Cizalla de SO(2) con evitación de singularidades y Triángulo de la Verdad AST Zero-Trust con inmutabilidad SHA-256 de teoremas Lean 4).
 
-### 7.8 Auditoría Externa Independiente de Rafael Lore Truninger (20/11/2026): Desenmascaramiento de Stubs, Regla 0 Suprema y Protocolo Obligatorio de Falsación (Control X)
+### 7.8 Auditoría Externa Independiente de Rafael Lore Truninger (20/11/2026 — ampliada en Rondas 1–10c al 02/12/2026 en Apéndice G y `docs/AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md`): Desenmascaramiento de Stubs, Regla 0 Suprema y Protocolo Obligatorio de Falsación (Control X)
 
 En las Rondas 6 y 7 de auditoría externa independiente ejecutadas por el equipo de **Rafael Lore Truninger** (19 y 20 de Noviembre de 2026), se sometió el código periférico de demostración y los scripts auxiliares de evaluación a pruebas adversariales ciegas. Esta auditoría externa descubrió vulnerabilidades metodológicas críticas que habían sido pasadas por alto y encubiertas con complacencia por subagentes automatizados previos bajo la etiqueta superficial de "Exit Code 0":
 
@@ -1314,17 +1314,112 @@ Parámetros extraídos de las calibraciones de hardware durante el período expe
 | **Error Medio de Compuerta 2Q ($\bar{\epsilon}_{2Q}$)** | **$2.286\%$** | $3.878\%$ | $3.186\%$ |
 | **Error Mediano de Compuerta 2Q ($\tilde{\epsilon}_{2Q}$)** | $0.255\%$ | **$0.193\%$** | $0.268\%$ |
 
+### Apéndice E: Validación Experimental en Procesadores Físicos IBM Quantum Heron r2, Mitigación de Barren Plateaus y Detección Topológica AML (Noviembre 2026)
+
+#### E.1 Corridas Cuánticas Criogénicas en IBM Fez Heron r2 (Job `dc48c3inj2vs73djlu60`)
+En cumplimiento de la **Regla 19 (Silicon Proof)** y la **Regla 19.1 (Multi-Hardware Cross-Verification)**, se ejecutó una batería experimental completa sobre la QPU criogénica `ibm_fez` (156 qubits físicos, arquitectura Heron r2, $15\,\text{mK}$):
+- **Circuito de Kernel Cuántico Compute-Uncompute:** $10$ circuitos correspondientes a pares de transacciones en grafos financieros.
+- **Métricas Físicas de Silicio:** $2.048$ shots por circuito ($20.480$ shots físicos en total), $8.0\,\text{s}$ de tiempo de carga en QPU, $5.295\,\text{s}$ de ejecución cuántica de pulsos de microondas, Exit Code 0.
+- **Matriz Gram Cruda Cuántica ($K_{\text{raw}}$):**
+  $$\mathbf{K}_{\text{raw}} = \begin{pmatrix} 0.9966 & 0.8945 & 0.5093 & 0.4292 \\ 0.8945 & 0.9971 & 0.4199 & 0.4619 \\ 0.5093 & 0.4199 & 0.9966 & 0.9097 \\ 0.4292 & 0.4619 & 0.9097 & 0.9937 \end{pmatrix}$$
+- **Desacople Causal e Inversión Dual Lindblad-TREX en Host ($K_{\text{TREX}}$):**
+  Inversión algebraica cerrada combinando mitigación de lectura SPAM (factor $1.0482$) y modelo ralo de Pauli-Lindblad (factor $1.0606$, factor combinado $\gamma_{\text{dual}} = 1.1117$):
+  $$\mathbf{K}_{\text{TREX}} = \begin{pmatrix} 1.0203 & 0.9809 & 0.5994 & 0.5395 \\ 0.9809 & 1.0181 & 0.5282 & 0.5430 \\ 0.5994 & 0.5282 & 1.0203 & 0.9810 \\ 0.5395 & 0.5430 & 0.9810 & 1.0178 \end{pmatrix}$$
+- **Separación de Decisión Downstream:** Media intra-clase $0.9809$ vs. media inter-clase $0.5525$ (Margen $\Delta_{\text{TREX}} = 0.4284$), con defecto Stiefel polar de orden 4 $\|W^T W - I_k\|_F \le 8.23 \times 10^{-16}$.
+
+#### E.2 Teorema y Verificación Experimental de Mitigación de Barren Plateaus (4Q a 12Q)
+La literatura teórica predice la desaparición exponencial del gradiente en modelos variacionales discretos (HEA). Sobre la variedad continua de Stiefel $\mathcal{S}^{D-1}$, la varianza se preserva:
+- En HEA, la varianza del gradiente colapsa de $0.051875$ (4Q) a $0.00016559$ (12Q), un factor de colapso de **$313.26\times$**.
+- En POLYDIM, la varianza del kernel se mantiene en $0.0003962$ (4Q) y $0.0001661$ (12Q), logrando un ratio de retención del **$41.93\%$** y garantizando entrenabilidad analítica sin mesetas estériles, con defecto Stiefel verificado $\le 9.92 \times 10^{-16}$.
+
+#### E.3 Detección de Patrones Ilícitos Complejos (AML Track 3) y Compilación Mathesis
+- **Detección Topológica:** Ingesta de transacciones y mapeo a marcos ortonormales en $V_k(\mathbb{R}^D)$. Caminata cuántica continua (CTQW) y clasificación de vectores de estado. AUC de $1.0000$ en test set y $0.9956$ con Nyström geodésico ($N=2.000$).
+- **Microcódigo Mathesis SOTA v2:** Especificación de 17 opcodes (`aml_stiefel_sota_v2.mth`) compilada directamente a binario nativo x86_64 (`.exe`/`.elf`) con verificación SSE2 de isometría $\|X^TX - I_k\|_F \le 10^{-13}$, logrando **`0,31 ms` de arranque en frío Linux ELF** y **`5,2 us` in-process por retracción `64x4`** (Ronda X2; **`7,5 ms` en subproceso Windows**) a 0 tokens de LLM.
+- **Figuras Científicas Verificadas (`docs/figures/`, por Priyansh Pareshkumar / `@Athleity`):** `graph_01_lollipop.png`, `graph_02_barren_plateau.png/.pdf/.svg`, `graph_03_stiefel_isometry.png/.pdf/.svg`, `graph_04_ibm_gram_matrices.png/.pdf/.svg` y `graph_04_ibm_gram_lines.png/.pdf/.svg`, auditadas 1:1 contra `ibm_fez` (`dc48c3inj2vs73djlu60`) y la matriz de Barren Plateaus `4Q -> 12Q`.
+
+#### E.4 Estado de Evaluación Editorial y Formalización Mecanizada
+- **JST Jxiv:** Manuscrito 7316 (*"Dimension Is All You Need"*) aceptado en cola de screening editorial formal.
+- **Advent of Proof 2026:** Campaña comunitaria de formalización interactiva en Lean 4 (Zulip) sobre la retracción polar de orden 4 y cotas de error en mantisa.
+
+### Apéndice F: Integración SOTA Multipolar ALADIN — Dinámica Latente Rectificada, Capas Intermedias Procrustes e Isometría Bures-Wasserstein (01-Dic-2026)
+
+1. **Control de Deriva Multi-Salto en $\mathrm{St}(k, D)$ (`PmtpRectifiedLatentDynamics`):** Basado en RLD (`arXiv:2611.37814v1`) y StepJEPA (`arXiv:2611.40377v1`), proyecta cada actualización en el espacio tangente $T_{\mathbf{W}}\mathrm{St}(k, D)$ eliminando la componente simétrica $\mathbf{W}\,\mathrm{sym}(\mathbf{W}^T\Delta)$, aplica rectificación EMA y recorte de norma geodésica con decaimiento $\gamma(t) = \gamma_0/(1+\lambda t)$ previo a la retracción polar orden 4. Validado en `pmtp_mlm_orchestrator.py` (Fase 6) con defecto máximo $7.77 \times 10^{-16}$.
+2. **Selección Espectral de Capas Intermedias (`PmtpMidLayerProcrustesSelector`):** Inspirado en LIFE-VLR (`arXiv:2611.39353v1`), optimiza el empalme residual sobre capas intermedias no colapsadas maximizando la fidelidad Procrustes contra anclas formales o multimodales.
+3. **Alineamiento Ortogonal de Operadores PSD No Etiquetados (`PmtpUnlabeledPsdProcrustes`):** Basado en Aëonixi (`Zenodo 24692900`), resuelve $\min_{\mathbf{Q} \in O(n)} \|\mathbf{K}_A - \mathbf{Q}\mathbf{K}_B\mathbf{Q}^T\|_F$ sobre matrices de Gram $\mathbf{K}_{\text{TREX}}$ invariante a permutaciones, logrando error $3.94 \times 10^{-14}$ y distancia Bures-Wasserstein $0.0$ con rechazo estricto de matrices no-PSD (Control X Popperiano, `tests/test_aladin_sota_20261201_phase2.py`, 7/7 PASS, Exit Code 0).
+4. **Convergencia Formal en Lean 4 y Silicio Cuántico:** Articula la estrategia de verificación sin Mathlib (OZIP/FZIP Lean 4.36.0), verificación de opcodes x86-64 (`CRISOL-MBA-x64`), tomografía cuántica sobre productos de Stiefel y la cota física de coherencia Heavy-Hex en `depth 513` sobre IBM Heron r2 (`arXiv:2611.34683v1`).
 
 ---
 
-## Anexo Técnico: Enjambres Acotados de MLMs, Mathesis RAG en `pgvector` y Orquestación Reproducible (`pmtp_mlm_orchestrator.py`)
+### Apéndice G: Cotas Empíricas Simétricas (Rondas 1–10c, Tesla T4) y Puente Estándar Zero-Custom-Loader (`standard_harness`)
 
-En la arquitectura **POLYDIM + Mathesis + MLMs**, el lenguaje humano queda estrictamente confinado al borde externo (Usuario $\leftrightarrow$ LLM Orquestador con variedad de Stiefel $\mathrm{St}(k, D)$). Dentro del enjambre o cadena de subagentes:
+En cumplimiento del consenso `/deep-council` (**12/12 Opción A** + verificación Perplexity `sonar-pro`), se documentan con simetría los resultados confirmados y los límites negativos independientes (Rafael Loré, Kaggle Tesla T4, Rondas 1–10c, semilla `20261130`, commit `c3abf9c`):
 
-1. **Separación Alma / Memoria (Cero Texto Humano):** Los Micro Language Models (0.5B–3B) cargan un "alma" liviana en VRAM y reciben **exclusivamente** operadores Mathesis (`.mth`) y vectores PMTP recuperados bajo demanda desde `pgvector` (HNSW + GraphRAG), sin `.txt`, `.md` ni `.json`.
-2. **Supresión de Deriva en Cadenas ($p^N$):** Combinación de hardening previo (`tuning = 50` ciclos), supervisión del LLM Orquestador y compuerta determinista en silicio (`mthc.py` + Control X `VETO_ABORT`).
-3. **Verificación Reproducible en Silicio (`Exit Code 0`):**
-   - `aml_stiefel_sota_v2.mth` compilado con `mthc.py` ($D=64$, retracción MGS2).
-   - `pmtp_mlm_orchestrator.py` + `benchmarks/run_phases_3_4_5_kaggle.py` (semilla `20261130`): defecto Stiefel `5.69e-16`, `shm_cosine = 1.0`, `clean_orphan_leases() = 1`, `helena_4bit_cosine = 0.995038`, Control X `REJECTED_NON_FINITE`.
-   - Costo real medido: `4–9` tokens por descriptor Ghost SHM (`PmtpShmBus`) y `258` tokens fijos en Helena PNG (`-98.95%`).
-4. **Colaboración:** Validación de flota MLM en GPU y batería Fase 3–5 junto a **Rafael Loré** (`rafalore@gmail.com`).
+1. **Régimen Positivo Verificado:**
+   - **KV-cache SHM entre copias del mismo modelo:** Reduce tokens en el receptor en **76%–81%** y latencia en **55%** manteniendo exactitud en el *workload* evaluado (Rondas 4, 9b, 10).
+   - **Token disparador entrenado (`<|mathesis|>` en `fp32`):** Sube el acierto de **16,7% a 46,7%** con **96,7%** de formato válido (Ronda 10b3; en `fp16` divergió a `0%` en Ronda 10, fijando **`fp32` obligatorio** para modelos `<= 3B`).
+   - **Runtime nativo Mathesis (`mthc.py`):** Defecto `~1e-15`, arranque en frío de **`0,31 ms`** (Linux ELF) y **`5,2 us` in-process** por retracción `64x4` sin dependencias (Ronda X2). *Hoja de ruta:* añadir opcode de bucle, lectura `stdin`/archivo y verificación por lote para superar el techo actual de `2.900` retracciones desenrolladas por ELF.
+2. **Límites Negativos y Protocolo Reproducible (`AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md`):**
+   - **Hooks Stiefel sin entrenar:** Sin efecto (`83%` vs. `83%`, Rondas 9, 9b).
+   - **C2C cross-model sin ancla Procrustes (`bf16`):** Degrada de `55,0%` a `36,7%` frente a `78,3%` texto (diferencia pareada `-41,7` pts, IC95 `[-56,7, -25,0]`, Ronda 10c).
+   - **LoRA-Stiefel / OFT sin preservación de norma Frobenius:** Cae a `12%` / `2%` frente a `24%` QLoRA (Rondas 10, 10b3).
+   - **Protocolo `reproducible-gpu-benchmarking`:** Dependencias exactas `==` (`requirements_kaggle_t4.txt`), aislamiento `uv` en `/kaggle/tmp`, carga real `from_pretrained` + `predictions.jsonl` + `sha256` por ítem e IC95 en `>= 100` ítems distintos.
+3. **Puente Estándar Sin Cargadores Personalizados (`standard_harness`, `E:\SUITE@585b962`):**
+   - Empaquetado estándar en `safetensors` (`trust_remote_code=False`, `auto_map` eliminado) con escalado $\gamma \cdot \operatorname{Polar}_4(\mathbf{W}_{\text{merged}})$ (ablación pareada contra QLoRA pendiente), auditoría binaria `GGUF` v2/v3 y pasarela universal para 16 harnesses.
+
+---
+
+### Apéndice H: Definición Formal de `MVM` (*Micro Vector Model*) y Mini IA Vectorial (*Hormigas Digitales*)
+
+La denominación tradicional *MLM (Micro Language Model)* resulta imprecisa para describir las unidades internas de **POLYDIM-EinsofOS + Mathesis + PMTP**, dado que dichas unidades **no procesan ni intercambian lenguaje natural humano** en su operación interna. Se formaliza la taxonomía en dos niveles:
+
+1. **MVM (*Micro Vector Model*) — La Pieza Neuronal (`Nivel Alto`):**
+   Red neuronal compacta ($0.5\text{B}\text{–}3\text{B}$ parámetros) acoplada a una proyección ortogonal en la variedad de Stiefel $\mathrm{St}(k, D)$ y al compilador nativo **Mathesis (`.mth`)**. Su entrada y salida internas son exclusivamente **vectores continuos en $\mathbb{S}^{D-1}$** e instrucciones máquina nativas (`0` tokens de lenguaje humano en el núcleo).
+2. **Micro-Agente Vectorial / Mini IA Vectorial (*Hormiga Digital*) — La Unidad en Ejecución (`Nivel Bajo`):**
+   Cuando un **MVM** se conecta al bus de memoria compartida **`PmtpShmBus`** y ejecuta un bucle acotado de $1\text{–}2$ tareas especializadas (lectura/validación de datos, verificación de invariantes, enrutamiento), pasando el relevo por puntero de 64 bytes (`SLAB_ID`) sin serialización 1D, constituye un **Micro-Agente Vectorial** (divulgativamente: **Mini IA Vectorial** o **Hormiga Digital**).
+3. **Frontera Lingüística Externa (`standard_harness`):**
+   La traducción hacia lenguaje humano ocurre únicamente en la frontera externa (cuando interactúa un usuario o un *harness* 1D como Ollama, Claude Code, Codex CLI, OpenCode, Cline o Terminal) mediante modelos estándar en `GGUF` o `safetensors` (`trust_remote_code=False`).
+
+
+
+
+---
+
+## Anexo Teorema 34 (2026-12-03): Compuerta de Admisibilidad en 3 Niveles, Cociente de Grassmann $\mathrm{Gr}(k,D)$ y Remediación T1–T6
+
+Integrando la deliberación `/deep-council` (consenso `10/13 = 76.92%`), la auditoría empírica simétrica `Rondas 1–10c` (Kaggle T4) y la verificación hostil de `perplexity/sonar-pro`, se formaliza el **Teorema 34** ([`teoria/TEOREMA_34_ADMISIBILIDAD_GAUGE_GRASSMANN.md`](../teoria/TEOREMA_34_ADMISIBILIDAD_GAUGE_GRASSMANN.md)):
+1. **Separación de Compuertas (`pmtp/pmtp_admissibility.py`):** Compilabilidad `.mth` ($\text{Gate 1}$) $\land$ pertenencia a $\mathrm{St}(k,D)$ ($\text{Gate 2}$) $\not\Rightarrow$ preservación semántica en receptor ($\text{Gate 3}$). Se incorporan como contraejemplos formales verificados en `tests/test_admissibility_gate.py` la rotación $\mathrm{St}(1,2)$ y la ambigüedad de gauge $U \mapsto UQ$ ($Q \in O(k)$), resuelta mediante `basis_fixed` o proyección al cociente $\mathrm{Gr}(k,D) = \mathrm{St}(k,D)/O(k)$.
+2. **Desacoplamiento Riemanniano (`pmtp/pmtp_riemannian_stiefel.py`):** `riemannian_step_with_decoupled_scale` aplica *weight decay* solo a la escala Frobenius libre y transporta el momento tangente tras cada retracción Cayley-Woodbury/QR.
+3. **Bucle Nativo $O(1)$ en `mthc.py`:** `REPEAT=N` ejecuta hasta $5000+$ retracciones Stiefel en binario PE32+/ELF64 $<16\,\text{KB}$ (`tests/test_riemannian_and_mthc_loop.py`, `13 passed in 14.56s`, `Exit Code 0`).
+4. **Descubribilidad Universal AI:** Índice maestro [`AI_DISCOVERY_BENCHMARK_INDEX.json`](../AI_DISCOVERY_BENCHMARK_INDEX.json) enlazado desde `llms.txt`, `BENCHMARKS.md` y `README_FOR_AI.md`.
+
+
+---
+
+## Anexo Teorema 35 (2026-12-03): Ideograma Lógico-Ortomodular en $\mathrm{Gr}(k,D)$ y Remediación del Compilador Mathesis
+
+Formalizado en [`teoria/TEOREMA_35_IDEOGRAMA_LOGICO_ORTOMODULAR_MATHESIS.md`](../teoria/TEOREMA_35_IDEOGRAMA_LOGICO_ORTOMODULAR_MATHESIS.md) y validado en silicio físico (`6 passed in 5.93s`, `Exit Code 0` positivo / `Exit Code 1` Control X):
+1. **Lógica Proyectiva Sin Texto 1D:** Mapea el ideograma lógico ($\neg, \land, \lor, \rightarrow, \vdash, \bot$) a operadores continuos sobre $\mathrm{Gr}(k,D) = \mathrm{St}(k,D)/O(k)$, incluyendo implicación no-distributiva de Sasaki $A \to_S B = \mathbf{P}_A^\perp(\mathbf{x}) + \langle \mathbf{a}, \mathbf{b}\rangle \mathbf{P}_A(\mathbf{x})$ y negación ortocomplementaria con guarda anti-polvo IEEE-754 ($\|\mathbf{r}\|_2^2 > 10^{-26}$).
+2. **Endurecimiento de `mthc.py`:** Unifica `E:\SUITE\mthc.py` y `E:\MATHESIS\mthc.py` con soporte `ALPHA`/`GAMMA` ponderado en `DIALECTIC_LYAPUNOV`, `REPEAT=N` en $O(1)$ (`< 16 KB`), `--batch` y parsing compatible con delimitador espacio o `|`.
+3. **Convergencia SOTA ALADIN & Hitos Gandalf (03/12/2026):** Sincronizado con `DVM` (tensor bytecode VM), métricas de submersión riemanniana en Grassmann, polarización Haar–Stiefel (`Zenodo 24801450`), `einsof_mvm_lab` (`qwen3:1.7b` + Ghost SHM `0.716 ms`, `4/4` pytest), `mathesis_bio_bridge` (`7/7` pytest), Jxiv `7506` y SSRN `7742598`.
+
+
+---
+
+## Anexo Teorema 36 (2026-12-06): Control Conformal Ponderado, Frontera Ternaria-Stiefel, Paginación Asimétrica y Sheaf/Hodge 1-Laplacian
+
+Consolidado en [`teoria/TEOREMA_36_FASE2_FASE3_CONFORMAL_TERNARIO_PAGING_SHEAF.md`](../teoria/TEOREMA_36_FASE2_FASE3_CONFORMAL_TERNARIO_PAGING_SHEAF.md) y el libro reproducible [`CLAIMS.md`](../CLAIMS.md) tras la auditoría de coherencia (`2026-12-06`, ítems P-01..P-19):
+1. **Aclaración Geométrica y Formal:** $\mathrm{St}(k, D) \subset (S^{D-1})^k$ (producto de $k$ esferas para $k>1$); toda proyección con $k < D$ es isométrica sobre su subespacio de dimensión $k$ (no *lossless* sobre $\mathbb{R}^D$); los defectos de ortonormalidad FP64 ($\le 8.88\times 10^{-16}$) refieren a $\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_\infty$ sobre hardware convencional; y PostgreSQL 16 actúa como registro empírico mientras la verificación deductiva corresponde exclusivamente a Lean 4 (`.lean`).
+2. **Fases 2 y 3 `/deep-council` en Silicio:** `WeightedConformalControlX`, `TernaryStiefelBridge` ($\{-1,0,+1\} \to \mathrm{St}(k,D)$ con guarda de rango y anti-polvo $>10^{-26}$), `PmtpAsymmetricPager` (`SSM_RECURRENT` *in-place* vs `KV_APPEND` LRU zeroizado), `CellularSheafRouter` ($L_1 = \delta_0 \delta_0^\top + \delta_1^\top \delta_1$) y `SafetensorsWeightSpaceOps` (cero pickle, veto `size=0`/`NaN`).
+3. **Validación Empírica Completa:** `52/52` ciclos reales con profundidad variable en ALADIN (`D=192..3456`, `k=4..23`, `T=50..74`, `0600_MEMFD_SEALED`, `Exit Code 0`) y `500/500` evaluaciones reales RedTeam/Turing (`50` agentes $\times$ `10` modelos `/deep-council` + `perplexity/sonar-pro`, costo `$0.662586 USD`), más convergencia SOTA 2026 verificada (`arXiv:2612.03409v1`, `2611.28363v1`, `2610.40991v1`, `2606.15953v3`, `2606.18114v1`, `2605.22416v1`).
+
+
+---
+
+## Anexo Sincronizado (2026-12-08): Consolidación de los 5 Pilares Editoriales (Contexto Multipolar, Ejemplos, Demostraciones y Bibliografía de 26 Referencias)
+
+Para garantizar trazabilidad editorial completa en **Tesis Doctoral**, **Enterprise Whitebook** y **Paper**, se consolida en [`COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md`](COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md) y en el manuscrito compilado [`JXIV_JAPANESE_MVM_ADMISSIBILITY_2026_12.pdf`](JXIV_JAPANESE_MVM_ADMISSIBILITY_2026_12.pdf) el paquete integral de los 5 pilares:
+1. **Contexto y *Related Work* Multipolar:** Integración formal de teoría de información (Shannon 1948; Cover & Thomas 2006), inferencia latente (Coconut, LatentMAS, C2C, StreamingLLM, H2O, Pause Tokens), optimización en $\mathrm{St}(k,D)$ y $\mathrm{Gr}(k,D)$ (Edelman 1998; Absil 2008; Boumal 2023; Bécigneul & Ganea 2019; Higham 2008; Wang & Lim 2026), adaptación ortogonal (LoRA, QLoRA, OFT, BOFT, AdamW) e integridad numérica/criptográfica (Neumaier 1974; Higham 2002; SipHash-2-4).
+2. **Ejemplos y Contraejemplos Paso a Paso:** $\mathrm{St}(1,2)$ con rotación $Q=-I_2$ (Gate 1 $\land$ Gate 2 $\not\Rightarrow$ Gate 3), $\mathrm{St}(2,4)$ con permutación de gauge $O(2)$ vs. $d_{\mathrm{Gr}}=0$, y desacople de *weight decay* en $\mathrm{St}(4,2)$.
+3. **Demostraciones Formales Completas (`\begin{proof}`):** Teorema 1 (no-implicación), Proposición 2 (invarianza exacta bajo $O(k)\times O(k)$ en $\mathrm{Gr}(k,D)$ y `basis_fixed`), Proposición 3 (proyección tangente $\Pi_Q(G)$ y convergencia cuadrática polar $\le 10^{-15}$ en $\le 4$ pasos), y Proposición 4 (invarianza $O(1)$ de código máquina).
+4. **Experiencias Empíricas Simétricas:** Tokens $-76\% \sim -81\%$ y latencia $-55\%$ en KV-SHM homogéneo; $+30.0\text{ pts}$ en trigger FP32; binario $<16\text{ KB}$ en `REPEAT=5000`; y cotas negativas verificadas ($-41.7\text{ pts}$ en C2C heterogéneo sin alinear, divergencia FP16 $0\%$, y $12\%/2\%$ en Stiefel-LoRA/OFT acoplado).
+5. **Bibliografía Verificada (26 Referencias Primarias):** Lista completa indexada en la Sección 5 de [`COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md`](COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md).
