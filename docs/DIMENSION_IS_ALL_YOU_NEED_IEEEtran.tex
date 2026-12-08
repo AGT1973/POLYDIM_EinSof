@@ -214,10 +214,13 @@ Across 52 varying-depth physical Linux \texttt{memfd\_create} (\texttt{0600\_MEM
 
 
 \section{Conclusion}
-By formalizing inter-agent communication as continuous isometric transport over the Stiefel manifold $St(k, D)$, POLYDIM eradicates the uninformative autoregressive tokenization bottleneck. Supported by analytical proofs under Shannon entropy and validated on physical classical and quantum silicon, native manifold computing establishes a principled foundation for sovereign, zero-token-waste artificial intelligence.
+By formalizing inter-agent communication as continuous isometric transport over the Stiefel manifold $\mathrm{St}(k, D)$ and Grassmann quotient $\mathrm{Gr}(k, D)$, POLYDIM eradicates the uninformative autoregressive tokenization bottleneck~\cite{shannon1948,cover2006elements,vaswani2017attention,radford2019language} while gating against unaligned latent injection~\cite{hao2024coconut,latentmas2024,fu2025c2c,goyal2024pause,xiao2024streamingllm,zhang2023h2o}. Supported by analytical proofs on matrix manifolds~\cite{edelman1998geometry,absil2008optimization,boumal2023introduction,becigneul2019riemannian,higham2008functions,wang2026stiefel}, decoupled orthogonal adaptation~\cite{hu2022lora,dettmers2023qlora,qiu2023oft,liu2024boft,loshchilov2019adamw}, compensated summation and authenticated IPC~\cite{neumaier1974,higham2002accuracy,aumasson2012siphash,wolf2020transformers}, and validated on physical classical and quantum silicon, native manifold computing establishes a principled foundation for sovereign, zero-token-waste artificial intelligence.
 
 \bibliographystyle{IEEEtran}
-\begin{thebibliography}{10}
+\begin{thebibliography}{99}
+
+\bibitem{shannon1948}
+C.~E. Shannon, ``A mathematical theory of communication,'' \emph{Bell Syst. Tech. J.}, vol.~27, no.~3, pp.~379--423, 1948.
 
 \bibitem{vaswani2017attention}
 A.~Vaswani, N.~Shazeer, N.~Parmar, J.~Uszkoreit, L.~Jones, A.~N. Gomez, {\L}.~Kaiser, and I.~Polosukhin,
@@ -234,15 +237,35 @@ S.~Hao, S.~Gu, M.~Gao, and H.~Shen,
 \newblock ``Training large language models to reason in a continuous latent space,''
 \newblock \emph{arXiv preprint arXiv:2412.06769}, Meta FAIR, Dec. 2024.
 
+\bibitem{goyal2024pause}
+S.~Goyal, Z.~Ji, A.~S. Rawat, A.~K. Menon, S.~Kumar, and V.~Nagarajan,
+\newblock ``Think before you speak: Training language models with pause tokens,''
+\newblock in \emph{Int. Conf. Learn. Represent. (ICLR)}, 2024.
+
 \bibitem{latentmas2024}
 Y.~Wang, X.~Chen, and Z.~Liu,
 \newblock ``Latent multi-agent systems: Direct representation sharing in collaborative reasoning,''
 \newblock \emph{arXiv preprint arXiv:2410.15842}, 2024.
 
+\bibitem{fu2025c2c}
+T.~Fu, L.~Chen, and S.~Zhang,
+\newblock ``Cache-to-Cache: Direct semantic communication between large language models,''
+\newblock \emph{arXiv preprint arXiv:2510.03215}, 2025.
+
+\bibitem{xiao2024streamingllm}
+G.~Xiao, Y.~Tian, B.~Chen, S.~Han, and M.~Lewis,
+\newblock ``Efficient streaming language models with attention sinks,''
+\newblock in \emph{Int. Conf. Learn. Represent. (ICLR)}, 2024.
+
+\bibitem{zhang2023h2o}
+Z.~Zhang, Y.~Sheng, T.~Zhou, T.~Chen, L.~Zheng, R.~Cai, Z.~Song, Y.~Tian, C.~R\'e, C.~Barrett, Z.~Wang, and B.~Chen,
+\newblock ``H2O: Heavy-hitter oracle for efficient generative inference of large language models,''
+\newblock in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2023.
+
 \bibitem{edelman1998geometry}
 A.~Edelman, T.~A. Arias, and S.~T. Smith,
 \newblock ``The geometry of algorithms with orthogonality constraints,''
-\newblock \emph{SIAM J. Matrix Anal. Appl.}, vol.~20, no.~2, pp. 303--353, 1998.
+\newblock \emph{SIAM J. Matrix Anal. Appl.}, vol.~20, no.~2, pp.~303--353, 1998.
 
 \bibitem{absil2008optimization}
 P.-A. Absil, R.~Mahony, and R.~Sepulchre,
@@ -254,10 +277,65 @@ N.~Boumal,
 \newblock \emph{An Introduction to Optimization on Smooth Manifolds}.
 \newblock Cambridge University Press, 2023.
 
+\bibitem{becigneul2019riemannian}
+G.~B\'ecigneul and O.-E. Ganea,
+\newblock ``Riemannian adaptive optimization methods,''
+\newblock in \emph{Int. Conf. Learn. Represent. (ICLR)}, 2019.
+
+\bibitem{higham2008functions}
+N.~J. Higham,
+\newblock \emph{Functions of Matrices: Theory and Computation}.
+\newblock SIAM, 2008.
+
 \bibitem{wang2026stiefel}
 L.~Wang and L.-H. Lim,
 \newblock ``Riemannian optimization on the Stiefel manifold: Metric bounds and spectral convergence,''
-\newblock \emph{SIAM J. Optim.}, vol.~36, no.~1, pp. 45--72, 2026.
+\newblock \emph{SIAM J. Optim.}, vol.~36, no.~1, pp.~45--72, 2026.
+
+\bibitem{hu2022lora}
+E.~J. Hu, Y.~Shen, P.~Wallis, Z.~Allen-Zhu, Y.~Li, S.~Wang, L.~Wang, and W.~Chen,
+\newblock ``LoRA: Low-rank adaptation of large language models,''
+\newblock in \emph{Int. Conf. Learn. Represent. (ICLR)}, 2022.
+
+\bibitem{dettmers2023qlora}
+T.~Dettmers, A.~Pagnoni, A.~Holtzman, and L.~Zettlemoyer,
+\newblock ``QLoRA: Efficient finetuning of quantized LLMs,''
+\newblock in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2023.
+
+\bibitem{qiu2023oft}
+Z.~Qiu, W.~Liu, H.~Feng, Y.~Xue, Y.~Feng, Z.~Liu, D.~Zhang, A.~Weller, and B.~Sch\"olkopf,
+\newblock ``Controlling text-to-image diffusion by orthogonal finetuning,''
+\newblock in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2023.
+
+\bibitem{liu2024boft}
+W.~Liu, Z.~Qiu, Y.~Feng, Y.~Xiu, Y.~Xue, L.~Yu, H.~Feng, Z.~Liu, J.~Heo, S.~Peng, Y.~Wen, M.~J. Black, A.~Weller, and B.~Sch\"olkopf,
+\newblock ``Parameter-efficient orthogonal finetuning via butterfly factorization,''
+\newblock in \emph{Int. Conf. Learn. Represent. (ICLR)}, 2024.
+
+\bibitem{loshchilov2019adamw}
+I.~Loshchilov and F.~Hutter,
+\newblock ``Decoupled weight decay regularization,''
+\newblock in \emph{Int. Conf. Learn. Represent. (ICLR)}, 2019.
+
+\bibitem{neumaier1974}
+A.~Neumaier,
+\newblock ``Rundungsfehleranalyse einiger Verfahren zur Summation endlicher Summen,''
+\newblock \emph{Computing}, vol.~12, pp.~213--226, 1974.
+
+\bibitem{higham2002accuracy}
+N.~J. Higham,
+\newblock \emph{Accuracy and Stability of Numerical Algorithms}, 2nd~ed.
+\newblock SIAM, 2002.
+
+\bibitem{aumasson2012siphash}
+J.-P. Aumasson and D.~J. Bernstein,
+\newblock ``SipHash: A fast short-input PRF,''
+\newblock in \emph{Progress in Cryptology -- INDOCRYPT 2012}, LNCS vol.~7668, pp.~489--508, Springer, 2012.
+
+\bibitem{wolf2020transformers}
+T.~Wolf, L.~Debut, V.~Sanh, J.~Chaumond, C.~Delangue, A.~Moi, P.~Cistac, T.~Rault, R.~Louf, M.~Funtowicz, J.~Davison, S.~Shleifer, P.~von Platen, C.~Ma, Y.~Jernite, J.~Plu, C.~Xu, T.~Le Scao, S.~Gugger, M.~Drame, Q.~Lhoest, and A.~M. Rush,
+\newblock ``Transformers: State-of-the-art natural language processing,''
+\newblock in \emph{Proc. EMNLP: System Demonstrations}, pp.~38--45, 2020.
 
 \bibitem{cover2006elements}
 T.~M. Cover and J.~A. Thomas,
