@@ -7,10 +7,25 @@
 // ============================================================================
 
 #include "atelier_abi.hpp"
+#include <cctype>
+#include <cerrno>
 #include <cstdio>
 #include <iostream>
 #include <iomanip>
 #include <fstream>
+
+static bool parse_strict_u32(const char* s, uint32_t& out) {
+    if (!s || s[0] == '\0') return false;
+    for (const char* p = s; *p != '\0'; ++p) {
+        if (!std::isdigit(static_cast<unsigned char>(*p))) return false;
+    }
+    errno = 0;
+    char* endp = nullptr;
+    unsigned long long val = std::strtoull(s, &endp, 10);
+    if (errno != 0 || endp != s + std::strlen(s) || val > 0xFFFFFFFFULL) return false;
+    out = static_cast<uint32_t>(val);
+    return true;
+}
 
 #if !defined(_WIN32)
 #include <sys/mman.h>
@@ -49,17 +64,26 @@ int main(int argc, char* argv[]) {
     uint32_t D = 1024;
     uint32_t k = 16;
     bool use_memfd = true;
+    bool stress_scale = false;
     const char* dump_slab_path = nullptr;
-    if (argc >= 2) D = static_cast<uint32_t>(std::atoi(argv[1]));
-    if (argc >= 3) k = static_cast<uint32_t>(std::atoi(argv[2]));
+    if (argc >= 2 && !parse_strict_u32(argv[1], D)) {
+        std::cerr << "FAIL: Argumento D invalido: " << argv[1] << "\n";
+        return 1;
+    }
+    if (argc >= 3 && !parse_strict_u32(argv[2], k)) {
+        std::cerr << "FAIL: Argumento k invalido: " << argv[2] << "\n";
+        return 1;
+    }
     for (int ai = 3; ai < argc; ++ai) {
         if (std::strcmp(argv[ai], "--shm-named") == 0) use_memfd = false;
+        else if (std::strcmp(argv[ai], "--stress-extreme-scale") == 0) stress_scale = true;
         else if (std::strcmp(argv[ai], "--dump-slab-file") == 0 && (ai + 1) < argc) {
             dump_slab_path = argv[++ai];
         }
     }
 
-    if (D == 0 || D > PMTP_MAX_DIM_D || k == 0 || k > D || k > PMTP_MAX_RANK_K) {
+    const uint64_t total_elems_u64 = static_cast<uint64_t>(D) * static_cast<uint64_t>(k);
+    if (D == 0 || D > PMTP_MAX_DIM_D || k == 0 || k > D || k > PMTP_MAX_RANK_K || total_elems_u64 > PMTP_MAX_SLAB_ELEMS) {
         std::cerr << "FAIL: Dimensiones fuera de contrato ABI: D=" << D << ", k=" << k << "\n";
         return 1;
     }
@@ -69,10 +93,12 @@ int main(int argc, char* argv[]) {
     std::cout << "Variedad Stiefel St(k=" << k << ", D=" << D << ") via QDWH Primario\n";
     std::cout << "================================================================\n";
 
-    std::vector<double> Z(static_cast<size_t>(D) * k);
-    for (uint32_t i = 0; i < D * k; ++i) {
-        double val = static_cast<double>((i * 1103515245ULL + 12345ULL) % 65536ULL) / 32768.0 - 1.0;
-        Z[i] = val;
+    const size_t total_elems = static_cast<size_t>(total_elems_u64);
+    std::vector<double> Z(total_elems);
+    const double scale_mul = stress_scale ? 1.0e160 : 1.0;
+    for (size_t i = 0; i < total_elems; ++i) {
+        double val = static_cast<double>((static_cast<uint64_t>(i) * 1103515245ULL + 12345ULL) % 65536ULL) / 32768.0 - 1.0;
+        Z[i] = val * scale_mul;
     }
 
     uint32_t qdwh_iters = 0;
@@ -184,39 +210,45 @@ int main(int argc, char* argv[]) {
     }
 #endif
 
-    const char* tier = "TIER_MACHINE_EPS_16";
+    bool dump_ok = true;
+    if (dump_slab_path) {
+        std::ofstream ofs(dump_slab_path, std::ios::binary | std::ios::trunc);
+        if (!ofs) {
+            dump_ok = false;
+        } else {
+            ofs.write(reinterpret_cast<const char*>(&header), sizeof(AtelierSlabHeader));
+            ofs.write(reinterpret_cast<const char*>(Z.data()),
+                      static_cast<std::streamsize>(total_elems * sizeof(double)));
+            ofs.flush();
+            dump_ok = ofs.good();
+        }
+    }
+
+    if (!shm_ok || !abi_verified || !dump_ok || !std::isfinite(defect) || defect < 0.0 || defect > 1e-12) {
+        std::cerr << "FAIL: shm_ok=" << shm_ok << ", abi_verified=" << abi_verified
+                  << ", dump_ok=" << dump_ok << ", defect=" << defect << "\n";
+        return 1;
+    }
+
+    const char* tier = "TIER_ADMISSIBLE_12";
     if (defect <= 3.0e-17) tier = "TIER_SUB_EPSILON_17";
+    else if (defect <= 2.5e-16) tier = "TIER_MACHINE_EPS_16";
     else if (defect <= 1.0e-15) tier = "TIER_STIEFEL_FLOOR_15";
 
     const char* solver_str = (solver_used == PolarSolverUsed::QDWH_PRIMARY)
         ? "QDWH_PRIMARY" : "MGS_QR_FALLBACK";
 
-    if (dump_slab_path) {
-        std::ofstream ofs(dump_slab_path, std::ios::binary | std::ios::trunc);
-        if (ofs) {
-            ofs.write(reinterpret_cast<const char*>(&header), sizeof(AtelierSlabHeader));
-            ofs.write(reinterpret_cast<const char*>(Z.data()),
-                      static_cast<std::streamsize>(static_cast<size_t>(D) * k * sizeof(double)));
-        }
-    }
-
     std::cout << "[+] 1. Retraccion Polar St(k, D)    : OK (" << qdwh_iters << " iters " << solver_str << ")\n";
     std::cout << "[+] 2. Defecto Isometria ||W^T W-I||: " << std::scientific << std::setprecision(2) << defect
               << " (" << tier << ")\n";
     std::cout << "[+] 3. Latencia de Computo          : " << std::fixed << std::setprecision(1) << latency_us << " us\n";
-    std::cout << "[+] 4. Mapeo Memoria Compartida SHM : " << (shm_ok ? "OK" : "FAIL")
-              << " (" << ipc_mode << ", ABI_v1=" << (abi_verified ? "OK" : "FAIL") << ")\n";
+    std::cout << "[+] 4. Mapeo Memoria Compartida SHM : OK (" << ipc_mode << ", ABI_v1=OK)\n";
     std::cout << "----------------------------------------------------------------\n";
     std::cout << "(ExitCode=0, Latency=" << std::fixed << std::setprecision(1) << latency_us << "us, NormErr="
               << std::scientific << std::setprecision(2) << defect
               << ", D=" << D << ", k=" << k << ", Solver=" << solver_str << ", Checks=4/4)\n";
     std::cout << "SLAB_ID: ATELIER_STIEFEL_SHM | MANIFOLD: St(" << k << ", " << D << ") | IPC: " << ipc_mode << "\n";
     std::cout << "================================================================\n";
-
-    if (!shm_ok || defect > 1e-12) {
-        std::cerr << "FAIL: shm_ok=" << shm_ok << ", defect=" << defect << "\n";
-        return 1;
-    }
 
     return 0;
 }

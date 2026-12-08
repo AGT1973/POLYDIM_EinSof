@@ -45,11 +45,22 @@ def neumaier_norm(x: np.ndarray) -> float:
 
 
 def stiefel_polar_retraction_order4(W: np.ndarray) -> np.ndarray:
-    """Retracción polar de orden 4 en la variedad de Stiefel St(k, D)."""
-    W_f64 = np.asarray(W, dtype=np.float64)
-    U, S, Vt = np.linalg.svd(W_f64, full_matrices=False)
+    """Retracción polar fail-closed en la variedad de Stiefel St(k, D)."""
+    raw = np.asarray(W)
+    if raw.dtype.kind not in ("f", "i", "u") or raw.ndim != 2 or raw.shape[0] < raw.shape[1] or raw.shape[1] < 1:
+        raise ValueError(f"Forma o dtype inválido para retracción Stiefel KV: {raw.shape}, {raw.dtype}")
+    W_f64 = np.asarray(raw, dtype=np.float64)
+    if not bool(np.all(np.isfinite(W_f64))):
+        raise ValueError("Fail-closed: matriz KV con NaN o Inf")
+    max_abs = float(np.max(np.abs(W_f64)))
+    if max_abs <= 0.0:
+        raise ValueError("Fail-closed: matriz KV nula")
+    U, S, Vt = np.linalg.svd(W_f64 / max_abs, full_matrices=False)
+    eps64 = float(np.finfo(np.float64).eps)
+    if S.size == 0 or not bool(np.all(np.isfinite(S))) or float(S[-1]) <= max(W_f64.shape) * eps64 * float(S[0]):
+        raise ValueError("Fail-closed: colapso de rango en matriz de llaves KV")
     W_retracted = U @ Vt
-    if W.dtype == np.float32:
+    if raw.dtype == np.float32:
         return W_retracted.astype(np.float32)
     return W_retracted
 
@@ -113,7 +124,10 @@ class PmtpSharedKVCacheBridge:
 
         # Aplicar alineación de dinámica consciente
         processed_layers = []
+        all_keys_retracted = bool(self.enable_stiefel_keys) and len(exported_layers) > 0
         for k_mat, v_mat in exported_layers:
+            if not (bool(np.all(np.isfinite(k_mat))) and bool(np.all(np.isfinite(v_mat)))):
+                raise ValueError("Fail-closed: KV Cache contiene valores NaN o Inf")
             if self.quantization_aware:
                 k_mat = self.align_tensor_dynamics(k_mat, target_scale=1.0)
                 v_mat = self.align_tensor_dynamics(v_mat, target_scale=1.0)
@@ -125,6 +139,10 @@ class PmtpSharedKVCacheBridge:
                 if flat_k.shape[0] >= flat_k.shape[1]:
                     retracted_k = stiefel_polar_retraction_order4(flat_k)
                     k_mat = retracted_k.reshape(orig_shape)
+                else:
+                    all_keys_retracted = False
+            else:
+                all_keys_retracted = False
             
             processed_layers.append((k_mat, v_mat))
 
@@ -132,7 +150,7 @@ class PmtpSharedKVCacheBridge:
             "format": "PMTP_SHARED_KV_CACHE_V1",
             "num_layers": len(processed_layers),
             "layers": processed_layers,
-            "isometry_certified": True
+            "isometry_certified": all_keys_retracted
         }
 
     def import_kv_state(

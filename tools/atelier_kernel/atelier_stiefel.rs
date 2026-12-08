@@ -7,18 +7,23 @@
 //! ============================================================================
 
 use std::env;
-use std::time::Instant;
+use std::fs;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+const PMTP_MAGIC_ATELIER: u32 = 0x504D_5450; // "PMTP"
+const PMTP_ABI_VERSION: u32 = 1;
+const PMTP_MAX_DIM_D: usize = 1 << 20;
+const PMTP_MAX_RANK_K: usize = 4096;
 
 // ============================================================================
 // ABI CANONICA: 64 bytes exactos, alineada a linea de cache.
-// Compartida bit-a-bit entre C++20, Rust y Python (ctypes/struct).
-// Cualquier desalineacion rompe la compilacion gracias a const assert.
+// Compartida bit-a-bit entre C++20 (`atelier_abi.hpp`), Rust y Python (`pmtp_types.py`).
 // ============================================================================
 #[repr(C, align(64))]
-#[allow(dead_code)]
+#[derive(Clone, Copy)]
 pub struct AtelierSlabHeader {
     pub magic:          u32, // offset  0: PMTP magic (0x504D5450)
-    pub version:        u32, // offset  4: Version del protocolo
+    pub version:        u32, // offset  4: Version del protocolo (= 1)
     pub d:              u32, // offset  8: Dimension latente
     pub k:              u32, // offset 12: Rango ortogonal
     pub isometry_error: f64, // offset 16: ||W^T W - I_k||_max
@@ -29,11 +34,111 @@ pub struct AtelierSlabHeader {
     pub mac64:          u64, // offset 56: SipHash-2-4 MAC64 tag sobre [0..48) + payload
 }
 
-// Contrato de ABI en tiempo de compilacion (Regla 19 + Red Team SOTA)
-const _: () = assert!(std::mem::size_of::<AtelierSlabHeader>() == 64,
-    "ABI ROTA: sizeof(AtelierSlabHeader) != 64 bytes");
-const _: () = assert!(std::mem::align_of::<AtelierSlabHeader>() == 64,
-    "ABI ROTA: alignof(AtelierSlabHeader) != 64 (cache line)");
+const _: () = assert!(
+    std::mem::size_of::<AtelierSlabHeader>() == 64,
+    "ABI ROTA: sizeof(AtelierSlabHeader) != 64 bytes"
+);
+const _: () = assert!(
+    std::mem::align_of::<AtelierSlabHeader>() == 64,
+    "ABI ROTA: alignof(AtelierSlabHeader) != 64 (cache line)"
+);
+
+impl AtelierSlabHeader {
+    pub fn to_bytes_64(&self) -> [u8; 64] {
+        let mut out = [0u8; 64];
+        out[0..4].copy_from_slice(&self.magic.to_le_bytes());
+        out[4..8].copy_from_slice(&self.version.to_le_bytes());
+        out[8..12].copy_from_slice(&self.d.to_le_bytes());
+        out[12..16].copy_from_slice(&self.k.to_le_bytes());
+        out[16..24].copy_from_slice(&self.isometry_error.to_le_bytes());
+        out[24..32].copy_from_slice(&self.latency_us.to_le_bytes());
+        out[32..40].copy_from_slice(&self.timestamp_ns.to_le_bytes());
+        out[40..48].copy_from_slice(&self.heartbeat_ns.to_le_bytes());
+        out[48..56].copy_from_slice(&self.sequence.to_le_bytes());
+        out[56..64].copy_from_slice(&self.mac64.to_le_bytes());
+        out
+    }
+}
+
+/// SHA-256 FIPS 180-4 minimalista para derivacion canonica `derive_pmtp_key16 = SHA256(secret)[..16]`
+fn sha256_digest(data: &[u8]) -> [u8; 32] {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let mut state: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    ];
+    let bit_len = (data.len() as u64) * 8;
+    let mut msg = Vec::with_capacity(((data.len() + 9 + 63) / 64) * 64);
+    msg.extend_from_slice(data);
+    msg.push(0x80);
+    while (msg.len() % 64) != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bit_len.to_be_bytes());
+
+    for chunk in msg.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([chunk[4 * i], chunk[4 * i + 1], chunk[4 * i + 2], chunk[4 * i + 3]]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        }
+        let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h) =
+            (state[0], state[1], state[2], state[3], state[4], state[5], state[6], state[7]);
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let temp1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let temp2 = s0.wrapping_add(maj);
+            h = g; g = f; f = e; e = d.wrapping_add(temp1);
+            d = c; c = b; b = a; a = temp1.wrapping_add(temp2);
+        }
+        state[0] = state[0].wrapping_add(a);
+        state[1] = state[1].wrapping_add(b);
+        state[2] = state[2].wrapping_add(c);
+        state[3] = state[3].wrapping_add(d);
+        state[4] = state[4].wrapping_add(e);
+        state[5] = state[5].wrapping_add(f);
+        state[6] = state[6].wrapping_add(g);
+        state[7] = state[7].wrapping_add(h);
+    }
+    let mut out = [0u8; 32];
+    for (i, word) in state.iter().enumerate() {
+        out[4 * i..4 * i + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    out
+}
+
+fn derive_process_key16() -> [u8; 16] {
+    let secret = env::var("PMTP_SHM_KEY")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            let ns = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            format!("ephemeral_rust_{}_{}", std::process::id(), ns)
+        });
+    let digest = sha256_digest(secret.as_bytes());
+    let mut k16 = [0u8; 16];
+    k16.copy_from_slice(&digest[..16]);
+    k16
+}
 
 #[inline]
 fn rotl64(x: u64, b: u32) -> u64 {
@@ -99,6 +204,12 @@ pub fn siphash24_mac64(key16: &[u8; 16], data: &[u8]) -> u64 {
     (v0 ^ v1) ^ (v2 ^ v3)
 }
 
+#[inline]
+fn constant_time_eq64(a: u64, b: u64) -> bool {
+    let diff = std::hint::black_box(a ^ b);
+    diff == 0
+}
+
 /// Acumulador de Neumaier para compensacion exacta de errores de redondeo IEEE-754
 #[inline]
 fn neumaier_accumulate(val: f64, sum: &mut f64, comp: &mut f64) {
@@ -143,95 +254,21 @@ fn matrix_mult_right_inplace(z: &mut [f64], b: &[f64], d: usize, k: usize) {
     z.copy_from_slice(&temp);
 }
 
-/// Estimacion de la norma espectral sigma_max = ||Z||_2 via Power Iteration
-fn estimate_spectral_norm(z: &[f64], d: usize, k: usize, iters: usize) -> f64 {
-    let mut v = vec![1.0 / (k as f64).sqrt(); k];
-    let mut u = vec![0.0; d];
-    let mut sigma = 1.0;
-
-    for _ in 0..iters {
-        // u = Z * v
-        for row in 0..d {
-            let mut sum = 0.0;
-            let mut comp = 0.0;
-            for j in 0..k {
-                neumaier_accumulate(z[row * k + j] * v[j], &mut sum, &mut comp);
-            }
-            u[row] = sum + comp;
-        }
-
-        let mut u_sq = 0.0;
-        let mut comp_u = 0.0;
-        for &val in u.iter() {
-            neumaier_accumulate(val * val, &mut u_sq, &mut comp_u);
-        }
-        let u_norm = (u_sq + comp_u).sqrt();
-        if u_norm > 1.0e-15 {
-            for val in u.iter_mut() {
-                *val /= u_norm;
-            }
-        }
-
-        // v = Z^T * u
-        for j in 0..k {
-            let mut sum = 0.0;
-            let mut comp = 0.0;
-            for row in 0..d {
-                neumaier_accumulate(z[row * k + j] * u[row], &mut sum, &mut comp);
-            }
-            v[j] = sum + comp;
-        }
-
-        let mut v_sq = 0.0;
-        let mut comp_v = 0.0;
-        for &val in v.iter() {
-            neumaier_accumulate(val * val, &mut v_sq, &mut comp_v);
-        }
-        sigma = (v_sq + comp_v).sqrt();
-        if sigma > 1.0e-15 {
-            for val in v.iter_mut() {
-                *val /= sigma;
-            }
-        }
+/// Defecto NaN-safe ||Z^T Z - I_k||_max (retorna f64::NAN ante cualquier entrada no finita)
+fn compute_isometry_defect(z: &[f64], g: &mut [f64], d: usize, k: usize) -> f64 {
+    if z.iter().any(|v| !v.is_finite()) {
+        return f64::NAN;
     }
-    sigma
-}
-
-/// Retraccion Polar Newton-Schulz Orden 14 a la Variedad de Stiefel St(k, D)
-fn retract_stiefel_newton_schulz(z: &mut [f64], d: usize, k: usize, max_iters: usize) -> f64 {
-    // 1. Escalado espectral por norma espectral (Power Iteration)
-    let sigma_max = estimate_spectral_norm(z, d, k, 6);
-    if sigma_max > 1.0e-12 {
-        let inv_norm = 1.0 / (sigma_max * 1.00001);
-        for val in z.iter_mut() {
-            *val *= inv_norm;
-        }
-    }
-
-    let mut g = vec![0.0; k * k];
-    let mut m = vec![0.0; k * k];
-
-    // 2. Iteraciones Newton-Schulz: Z_{t+1} = Z_t * (1.5 * I_k - 0.5 * Z_t^T * Z_t)
-    for _ in 0..max_iters {
-        matrix_transpose_mult(z, z, &mut g, d, k);
-
-        for i in 0..k {
-            for j in 0..k {
-                let delta = if i == j { 1.5 } else { 0.0 };
-                m[i * k + j] = delta - 0.5 * g[i * k + j];
-            }
-        }
-
-        matrix_mult_right_inplace(z, &m, d, k);
-    }
-
-    // 3. Medicion exacta del defecto de isometria ||W^T W - I_k||_max
-    matrix_transpose_mult(z, z, &mut g, d, k);
+    matrix_transpose_mult(z, z, g, d, k);
     let mut max_defect = 0.0;
     for i in 0..k {
         for j in 0..k {
+            let g_ij = g[i * k + j];
+            if !g_ij.is_finite() {
+                return f64::NAN;
+            }
             let target = if i == j { 1.0 } else { 0.0 };
-            let diff = (g[i * k + j] - target).abs();
+            let diff = (g_ij - target).abs();
             if diff > max_defect {
                 max_defect = diff;
             }
@@ -240,34 +277,231 @@ fn retract_stiefel_newton_schulz(z: &mut [f64], d: usize, k: usize, max_iters: u
     max_defect
 }
 
+/// Fallback MGS2 ("twice-is-enough" Modified Gram-Schmidt con Neumaier) para matrices mal condicionadas
+fn retract_stiefel_mgs2_fallback(z: &mut [f64], d: usize, k: usize) -> bool {
+    for _pass in 0..2 {
+        for col in 0..k {
+            for prev in 0..col {
+                let mut dot = 0.0;
+                let mut comp = 0.0;
+                for row in 0..d {
+                    neumaier_accumulate(z[row * k + prev] * z[row * k + col], &mut dot, &mut comp);
+                }
+                let r = dot + comp;
+                for row in 0..d {
+                    z[row * k + col] -= r * z[row * k + prev];
+                }
+            }
+            let mut norm_sq = 0.0;
+            let mut comp_n = 0.0;
+            for row in 0..d {
+                let v = z[row * k + col];
+                neumaier_accumulate(v * v, &mut norm_sq, &mut comp_n);
+            }
+            let nrm = (norm_sq + comp_n).sqrt();
+            if !nrm.is_finite() || nrm <= 1.0e-14 {
+                return false; // Rango deficiente -> fail-closed
+            }
+            let inv = 1.0 / nrm;
+            for row in 0..d {
+                z[row * k + col] *= inv;
+            }
+        }
+    }
+    true
+}
+
+/// Retraccion Polar Newton-Schulz Cuadratico con Escalado Frobenius Overflow-Safe + Fallback MGS2
+fn retract_stiefel_safe(z: &mut [f64], d: usize, k: usize, max_iters: usize) -> (f64, &'static str) {
+    // 0. Rechazo inmediato de entradas no finitas o matriz nula + pre-escalado anti-overflow
+    let mut max_abs = 0.0f64;
+    for &val in z.iter() {
+        if !val.is_finite() {
+            return (f64::NAN, "REJECTED_NONFINITE");
+        }
+        let a = val.abs();
+        if a > max_abs {
+            max_abs = a;
+        }
+    }
+    if max_abs == 0.0 {
+        return (f64::INFINITY, "REJECTED_ZERO_MATRIX");
+    }
+
+    let z_backup = z.to_vec();
+    let inv_max = 1.0 / max_abs;
+    let mut fro_sq = 0.0;
+    let mut fro_comp = 0.0;
+    for val in z.iter_mut() {
+        *val *= inv_max;
+        neumaier_accumulate((*val) * (*val), &mut fro_sq, &mut fro_comp);
+    }
+    let fro_norm = (fro_sq + fro_comp).sqrt();
+    if !fro_norm.is_finite() || fro_norm == 0.0 {
+        return (f64::NAN, "REJECTED_DEGENERATE_NORM");
+    }
+    // ||Z_0||_2 <= ||Z_0||_F = 1.0 < sqrt(3): convergencia global garantizada sin trampa de subespacio nulo
+    let inv_fro = 1.0 / fro_norm;
+    for val in z.iter_mut() {
+        *val *= inv_fro;
+    }
+
+    let mut g = vec![0.0; k * k];
+    let mut m = vec![0.0; k * k];
+    let mut defect = f64::INFINITY;
+
+    for _ in 0..max_iters {
+        matrix_transpose_mult(z, z, &mut g, d, k);
+        let mut cur_def = 0.0;
+        let mut finite_ok = true;
+        for i in 0..k {
+            for j in 0..k {
+                let g_ij = g[i * k + j];
+                if !g_ij.is_finite() {
+                    finite_ok = false;
+                    break;
+                }
+                let target = if i == j { 1.0 } else { 0.0 };
+                let diff = (g_ij - target).abs();
+                if diff > cur_def {
+                    cur_def = diff;
+                }
+                let delta = if i == j { 1.5 } else { 0.0 };
+                m[i * k + j] = delta - 0.5 * g_ij;
+            }
+            if !finite_ok {
+                break;
+            }
+        }
+        if !finite_ok {
+            defect = f64::NAN;
+            break;
+        }
+        defect = cur_def;
+        if defect <= 2.5e-16 {
+            break;
+        }
+        matrix_mult_right_inplace(z, &m, d, k);
+    }
+
+    if defect.is_finite() {
+        defect = compute_isometry_defect(z, &mut g, d, k);
+    }
+
+    if !defect.is_finite() || defect > 1.0e-13 {
+        z.copy_from_slice(&z_backup);
+        let inv_b = 1.0 / max_abs;
+        for val in z.iter_mut() {
+            *val *= inv_b;
+        }
+        if !retract_stiefel_mgs2_fallback(z, d, k) {
+            return (f64::INFINITY, "REJECTED_RANK_DEFICIENT");
+        }
+        let mgs_def = compute_isometry_defect(z, &mut g, d, k);
+        return (mgs_def, "MGS2_FALLBACK");
+    }
+
+    (defect, "NEWTON_SCHULZ_FROBENIUS")
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
-    let d: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1024);
-    let k: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(16);
+    let d: usize = match args.get(1) {
+        Some(s) => match s.parse::<usize>() {
+            Ok(v) => v,
+            Err(_) => {
+                eprintln!("FAIL: Dimension D invalida: {}", s);
+                std::process::exit(1);
+            }
+        },
+        None => 1024,
+    };
+    let k: usize = match args.get(2) {
+        Some(s) => match s.parse::<usize>() {
+            Ok(v) => v,
+            Err(_) => {
+                eprintln!("FAIL: Rango k invalido: {}", s);
+                std::process::exit(1);
+            }
+        },
+        None => 16,
+    };
+
+    let mut dump_slab_path: Option<String> = None;
+    let mut stress_nullspace = false;
+    let mut stress_rank_deficient = false;
+    let mut ai = 3;
+    while ai < args.len() {
+        if args[ai] == "--dump-slab-file" && ai + 1 < args.len() {
+            dump_slab_path = Some(args[ai + 1].clone());
+            ai += 2;
+        } else if args[ai] == "--stress-nullspace-v" {
+            stress_nullspace = true;
+            ai += 1;
+        } else if args[ai] == "--stress-collinear" {
+            stress_rank_deficient = true;
+            ai += 1;
+        } else {
+            ai += 1;
+        }
+    }
+
+    let total_elems = match d.checked_mul(k) {
+        Some(n) if d > 0 && d <= PMTP_MAX_DIM_D && k > 0 && k <= d && k <= PMTP_MAX_RANK_K => n,
+        _ => {
+            eprintln!("FAIL: Dimensiones fuera de contrato ABI: D={}, k={}", d, k);
+            std::process::exit(1);
+        }
+    };
 
     println!("================================================================");
-    println!("POLYDIM SUITE :: ATELIER NATIVE RUST SILICON KERNEL");
-    println!("Variedad Stiefel St(k={}, D={}) via Retraccion Polar Ord. 10", k, d);
+    println!("POLYDIM SUITE :: ATELIER NATIVE RUST SILICON KERNEL (ABI v1)");
+    println!("Variedad Stiefel St(k={}, D={}) via Newton-Schulz Cuadratico + MGS2", k, d);
     println!("================================================================");
 
-    // Inicializar matriz pseudo-aleatoria deterministica
-    let mut z = vec![0.0; d * k];
+    let mut z = vec![0.0; total_elems];
     for (i, val) in z.iter_mut().enumerate() {
         let seed = ((i as u64).wrapping_mul(1103515245).wrapping_add(12345)) % 65536;
         *val = (seed as f64) / 32768.0 - 1.0;
     }
+    if stress_nullspace && k >= 2 {
+        // Caso adversarial donde Z * [1, 1, ..., 1]^T == 0 pero rango(Z) == k (ortogonal a v uniforme)
+        for row in 0..d {
+            let mut row_sum = 0.0;
+            for col in 1..k {
+                z[row * k + col] *= 100.0;
+                row_sum += z[row * k + col];
+            }
+            z[row * k] = -row_sum + if row == 0 { 1.0e-3 } else { 0.0 };
+        }
+    }
+    if stress_rank_deficient && k >= 2 {
+        // Caso rango deficiente exacto: col 0 == -col 1 -> debe fallar cerrado (Exit Code 1)
+        for row in 0..d {
+            z[row * k + 1] = -z[row * k];
+        }
+    }
 
     let t0 = Instant::now();
-    let defect = retract_stiefel_newton_schulz(&mut z, d, k, 10);
-    let elapsed = t0.elapsed();
-    let latency_us = elapsed.as_secs_f64() * 1_000_000.0;
+    let (defect, solver_name) = retract_stiefel_safe(&mut z, d, k, 14);
+    let latency_us = t0.elapsed().as_secs_f64() * 1_000_000.0;
+
+    if !defect.is_finite() || defect > 1.0e-12 {
+        eprintln!(
+            "FAIL: Defecto Stiefel inaceptable o rango deficiente: {} (solver={})",
+            defect, solver_name
+        );
+        std::process::exit(1);
+    }
 
     let tier = if defect <= 3.0e-17 {
         "TIER_SUB_EPSILON_17"
+    } else if defect <= 2.5e-16 {
+        "TIER_MACHINE_EPS_16"
     } else if defect <= 1.0e-15 {
         "TIER_STIEFEL_FLOOR_15"
     } else {
-        "TIER_MACHINE_EPS_16"
+        "TIER_ADMISSIBLE_12"
     };
 
     // Verificacion RFC SipHash-2-4 (vector oficial 15 bytes -> 0xa129ca6149be45e5)
@@ -276,17 +510,64 @@ fn main() {
     let rfc_tag = siphash24_mac64(&rfc_key, &rfc_msg);
     assert_eq!(rfc_tag, 0xa129ca6149be45e5u64, "FALLO RFC SipHash-2-4 en Rust");
 
-    println!("[+] 1. Retraccion Polar St(k, D)    : OK (10 iteraciones Newton-Schulz)");
-    println!("[+] 2. Defecto Isometria ||W^T W-I||: {:.2e} ({})", defect, tier);
-    println!("[+] 3. Latencia de Computo          : {:.1} us", latency_us);
-    println!("[+] 4. Paridad RFC SipHash-2-4 MAC64: OK (0x{:016x})", rfc_tag);
-    println!("----------------------------------------------------------------");
-    println!("(ExitCode=0, Latency={:.1}us, NormErr={:.2e}, D={}, k={}, Checks=4/4)", latency_us, defect, d, k);
-    println!("SLAB_ID: ATELIER_RUST_STIEFEL | MANIFOLD: St({}, {}) | SHM: PmtpShmBus_agt", k, d);
-    println!("================================================================");
+    // Construccion y firma criptografica real de AtelierSlabHeader (64B ABI v1)
+    let now_ns = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|dur| dur.as_nanos() as u64)
+        .unwrap_or(0);
+    let key16 = derive_process_key16();
+    let mut payload_bytes = Vec::with_capacity(total_elems * 8);
+    for &v in z.iter() {
+        payload_bytes.extend_from_slice(&v.to_le_bytes());
+    }
 
-    if defect > 1.0e-12 {
-        eprintln!("FAIL: Defecto inaceptable: {}", defect);
+    let mut header = AtelierSlabHeader {
+        magic: PMTP_MAGIC_ATELIER,
+        version: PMTP_ABI_VERSION,
+        d: d as u32,
+        k: k as u32,
+        isometry_error: defect,
+        latency_us,
+        timestamp_ns: now_ns,
+        heartbeat_ns: now_ns,
+        sequence: 2,
+        mac64: 0,
+    };
+    let hdr_raw = header.to_bytes_64();
+    let mut mac_input = Vec::with_capacity(48 + payload_bytes.len());
+    mac_input.extend_from_slice(&hdr_raw[..48]);
+    mac_input.extend_from_slice(&payload_bytes);
+    header.mac64 = siphash24_mac64(&key16, &mac_input);
+
+    // Auto-verificacion constante de la cabecera firmada
+    let hdr_signed = header.to_bytes_64();
+    let mut verify_input = Vec::with_capacity(48 + payload_bytes.len());
+    verify_input.extend_from_slice(&hdr_signed[..48]);
+    verify_input.extend_from_slice(&payload_bytes);
+    let expected_mac = siphash24_mac64(&key16, &verify_input);
+    if !constant_time_eq64(header.mac64, expected_mac) {
+        eprintln!("FAIL: Auto-verificacion MAC64 de AtelierSlabHeader fallida");
         std::process::exit(1);
     }
+
+    let mut slab_sink_desc = "IN_MEMORY_SIGNED_64B".to_string();
+    if let Some(ref path) = dump_slab_path {
+        let mut blob = Vec::with_capacity(64 + payload_bytes.len());
+        blob.extend_from_slice(&hdr_signed);
+        blob.extend_from_slice(&payload_bytes);
+        if let Err(e) = fs::write(path, &blob) {
+            eprintln!("FAIL: Error escribiendo slab firmado en {}: {}", path, e);
+            std::process::exit(1);
+        }
+        slab_sink_desc = format!("FILE_DUMP:{}", path);
+    }
+
+    println!("[+] 1. Retraccion Polar St(k, D)    : OK ({})", solver_name);
+    println!("[+] 2. Defecto Isometria ||W^T W-I||: {:.2e} ({})", defect, tier);
+    println!("[+] 3. Latencia de Computo          : {:.1} us", latency_us);
+    println!("[+] 4. ABI 64B + SipHash-2-4 MAC64  : OK (rfc=0x{:016x}, slab_mac=0x{:016x})", rfc_tag, header.mac64);
+    println!("----------------------------------------------------------------");
+    println!("(ExitCode=0, Latency={:.1}us, NormErr={:.2e}, D={}, k={}, Checks=4/4)", latency_us, defect, d, k);
+    println!("SLAB_ID: ATELIER_RUST_STIEFEL | MANIFOLD: St({}, {}) | SINK: {}", k, d, slab_sink_desc);
+    println!("================================================================");
 }

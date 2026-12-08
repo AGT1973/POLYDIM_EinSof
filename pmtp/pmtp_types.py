@@ -278,15 +278,25 @@ def derive_pmtp_key16(key_raw: bytes) -> bytes:
 def _load_native_siphash():
     import ctypes
     import os
+    import sys
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    for ext in ("atelier_siphash.dll", "libatelier_siphash.so", "libatelier_siphash.dylib"):
+    if sys.platform == "win32":
+        exts = ("atelier_siphash.dll",)
+    elif sys.platform == "darwin":
+        exts = ("libatelier_siphash.dylib",)
+    else:
+        exts = ("libatelier_siphash.so",)
+    for ext in exts:
         candidate = os.path.join(base_dir, ext)
         if os.path.exists(candidate):
-            lib = ctypes.CDLL(candidate)
-            fn = lib.pmtp_siphash24_u64
-            fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
-            fn.restype = ctypes.c_uint64
-            return fn
+            try:
+                lib = ctypes.CDLL(candidate)
+                fn = lib.pmtp_siphash24_u64
+                fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
+                fn.restype = ctypes.c_uint64
+                return fn
+            except OSError:
+                continue
     if os.environ.get("PMTP_REQUIRE_NATIVE_FFI", "0") == "1":
         raise RuntimeError(
             f"Native FFI SipHash library required (PMTP_REQUIRE_NATIVE_FFI=1) but not found in {base_dir}"

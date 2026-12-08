@@ -86,6 +86,29 @@ def test_hodge_1_laplacian_hollow_vs_filled_triangle():
     assert np.allclose(rebuilt, flow, atol=1e-12)
 
 
+def test_weighted_hodge_slow_mixing_path_and_noncompatible_joint_solve():
+    # 1) Camino plano lento de 25 nodos con steps=40: ker(L0) != {0} => NO debe dar falso positivo de obstrucción
+    path_sheaf = CellularSheafRouter(num_nodes=25, node_dim=2)
+    for u in range(24):
+        path_sheaf.add_edge(u, u + 1, weight=1.0 + 0.5 * (u % 3))
+    x_path = np.ones((25, 2)) + 0.3 * np.random.default_rng(5).standard_normal((25, 2))
+    res_path = path_sheaf.diffuse_0_cochain(x_path, steps=40, obstruction_tol=1e-6)
+    assert res_path.topological_obstruction is False
+
+    # 2) Triángulo ponderado W_1 != I + 2-símplice incompatible (d1 @ d0 != 0):
+    #    El residuo armónico conjunto debe seguir en ker(L1_sym) y reconstruir exactamente el flujo
+    w_sheaf = CellularSheafRouter(num_nodes=3, node_dim=2)
+    e01 = w_sheaf.add_edge(0, 1, weight=2.5)
+    e12 = w_sheaf.add_edge(1, 2, weight=0.4)
+    e02 = w_sheaf.add_edge(0, 2, weight=1.7)
+    w_sheaf.add_triangle(e01, e12, e02, T_uv=np.array([[0.0, -1.0], [1.0, 0.0]]))
+    assert w_sheaf.cochain_complex_defect() > 0.1
+    flow = np.random.default_rng(99).standard_normal(6)
+    hd = w_sheaf.hodge_decompose_1_cochain(flow)
+    assert hd.harmonic_l1_residual <= 1e-13
+    assert np.allclose(hd.gradient_flow + hd.curl_flow + hd.harmonic_flow, flow, atol=1e-12)
+
+
 def test_submersion_horizontal_vertical_split_and_fail_closed():
     U = _ortho(16, 4, seed=33)
     rng = np.random.default_rng(44)
@@ -178,3 +201,38 @@ def test_weight_space_project_geodesic_blend_task_vec_and_steer(tmp_path):
     )
     assert steer_res["stiefel_defect"] <= 1e-15
     assert steer_res["base_subspace_leak"] <= 1e-14
+
+
+def test_weight_space_preserve_dtype_honest_defect_and_scale_relative_rank(tmp_path):
+    st_np = pytest.importorskip("safetensors.numpy")
+    rng = np.random.default_rng(105)
+    p_fp32 = tmp_path / "fp32.safetensors"
+    p_fp32_out = tmp_path / "fp32_proj.safetensors"
+    p_int = tmp_path / "int32.safetensors"
+    p_rank = tmp_path / "rank_bad.safetensors"
+    p_small = tmp_path / "small_scale.safetensors"
+    p_small_out = tmp_path / "small_scale_proj.safetensors"
+
+    W32 = rng.standard_normal((16, 4)).astype(np.float32)
+    st_np.save_file({"w": W32}, str(p_fp32))
+    res32 = SafetensorsWeightSpaceOps.project_stiefel_weights(p_fp32, p_fp32_out, preserve_dtype=True)
+    assert res32["max_defect_fp64"] <= 1e-15
+    # En FP32 el defecto real guardado es ~1e-7 (> 1e-10) y debe reportarse con honestidad
+    assert 1e-9 <= res32["max_defect"] <= 1e-5
+
+    # preserve_dtype=True debe rechazar pesos enteros
+    st_np.save_file({"w": np.eye(8, 4, dtype=np.int32)}, str(p_int))
+    with pytest.raises(ValueError, match="flotante"):
+        SafetensorsWeightSpaceOps.project_stiefel_weights(p_int, tmp_path / "bad_out.safetensors", keys=["w"], preserve_dtype=True)
+
+    # Colapso de rango relativo a escala alta (sigma_max=1e8, sigma_min=1e-5 => ratio=1e-13 <= 1e-12)
+    Q = _ortho(16, 4, seed=7)
+    W_collapsed = Q @ np.diag([1e8, 1e8, 1e8, 1e-5])
+    st_np.save_file({"w": W_collapsed}, str(p_rank))
+    with pytest.raises(ValueError, match="colapso de rango"):
+        SafetensorsWeightSpaceOps.project_stiefel_weights(p_rank, tmp_path / "bad_rank.safetensors")
+
+    # Matriz bien condicionada de escala pequeña uniforme (1e-14 * Q) NO es colapso de rango
+    st_np.save_file({"w": 1e-14 * Q}, str(p_small))
+    res_small = SafetensorsWeightSpaceOps.project_stiefel_weights(p_small, p_small_out)
+    assert res_small["max_defect"] <= 1e-15

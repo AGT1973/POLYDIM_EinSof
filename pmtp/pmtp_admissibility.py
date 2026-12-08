@@ -152,7 +152,34 @@ class PmtpAdmissibilityGate:
                 reason="REJECTED_GATE3_DIMENSION_MISMATCH",
             )
 
-        grass_dist = PmtpOrthogonalProcrustes.compute_grassmannian_distance(X_arr, ref_arr)
+        if not bool(np.all(np.isfinite(ref_arr))):
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=True,
+                gate3_semantic_aligned=False,
+                stiefel_defect=stiefel_defect,
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE3_NON_FINITE_REFERENCE",
+            )
+        try:
+            grass_dist = PmtpOrthogonalProcrustes.compute_grassmannian_distance(
+                X_arr, ref_arr, stiefel_tol=max(float(self.stiefel_tol), 1e-10)
+            )
+        except ValueError:
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=True,
+                gate3_semantic_aligned=False,
+                stiefel_defect=stiefel_defect,
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE3_INVALID_REFERENCE_ANCHOR",
+            )
         basis_cos = float(np.sum(X_arr * ref_arr) / max(1, k))
 
         if mode == "grassmann_quotient":

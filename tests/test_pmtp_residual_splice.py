@@ -106,6 +106,17 @@ def test_stiefel_projector_and_hook():
     assert torch.allclose(out, x + latent_to_inject, atol=1e-5)
     hook.remove()
 
+    # 4. Left-padding mask & d_embed > d_hidden (auditoría Red Team)
+    mask_left = torch.tensor([[0, 0, 1, 1], [1, 1, 0, 0]])
+    pooled_masked = pooler(x, attention_mask=mask_left)
+    assert torch.allclose(pooled_masked[0, 0], x[0, 3])
+    assert torch.allclose(pooled_masked[1, 0], x[1, 1])
+
+    proj_up = StiefelImpedanceProjector(d_hidden=32, d_embed=64)
+    assert proj_up.stiefel_defect() < 1e-14
+    proj_up.calibrate_procrustes(torch.randn(16, 32), torch.randn(16, 64))
+    assert proj_up.calibration_defect < 1e-5 and proj_up.calibration_defect_fp64 < 1e-13
+
 
 if __name__ == "__main__":
     test_stiefel_polar_retraction()

@@ -29,6 +29,8 @@ import ctypes
 import json
 import os
 import platform
+import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -39,6 +41,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from xml.sax.saxutils import escape as _xml_escape
 
 import numpy as np
 
@@ -226,14 +229,85 @@ def check_disk_headroom(target_dir: Path, required_gb: float) -> Dict[str, Any]:
     }
 
 
+_HF_REPO_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
+_WIN_RESERVED_STEMS = frozenset({
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+})
+
+
+def _validate_unprivileged_port(port: int) -> int:
+    if isinstance(port, bool) or not isinstance(port, int) or port < 1024 or port > 65535:
+        raise ValueError(f"Port must be an unprivileged TCP port in [1024, 65535], got {port!r}")
+    return port
+
+
+def _validate_hf_repo_id(repo_id: str) -> str:
+    if not isinstance(repo_id, str) or ".." in repo_id or not _HF_REPO_ID_RE.fullmatch(repo_id):
+        raise ValueError(f"Invalid Hugging Face repo_id (expected 'org/model'): {repo_id!r}")
+    return repo_id
+
+
+def _resolve_safe_hf_dest(out_dir: Path, rfilename: str) -> Path:
+    """Validates remote relative path against traversal, symlinks, ADS, and Windows device names."""
+    if not isinstance(rfilename, str) or not rfilename:
+        raise ValueError("Empty remote filename")
+    if rfilename.startswith("/") or "\\" in rfilename or ":" in rfilename:
+        raise ValueError(f"Unsafe remote filename rejected: {rfilename!r}")
+    if any(ord(ch) < 32 for ch in rfilename):
+        raise ValueError(f"Control characters in remote filename rejected: {rfilename!r}")
+    parts = rfilename.split("/")
+    for seg in parts:
+        if not seg or seg in (".", "..") or seg.endswith(".") or seg.endswith(" "):
+            raise ValueError(f"Unsafe path segment in remote filename: {rfilename!r}")
+        stem = seg.split(".", 1)[0].upper()
+        if stem in _WIN_RESERVED_STEMS:
+            raise ValueError(f"Reserved device filename rejected: {rfilename!r}")
+
+    base_resolved = out_dir.resolve()
+    cur = base_resolved
+    for seg in parts:
+        cur = cur / seg
+        if cur.is_symlink():
+            raise ValueError(f"Symlink component rejected in output directory: {cur}")
+    dest_resolved = cur.resolve()
+    try:
+        dest_resolved.relative_to(base_resolved)
+    except ValueError as exc:
+        raise ValueError(f"Path traversal blocked for {rfilename!r}") from exc
+    if dest_resolved == base_resolved:
+        raise ValueError(f"Invalid destination equal to base directory: {rfilename!r}")
+    return dest_resolved
+
+
 def is_port_available(host: str, port: int) -> bool:
-    if not isinstance(port, int) or port < 1024 or port > 65535:
-        raise ValueError(f"Port must be an unprivileged TCP port in [1024, 65535], got {port}")
-    bind_host = "127.0.0.1" if host in ("0.0.0.0", "") else host
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    """
+    Advisory TCP port availability check using Windows SO_EXCLUSIVEADDRUSE (without SO_REUSEADDR)
+    and address-family resolution via getaddrinfo. Callers must still handle bind OSError on start.
+    """
+    _validate_unprivileged_port(port)
+    probe_host = "0.0.0.0" if host == "" else host
+    try:
+        infos = socket.getaddrinfo(probe_host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror:
+        return False
+    if not infos:
+        return False
+
+    # On wildcard probes, also ensure loopback isn't already held exclusively by another listener
+    if probe_host in ("0.0.0.0", "::"):
+        loopback = "::1" if ":" in probe_host else "127.0.0.1"
+        already_listening, _ = probe_tcp_port(loopback, port, timeout=0.25)
+        if already_listening:
+            return False
+
+    af, socktype, proto, _, sockaddr = infos[0]
+    with socket.socket(af, socktype, proto) as s:
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         try:
-            s.bind((bind_host, port))
+            s.bind(sockaddr)
             return True
         except OSError:
             return False
@@ -302,14 +376,52 @@ def verify_stiefel_silicon_readiness(d: int = 128, k: int = 4, seed: int = 20261
     }
 
 
+def _ensure_gateway_api_key(config_dir: Path, explicit_key: str = "") -> str:
+    """Loads or generates a persistent 192-bit token in `config_dir/gateway_api_key.secret` (0600)."""
+    if explicit_key.strip():
+        return explicit_key.strip()
+    env_key = os.environ.get("POLYDIM_GATEWAY_API_KEY", "").strip()
+    if env_key:
+        return env_key
+    config_dir.mkdir(parents=True, exist_ok=True)
+    secret_path = config_dir / "gateway_api_key.secret"
+    if secret_path.is_file():
+        existing = secret_path.read_text(encoding="utf-8").strip()
+        if existing:
+            return existing
+    token = secrets.token_urlsafe(24)
+    secret_path.write_text(token + "\n", encoding="utf-8")
+    try:
+        os.chmod(secret_path, 0o600)
+    except OSError:
+        pass
+    return token
+
+
 def generate_service_definitions(
     config_dir: Path,
     ollama_port: int = DEFAULT_OLLAMA_PORT,
     gateway_port: int = DEFAULT_GATEWAY_PORT,
+    api_key: str = "",
 ) -> Dict[str, str]:
-    """Generates non-root macOS launchd plist and Linux systemd user service files."""
+    """Generates non-root macOS launchd plist and Linux systemd user service files with XML/systemd escaping and LAN auth key."""
+    _validate_unprivileged_port(ollama_port)
+    _validate_unprivileged_port(gateway_port)
     config_dir.mkdir(parents=True, exist_ok=True)
     py_exe = sys.executable
+    if not py_exe or any(ord(ch) < 32 for ch in py_exe):
+        raise ValueError(f"Unsafe sys.executable containing control characters: {py_exe!r}")
+    if any(ch in py_exe for ch in ("$", "%")):
+        raise ValueError(f"Unsafe systemd expansion character in sys.executable: {py_exe!r}")
+
+    gw_key = _ensure_gateway_api_key(config_dir, api_key)
+    if any(ord(ch) < 32 or ch in ('"', "\\", "$", "%") for ch in gw_key):
+        raise ValueError("Invalid characters in gateway API key")
+
+    xml_entities = {'"': "&quot;", "'": "&apos;"}
+    py_exe_xml = _xml_escape(py_exe, xml_entities)
+    gw_key_xml = _xml_escape(gw_key, xml_entities)
+    py_exe_systemd = py_exe.replace("\\", "\\\\").replace('"', '\\"')
 
     plist_path = config_dir / "org.polydim.miniserver.plist"
     plist_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -320,7 +432,7 @@ def generate_service_definitions(
     <string>org.polydim.miniserver</string>
     <key>ProgramArguments</key>
     <array>
-        <string>{py_exe}</string>
+        <string>{py_exe_xml}</string>
         <string>-m</string>
         <string>polydim.miniserver</string>
         <string>serve</string>
@@ -334,6 +446,8 @@ def generate_service_definitions(
     <dict>
         <key>OLLAMA_HOST</key>
         <string>0.0.0.0:{ollama_port}</string>
+        <key>POLYDIM_GATEWAY_API_KEY</key>
+        <string>{gw_key_xml}</string>
     </dict>
     <key>RunAtLoad</key>
     <true/>
@@ -352,7 +466,8 @@ After=network-online.target
 [Service]
 Type=simple
 Environment="OLLAMA_HOST=0.0.0.0:{ollama_port}"
-ExecStart="{py_exe}" -m polydim.miniserver serve --lan --port {gateway_port} --backend http://127.0.0.1:{ollama_port}
+Environment="POLYDIM_GATEWAY_API_KEY={gw_key}"
+ExecStart="{py_exe_systemd}" -m polydim.miniserver serve --lan --port {gateway_port} --backend http://127.0.0.1:{ollama_port}
 Restart=on-failure
 RestartSec=5
 
@@ -360,10 +475,16 @@ RestartSec=5
 WantedBy=default.target
 """
     systemd_path.write_text(systemd_unit, encoding="utf-8")
+    try:
+        os.chmod(plist_path, 0o600)
+        os.chmod(systemd_path, 0o600)
+    except OSError:
+        pass
 
     return {
         "macos_launchd_plist": str(plist_path),
         "linux_systemd_user_unit": str(systemd_path),
+        "gateway_api_key_file": str(config_dir / "gateway_api_key.secret"),
     }
 
 
@@ -380,8 +501,7 @@ def download_hf_artifacts(
     against `https://huggingface.co/api/models/<repo_id>` with exponential backoff.
     Audits downloaded artifacts for standard compliance (`trust_remote_code=False`).
     """
-    if not repo_id or "/" not in repo_id or repo_id.strip() != repo_id:
-        raise ValueError(f"Invalid Hugging Face repo_id (expected 'org/model'): {repo_id!r}")
+    _validate_hf_repo_id(repo_id)
 
     disk_check = check_disk_headroom(out_dir, min_free_gb)
     if not disk_check["sufficient"]:
@@ -430,8 +550,8 @@ def download_hf_artifacts(
             if any(fnmatch.fnmatch(fname, pat) for pat in patterns)
         ]
         for fname in matched:
+            dest = _resolve_safe_hf_dest(out_dir, fname)
             file_url = f"https://huggingface.co/{repo_id}/resolve/main/{urllib.parse.quote(fname, safe='/')}"
-            dest = out_dir / fname
             dest.parent.mkdir(parents=True, exist_ok=True)
             for attempt in range(3):
                 try:
@@ -587,6 +707,7 @@ def run_backup_aladin(
     if serve and not check_only:
         if not port_free:
             return 1, {"status": "FAIL_PORT_IN_USE", "port": gateway_port, "manifest": manifest}
+        gw_api_key = _ensure_gateway_api_key(cfg_dir)
         default_model = local_models[0] if local_models else "deepseek-r1:1.5b"
         gw = UniversalHarnessGateway(
             GatewayConfig(
@@ -594,14 +715,18 @@ def run_backup_aladin(
                 port=gateway_port,
                 backend_url=local_ollama_url,
                 default_model=default_model,
+                api_key=gw_api_key,
             )
         )
         print(
-            f"[BACKUP-ALADIN] Serving LAN failover gateway on http://0.0.0.0:{gateway_port} "
-            f"(LAN: http://{lan_ip}:{gateway_port}) -> {local_ollama_url}",
+            f"[BACKUP-ALADIN] Serving authenticated LAN failover gateway on http://0.0.0.0:{gateway_port} "
+            f"(LAN: http://{lan_ip}:{gateway_port}, key file: {cfg_dir / 'gateway_api_key.secret'}) -> {local_ollama_url}",
             flush=True,
         )
-        gw.start(blocking=True)
+        try:
+            gw.start(blocking=True)
+        except OSError as exc:
+            return 1, {"status": "FAIL_PORT_BIND", "port": gateway_port, "error": str(exc), "manifest": manifest}
 
     return 0, manifest
 
@@ -650,6 +775,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_srv.add_argument("--port", type=int, default=DEFAULT_GATEWAY_PORT)
     p_srv.add_argument("--backend", default=f"http://127.0.0.1:{DEFAULT_OLLAMA_PORT}")
     p_srv.add_argument("--default-model", default="einsof2-glm4-9b-stiefel-gguf:Q4_K_M")
+    p_srv.add_argument("--api-key", default="", help="Bearer / x-api-key token (required on non-loopback binds unless POLYDIM_GATEWAY_API_KEY is set)")
+    p_srv.add_argument("--allow-unauthenticated-lan", action="store_true", help="Explicitly permit LAN exposure without API key")
 
     args = parser.parse_args(argv)
     if not args.cmd or args.cmd == "status":
@@ -678,6 +805,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         gguf_res = pull_ollama_gguf_models(models_to_pull, dry_run=args.dry_run) if (args.pull_gguf or args.dry_run) else []
         hf_res = None
         if args.with_hf:
+            _validate_hf_repo_id(args.hf_repo)
             hf_out = cfg_dir / "hf_models" / args.hf_repo.replace("/", "__")
             hf_res = download_hf_artifacts(args.hf_repo, hf_out, dry_run=args.dry_run)
         bak_res = None
@@ -705,6 +833,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
 
     if args.cmd == "pull-hf":
+        _validate_hf_repo_id(args.repo_id)
         out = Path(args.out_dir) / args.repo_id.replace("/", "__")
         res = download_hf_artifacts(
             repo_id=args.repo_id,
@@ -731,6 +860,20 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if args.cmd == "serve":
         bind_host = "0.0.0.0" if args.lan else args.host
+        eff_key = (args.api_key or os.environ.get("POLYDIM_GATEWAY_API_KEY", "")).strip()
+        is_loopback = bind_host in ("127.0.0.1", "localhost", "::1")
+        if not is_loopback and not eff_key and not args.allow_unauthenticated_lan:
+            print(
+                json.dumps(
+                    {
+                        "status": "FAIL_AUTH_REQUIRED_ON_LAN",
+                        "host": bind_host,
+                        "message": "Non-loopback bind requires --api-key or POLYDIM_GATEWAY_API_KEY (or --allow-unauthenticated-lan)",
+                    },
+                    indent=2,
+                )
+            )
+            return 1
         if not is_port_available(bind_host, args.port):
             print(json.dumps({"status": "FAIL_PORT_IN_USE", "host": bind_host, "port": args.port}, indent=2))
             return 1
@@ -740,10 +883,15 @@ def main(argv: Optional[List[str]] = None) -> int:
                 port=args.port,
                 backend_url=args.backend,
                 default_model=args.default_model,
+                api_key=eff_key,
             )
         )
         print(f"[POLYDIM-SERVER] Listening on http://{bind_host}:{args.port} -> {args.backend}", flush=True)
-        gw.start(blocking=True)
+        try:
+            gw.start(blocking=True)
+        except OSError as exc:
+            print(json.dumps({"status": "FAIL_PORT_BIND", "host": bind_host, "port": args.port, "error": str(exc)}, indent=2))
+            return 1
         return 0
 
     return 2

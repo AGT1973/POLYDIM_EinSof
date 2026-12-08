@@ -42,23 +42,30 @@ class PmtpMetricsCollector:
     # API pública
     # ------------------------------------------------------------------
 
+    def _snapshot_slabs(self):
+        bus_lock = getattr(self._bus, "_local_lock", None) or getattr(self._bus, "_bus_lock", None)
+        if bus_lock is not None:
+            with bus_lock:
+                return [dict(info) for info in self._bus.slabs.values()]
+        return [dict(info) for info in self._bus.slabs.values()]
+
     def active_leases(self) -> int:
         """Número de slabs activos (no marcados como released)."""
-        with self._lock:
-            return sum(
-                1 for info in self._bus.slabs.values()
-                if not info.get("released", False)
-            )
+        snap = self._snapshot_slabs()
+        return sum(1 for info in snap if not info.get("released", False))
 
     def total_bytes_allocated(self) -> int:
         """Bytes totales ocupados por slabs activos (payload * 2 slots + header)."""
-        from pmtp_types import HEADER_COMPACT_SIZE
-        with self._lock:
-            total = 0
-            for info in self._bus.slabs.values():
-                if not info.get("released", False):
-                    total += HEADER_COMPACT_SIZE + 2 * info.get("payload_bytes", 0)
-            return total
+        try:
+            from .pmtp_types import HEADER_COMPACT_SIZE
+        except ImportError:
+            from pmtp_types import HEADER_COMPACT_SIZE
+        snap = self._snapshot_slabs()
+        total = 0
+        for info in snap:
+            if not info.get("released", False):
+                total += HEADER_COMPACT_SIZE + 2 * info.get("payload_bytes", 0)
+        return total
 
     def lease_age_histogram(self) -> Dict[str, int]:
         """
@@ -66,29 +73,28 @@ class PmtpMetricsCollector:
         Buckets: '<1s', '1-5s', '5-30s', '>30s'
         """
         now = time.monotonic()
+        now_ns = time.time_ns()
         buckets = {"<1s": 0, "1-5s": 0, "5-30s": 0, ">30s": 0}
-        with self._lock:
-            for info in self._bus.slabs.values():
-                if info.get("released", False):
+        for info in self._snapshot_slabs():
+            if info.get("released", False):
+                continue
+            acquired = info.get("acquired_at", None)
+            if acquired is None:
+                pub_ns = info.get("published_at_ns", None)
+                if pub_ns is None:
                     continue
-                acquired = info.get("acquired_at", None)
-                if acquired is None:
-                    # Fallback: usar published_at_ns si no hay acquired_at
-                    pub_ns = info.get("published_at_ns", None)
-                    if pub_ns is None:
-                        continue
-                    age = (time.time_ns() - pub_ns) / 1e9
-                else:
-                    age = now - acquired
+                age = (now_ns - pub_ns) / 1e9
+            else:
+                age = now - acquired
 
-                if age < 1.0:
-                    buckets["<1s"] += 1
-                elif age < 5.0:
-                    buckets["1-5s"] += 1
-                elif age < 30.0:
-                    buckets["5-30s"] += 1
-                else:
-                    buckets[">30s"] += 1
+            if age < 1.0:
+                buckets["<1s"] += 1
+            elif age < 5.0:
+                buckets["1-5s"] += 1
+            elif age < 30.0:
+                buckets["5-30s"] += 1
+            else:
+                buckets[">30s"] += 1
         return buckets
 
     def mac_verification_rate(self) -> float:

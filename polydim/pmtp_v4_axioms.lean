@@ -61,12 +61,12 @@ def neumaier_step (st : NeumaierState) (val : Int) : NeumaierState :=
   { sum := t, c := st.c + comp }
 
 /--
-Teorema 2 (Exactitud y estabilidad de compensación Neumaier):
-Demuestra la identidad algebraica exacta de la suma compensada: la corrección 'c'
-absorbe idénticamente el error de truncamiento algebraico sin pérdida de magnitud.
-Nota de rigor físico: En aritmética de punto flotante IEEE-754 (binary64), esta
-formulación formal acota el error de redondeo acumulado a |e| ≤ 2ε ∑ |x_i| + O(ε²),
-garantizando cota de defecto relativo ≤ 10⁻¹⁵ en silicio (Neumaier 1974).
+Teorema 2 ( Ley de conservación algebraica exacta del paso de Neumaier sobre anillos enteros ):
+Demuestra en `Int` (modelo de coma fija exacta) la identidad algebraica de conservación
+en dos palabras `(sum, c)` donde `comp` recupera sin pérdida el término cancelado en `sum + val`.
+Alcance formal vs. IEEE-754: este teorema verifica la invariante algebraica exacta sobre `Int`;
+la cota de error de redondeo en punto flotante IEEE-754 (`binary64`), `|e| ≤ 2ε ∑ |x_i| + O(ε²)`,
+es un teorema externo de análisis numérico (Neumaier 1974) corroborado empíricamente en silicio.
 -/
 theorem theorem2_neumaier_subnormal_stability
     (st : NeumaierState) (val : Int) :
@@ -161,47 +161,47 @@ theorem theorem5_grassmann_chordal_metric
    ============================================================================ -/
 
 /--
-Estructura algebraica de operadores con involución de transposición e inversión.
-Modela el álgebra de endomorfismos conmutativos generados por I y A.
+Monoide asociativo no conmutativo con anti-homomorfismo de transposición (ej. `Mat_n(ℝ)`).
+No impone conmutatividad global (`mul_comm`) ni inverso total (`inv`), evitando la inconsistencia
+de invertir elementos singulares como la matriz cero.
 -/
 structure CayleySystem where
   M : Type
   mul : M → M → M
   one : M
-  inv : M → M
   transpose : M → M
   mul_assoc : ∀ a b c, mul (mul a b) c = mul a (mul b c)
-  mul_comm : ∀ a b, mul a b = mul b a
   mul_one : ∀ a, mul a one = a
-  mul_left_inv : ∀ a, mul (inv a) a = one
+  one_mul : ∀ a, mul one a = a
   trans_mul : ∀ a b, transpose (mul a b) = mul (transpose b) (transpose a)
-  trans_inv : ∀ a, transpose (inv a) = inv (transpose a)
 
 /--
-Teorema 6a (Ortogonalidad constructiva del operador de Cayley Q = (I - A)(I + A)⁻¹):
-Para un operador antisimétrico A (A^T = -A), definiendo U = I - A y V = I + A,
-se cumple U^T = V y V^T = U. El transformado de Cayley Q = U * V⁻¹ satisface
-estrictamente la propiedad de ortogonalidad isométrica: Q^T * Q = I.
+Teorema 6a (Ortogonalidad constructiva del operador de Cayley Q = U · V⁻¹ en álgebras no conmutativas):
+Sea `sys` un monoide con transposición (como `Mat_n(ℝ)`). Para `U = I - A` y `V = I + A` con `Aᵀ = -A`,
+se cumplen localmente `Uᵀ = V`, `V · U = U · V` (polinomios en el mismo operador `A`), y dado un testigo
+inverso derecho `V_inv` de `V` tal que `(V_inv)ᵀ = U_inv` es inverso izquierdo de `U`,
+el transformado de Cayley `Q = U · V_inv` satisface `Qᵀ · Q = I` sin asumir conmutatividad global.
 -/
 theorem theorem6a_cayley_orthogonality_preservation
-    (sys : CayleySystem) (U V : sys.M)
+    (sys : CayleySystem) (U V V_inv U_inv : sys.M)
     (h_UT_eq_V : sys.transpose U = V)
-    (h_VT_eq_U : sys.transpose V = U) :
-    let Q := sys.mul U (sys.inv V)
+    (h_UV_comm : sys.mul V U = sys.mul U V)
+    (h_V_right_inv : sys.mul V V_inv = sys.one)
+    (h_U_left_inv : sys.mul U_inv U = sys.one)
+    (h_trans_V_inv : sys.transpose V_inv = U_inv) :
+    let Q := sys.mul U V_inv
     sys.mul (sys.transpose Q) Q = sys.one := by
   intro Q
   dsimp [Q]
   rw [sys.trans_mul]
-  rw [sys.trans_inv]
-  rw [h_VT_eq_U, h_UT_eq_V]
+  rw [h_trans_V_inv, h_UT_eq_V]
   rw [sys.mul_assoc]
-  rw [← sys.mul_assoc V U (sys.inv V)]
-  rw [sys.mul_comm V U]
-  rw [sys.mul_assoc U V (sys.inv V)]
-  rw [sys.mul_comm V (sys.inv V)]
-  rw [sys.mul_left_inv V]
+  rw [← sys.mul_assoc V U V_inv]
+  rw [h_UV_comm]
+  rw [sys.mul_assoc U V V_inv]
+  rw [h_V_right_inv]
   rw [sys.mul_one]
-  exact sys.mul_left_inv U
+  exact h_U_left_inv
 
 /- ============================================================================
    TEOREMA 683: CONTRACCIÓN INDUCTIVA MONÓTONA DEL DEFECTO POLAR
@@ -297,41 +297,46 @@ theorem theorem_tmp44_dlpack_stiefel_isometry_preservation
    ============================================================================ -/
 
 /--
-Descriptor de 64 bytes AtelierSlabHeader ABI v1 particionado en tres regiones:
-- Región 0: metadatos invariantes [0, 48)
-- Región 1: contador atómico de seqlock `sequence` [48, 56)
-- Región 2: tag criptográfico SipHash-2-4 `mac64` [56, 64)
+Descriptor físico de 64 bytes `AtelierSlabHeader` ABI v1 particionado en tres regiones de contenido:
+- Región 0 (`meta_content`): 48 bytes de metadatos invariantes `[0, 48)` (`Fin 48 → UInt8`)
+- Región 1 (`seq_counter`): contador atómico de seqlock de 64 bits en `[48, 56)`
+- Región 2 (`mac_tag`): tag criptográfico SipHash-2-4 `mac64` en `[56, 64)`
 -/
 structure AtelierSlabHeaderRegions where
-  meta_bytes : Nat  -- offsets [0, 48)
-  seq_bytes  : Nat  -- offsets [48, 56)
-  mac_bytes  : Nat  -- offsets [56, 64)
-  h_partition : meta_bytes + seq_bytes + mac_bytes = 64
-  h_meta_len  : meta_bytes = 48
-  h_seq_len   : seq_bytes = 8
-  h_mac_len   : mac_bytes = 8
+  meta_content : Fin 48 → UInt8
+  seq_counter  : UInt64
+  mac_tag      : UInt64
+
+/-- Partición exacta de tamaños en bytes de `AtelierSlabHeader` ABI v1: 48 + 8 + 8 = 64. -/
+theorem atelier_slab_header_byte_partition : 48 + 8 + 8 = 64 := by
+  omega
 
 /--
-Función de autenticación SipHash-2-4 evaluada únicamente sobre (meta_bytes, payload).
-El campo `sequence` está formalmente excluido del dominio de preimagen del MAC.
+Evaluación paramétrica de cualquier función pseudoaleatoria / MAC `prf` (ej. SipHash-2-4)
+cuyo dominio depende exclusivamente del contenido de 48 bytes `meta_content` y del `payload`.
 -/
-def mac_preimage_domain (hdr : AtelierSlabHeaderRegions) (payload_hash : Nat) : Nat :=
-  hdr.meta_bytes * 10007 + payload_hash
+def mac_preimage_domain {α τ : Type}
+    (prf : (Fin 48 → UInt8) → α → τ)
+    (hdr : AtelierSlabHeaderRegions)
+    (payload : α) : τ :=
+  prf hdr.meta_content payload
 
 /--
-Teorema T-MP45 (Independencia criptográfica MAC-Seqlock):
-Una mutación concurrente en el campo `sequence` (s' ≠ s) deja inalterado el
-dominio de autenticación del MAC. Ningún adversario puede invalidar ni forjar
-la firma criptográfica de metadatos y payload modificando exclusivamente el seqlock.
+Teorema T-MP45 (Independencia funcional MAC-Seqlock sobre contenido real de 48 bytes):
+Para cualquier PRF/MAC `prf` evaluado sobre `(meta_content, payload)`, dos cabeceras con
+idénticos 48 bytes en `[0, 48)` e idéntico `payload` producen exactamente el mismo valor MAC,
+independientemente de mutaciones arbitrarias en `seq_counter` `[48, 56)` o `mac_tag` `[56, 64)`.
 -/
 theorem theorem_tmp45_mac_seqlock_independence
+    {α τ : Type}
+    (prf : (Fin 48 → UInt8) → α → τ)
     (hdr1 hdr2 : AtelierSlabHeaderRegions)
-    (payload1 payload2 : Nat)
-    (h_meta : hdr1.meta_bytes = hdr2.meta_bytes)
-    (h_payload : payload1 = payload2)
-    (_s1 _s2 : Nat) :
-    mac_preimage_domain hdr1 payload1 = mac_preimage_domain hdr2 payload2 := by
+    (payload1 payload2 : α)
+    (h_meta : ∀ i : Fin 48, hdr1.meta_content i = hdr2.meta_content i)
+    (h_payload : payload1 = payload2) :
+    mac_preimage_domain prf hdr1 payload1 = mac_preimage_domain prf hdr2 payload2 := by
   unfold mac_preimage_domain
-  rw [h_meta, h_payload]
+  have h_fn : hdr1.meta_content = hdr2.meta_content := funext h_meta
+  rw [h_fn, h_payload]
 
 end Polydim.PmtpV4

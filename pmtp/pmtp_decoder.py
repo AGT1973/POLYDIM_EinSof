@@ -25,30 +25,34 @@ def neumaier_dot(u: np.ndarray, v: np.ndarray) -> float:
 def polar_retraction(Z: np.ndarray) -> Tuple[np.ndarray, float]:
     """
     Retracción polar analítica R_St(Z) = Z (Z^T Z)^{-1/2} en St(D, K).
+    Falla cerrado ante entradas no finitas, vacías o con pérdida de rango.
     Calcula además el defecto de ortonormalidad ||U^T U - I_K||_F usando Neumaier.
     """
-    D, K = Z.shape
-    assert D >= K, f"Dimensión ambiente D ({D}) debe ser >= rango K ({K})"
-    
-    # Gram matrix G = Z^T Z
-    G = np.dot(Z.T, Z)
-    
-    # Descomposición espectral simétrica
+    Z_arr = np.asarray(Z, dtype=np.float64)
+    if Z_arr.ndim != 2 or Z_arr.shape[0] < Z_arr.shape[1] or Z_arr.shape[1] < 1:
+        raise ValueError(f"Dimensión inválida en polar_retraction: shape={Z_arr.shape}")
+    if not bool(np.all(np.isfinite(Z_arr))):
+        raise ValueError("Fail-closed: Z contiene NaN o Inf en polar_retraction")
+    D, K = Z_arr.shape
+    max_abs = float(np.max(np.abs(Z_arr)))
+    if max_abs <= 0.0 or not math.isfinite(max_abs):
+        raise ValueError("Fail-closed: matriz nula en polar_retraction")
+    Z_s = Z_arr / max_abs
+
+    G = np.dot(Z_s.T, Z_s)
+    G = 0.5 * (G + G.T)
     eigvals, V = np.linalg.eigh(G)
-    eigvals = np.maximum(eigvals, 1e-15)
-    
-    # G^{-1/2} = V diag(1 / sqrt(lambda)) V^T
+    eps64 = float(np.finfo(np.float64).eps)
+    if float(eigvals[-1]) <= 0.0 or float(eigvals[0]) <= (max(D, K) * eps64) ** 2 * float(eigvals[-1]):
+        raise ValueError("Fail-closed: colapso de rango en polar_retraction")
+
     inv_sqrt_eig = 1.0 / np.sqrt(eigvals)
     G_inv_sqrt = np.dot(V * inv_sqrt_eig, V.T)
-    
-    # Retracción polar exacta: U = Z G^{-1/2}
-    U = np.dot(Z, G_inv_sqrt)
-    
-    # Medición de defecto ortonormal con Neumaier
+    U = np.dot(Z_s, G_inv_sqrt)
+
     Gram_U = np.dot(U.T, U)
     diff = Gram_U - np.eye(K, dtype=np.float64)
     drift_frob = math.sqrt(max(0.0, neumaier_sum(diff ** 2)))
-    
     return U, drift_frob
 
 
@@ -179,8 +183,8 @@ class PmtpCausalDAGReasoner:
                 E_neigh = self.encoder.encode(neigh)
                 grad += E_neigh / len(neighbors)
             
-            # Ruido de perturbación gaussiana
-            noise = np.random.randn(self.D, self.K) * noise_level
+            # Ruido de perturbación gaussiana determinista (sin mutar RNG global)
+            noise = self.encoder.rng.randn(self.D, self.K) * noise_level
             
             # Dinámica Riemanniana: X_{t+1} = R_St(X_t + 0.8 * grad + noise)
             Z = current_slab + 0.8 * grad + noise

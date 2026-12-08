@@ -1,4 +1,5 @@
 # polydim/cli.py
+import platform
 import sys
 import time
 import argparse
@@ -30,11 +31,8 @@ def print_banner():
 def cmd_status(args):
     print_banner()
     print(f"{BOLD}[●] ESTADO DE LA ARQUITECTURA DE SILICIO:{RESET}")
-    print(f"  ├── {GREEN}Plataforma Host{RESET}      : Windows NT (x86_64, AVX-512 / AVX2)")
-    print(f"  ├── {GREEN}Kernel C++20{RESET}         : WinLibs GCC 14.2.0 (DLL Autocontenida UCRT)")
-    print(f"  ├── {GREEN}Kernel Rust{RESET}          : Rustc 1.100.0 (Edicion 2024, Tree Borrows)")
-    print(f"  ├── {GREEN}Dart SDK Bridge{RESET}      : Dart 3.13.3 (Zero-Copy Native Finalizer)")
-    print(f"  └── {GREEN}Python Runtime{RESET}       : Python 3.14.6 (NumPy 2.x, No-GIL Ready)")
+    print(f"  ├── {GREEN}Plataforma Host{RESET}      : {platform.system()} {platform.release()} ({platform.machine()})")
+    print(f"  └── {GREEN}Python Runtime{RESET}       : Python {platform.python_version()} (NumPy {np.__version__})")
 
     print(f"\n{BOLD}[●] ESTADO DEL BUS DE MEMORIA COMPARTIDA (PMTP-v3):{RESET}")
     slabs = Bus.list_slabs()

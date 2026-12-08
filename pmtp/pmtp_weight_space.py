@@ -129,14 +129,49 @@ class SafetensorsWeightSpaceOps:
 
     @staticmethod
     def _retract_with_rank_guard(W: np.ndarray, steps: int = 5, rank_tol: float = 1e-12) -> Tuple[np.ndarray, float]:
-        W64 = np.asarray(W, dtype=np.float64)
+        raw = np.asarray(W)
+        if raw.dtype.kind not in ("f", "i", "u"):
+            raise ValueError(f"Fail-closed: dtype no numérico real para retracción St(k,D): {raw.dtype}")
+        W64 = np.asarray(raw, dtype=np.float64)
         if W64.ndim != 2 or W64.shape[0] < W64.shape[1] or W64.shape[1] < 1:
             raise ValueError(f"Forma inválida para retracción St(k,D): {W64.shape}")
-        sv = np.linalg.svd(W64, compute_uv=False)
-        if float(sv[-1]) <= rank_tol:
-            raise ValueError(f"Fail-closed: colapso de rango en weight-space (sigma_min={sv[-1]:.3e})")
-        Q = polar_retract_order4_np(W64, steps=steps)
-        defect = float(np.max(np.abs((Q.T @ Q) - np.eye(Q.shape[1], dtype=np.float64))))
+        if not bool(np.all(np.isfinite(W64))):
+            raise ValueError("Fail-closed: entrada no finita (NaN/Inf) en _retract_with_rank_guard")
+        if not math.isfinite(float(rank_tol)) or float(rank_tol) < 0.0:
+            raise ValueError(f"rank_tol inválido: {rank_tol}")
+
+        max_abs = float(np.max(np.abs(W64)))
+        if max_abs <= 0.0 or not math.isfinite(max_abs):
+            raise ValueError("Fail-closed: matriz nula o no finita en weight-space")
+        W_normed = W64 / max_abs
+
+        try:
+            sv = np.linalg.svd(W_normed, compute_uv=False)
+        except np.linalg.LinAlgError as exc:
+            raise ValueError(f"Fail-closed: SVD no convergió en weight-space: {exc}") from exc
+        if not bool(np.all(np.isfinite(sv))):
+            raise ValueError("Fail-closed: valores singulares no finitos en weight-space")
+
+        s_max = float(sv[0])
+        s_min = float(sv[-1])
+        eps64 = float(np.finfo(np.float64).eps)
+        rel_cutoff = max(float(rank_tol), max(W64.shape) * eps64) * s_max
+        if s_max <= 0.0 or s_min <= rel_cutoff:
+            raise ValueError(
+                f"Fail-closed: colapso de rango en weight-space "
+                f"(sigma_min={s_min * max_abs:.3e}, sigma_max={s_max * max_abs:.3e})"
+            )
+
+        Q = polar_retract_order4_np(W_normed, steps=steps)
+        eye_k = np.eye(Q.shape[1], dtype=np.float64)
+        defect = float(np.max(np.abs((Q.T @ Q) - eye_k)))
+        if not math.isfinite(defect) or defect > 1e-11:
+            Qm, Rm = np.linalg.qr(W_normed, mode="reduced")
+            Ur, _, Vtr = np.linalg.svd(Rm, full_matrices=False)
+            Q = Qm @ (Ur @ Vtr)
+            defect = float(np.max(np.abs((Q.T @ Q) - eye_k)))
+        if not math.isfinite(defect):
+            raise ValueError("Fail-closed: defecto Stiefel no finito tras retracción")
         return Q, defect
 
     @classmethod
@@ -152,27 +187,53 @@ class SafetensorsWeightSpaceOps:
         """Proyecta matrices 2D (D >= k) de un `.safetensors` a St(k, D) con guarda de rango."""
         tensors = cls.load_safe_dict(path)
         target_keys = list(keys) if keys is not None else [
-            k for k, v in tensors.items() if v.ndim == 2 and v.shape[0] >= v.shape[1]
+            k for k, v in tensors.items()
+            if v.ndim == 2 and v.shape[0] >= v.shape[1] and np.issubdtype(v.dtype, np.floating)
         ]
         if not target_keys:
-            raise ValueError("No hay tensores 2D (D >= k) elegibles para proyección Stiefel")
+            raise ValueError("No hay tensores 2D flotantes (D >= k) elegibles para proyección Stiefel")
 
         defects: Dict[str, float] = {}
+        defects_fp64: Dict[str, float] = {}
         for k in target_keys:
             if k not in tensors:
                 raise KeyError(f"Clave '{k}' no encontrada en {path}")
             orig_dtype = tensors[k].dtype
-            Q, defect = cls._retract_with_rank_guard(tensors[k], steps=steps, rank_tol=rank_tol)
-            defects[k] = defect
-            tensors[k] = Q.astype(orig_dtype) if preserve_dtype else Q
+            if preserve_dtype and not np.issubdtype(orig_dtype, np.floating):
+                raise ValueError(
+                    f"Fail-closed: preserve_dtype=True requiere dtype flotante para '{k}', recibido {orig_dtype}"
+                )
+            Q, defect_fp64 = cls._retract_with_rank_guard(tensors[k], steps=steps, rank_tol=rank_tol)
+            defects_fp64[k] = defect_fp64
+            stored = Q.astype(orig_dtype) if preserve_dtype else Q
+            if not bool(np.all(np.isfinite(stored))):
+                raise ValueError(f"Fail-closed: conversión a {orig_dtype} produjo NaN/Inf en '{k}'")
+            tensors[k] = stored
+            if preserve_dtype and orig_dtype != np.float64:
+                s64 = stored.astype(np.float64)
+                defects[k] = float(np.max(np.abs((s64.T @ s64) - np.eye(Q.shape[1], dtype=np.float64))))
+            else:
+                defects[k] = defect_fp64
 
         max_defect = max(defects.values())
+        max_defect_fp64 = max(defects_fp64.values())
         saved = cls.save_safe_dict(
             tensors,
             out_path,
-            metadata={"pmtp_weight_space": "stiefel_projected", "max_stiefel_defect": f"{max_defect:.3e}"},
+            metadata={
+                "pmtp_weight_space": "stiefel_projected",
+                "max_stiefel_defect": f"{max_defect:.3e}",
+                "max_stiefel_defect_fp64": f"{max_defect_fp64:.3e}",
+            },
         )
-        return {"out_path": str(saved), "projected_keys": target_keys, "defects": defects, "max_defect": max_defect}
+        return {
+            "out_path": str(saved),
+            "projected_keys": target_keys,
+            "defects": defects,
+            "defects_fp64": defects_fp64,
+            "max_defect": max_defect,
+            "max_defect_fp64": max_defect_fp64,
+        }
 
     @classmethod
     def geodesic_stiefel_blend(
@@ -243,6 +304,9 @@ class SafetensorsWeightSpaceOps:
         """Aritmética de task vectors Delta_i = W_tuned_i - W_base con re-proyección Stiefel."""
         if len(tuned_paths) != len(alphas) or not tuned_paths:
             raise ValueError("tuned_paths y alphas deben ser no vacíos y de igual longitud")
+        for alpha in alphas:
+            if not math.isfinite(float(alpha)):
+                raise ValueError(f"Fail-closed: alpha no finito en task_vector_arithmetic: {alpha}")
         base = cls.load_safe_dict(base_path)
         models = [cls.load_safe_dict(p) for p in tuned_paths]
         for m in models:
@@ -292,6 +356,8 @@ class SafetensorsWeightSpaceOps:
         Aplica weight steering ortogonal (espacio nulo de V_base) directo sobre `key`
         en un archivo `.safetensors` y retracta a St(k, D).
         """
+        if not math.isfinite(float(alpha)):
+            raise ValueError(f"Fail-closed: alpha no finito en apply_nullspace_steer: {alpha}")
         tensors = cls.load_safe_dict(path)
         if key not in tensors:
             raise KeyError(f"Clave '{key}' no encontrada en {path}")

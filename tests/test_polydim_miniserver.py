@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from polydim.miniserver import (
+    _resolve_safe_hf_dest,
     check_disk_headroom,
     classify_hardware_tier,
     download_hf_artifacts,
@@ -28,6 +29,7 @@ from polydim.miniserver import (
     run_backup_aladin,
     verify_stiefel_silicon_readiness,
 )
+from polydim.tensor import Tensor
 
 
 def test_hardware_tier_classification_and_adversarial_bounds():
@@ -114,3 +116,49 @@ def test_init_and_backup_aladin_cli_workflows(tmp_path: Path, capsys):
     assert rc_bak == 0
     assert manifest["failover_recommended_now"] is True
     assert (tmp_path / "bak_cfg" / "backup_aladin_manifest.json").exists()
+
+
+def test_miniserver_and_tensor_redteam_hardening(tmp_path: Path, monkeypatch):
+    # 1. Path traversal, ADS, Windows reserved devices, and bad repo_id must fail closed
+    for bad_repo in ("../evil/model", "org/../evil", "org/model/extra", "org/model;rm"):
+        with pytest.raises(ValueError):
+            download_hf_artifacts(bad_repo, tmp_path / "out", min_free_gb=0.01, dry_run=True)
+
+    for bad_fname in ("../secret.txt", "a/../../etc/passwd", "/abs/path.gguf", "CON.gguf", "sub/NUL.txt", "file:ads", "back\\slash.gguf"):
+        with pytest.raises(ValueError):
+            _resolve_safe_hf_dest(tmp_path / "hf_safe", bad_fname)
+
+    ok_dest = _resolve_safe_hf_dest(tmp_path / "hf_safe", "weights/model-00001.safetensors")
+    assert ok_dest.name == "model-00001.safetensors"
+
+    # 2. LAN bind without API key must fail closed
+    monkeypatch.delenv("POLYDIM_GATEWAY_API_KEY", raising=False)
+    rc_lan = miniserver_main(["serve", "--lan", "--port", "59436"])
+    assert rc_lan == 1
+
+    # 3. Tensor.randn(seed=...) must NOT mutate global NumPy RNG state, and bad shapes/dtypes fail closed
+    import numpy as np
+    np.random.seed(12345)
+    expected_next = np.random.randn(4)
+    np.random.seed(12345)
+    t_a = Tensor.randn(32, 2, seed=999)
+    actual_next = np.random.randn(4)
+    t_b = Tensor.randn(32, 2, seed=999)
+    assert np.allclose(expected_next, actual_next)
+    assert np.allclose(t_a.numpy(), t_b.numpy())
+
+    for bad_arg in (0, -3, True):
+        with pytest.raises(ValueError):
+            Tensor.randn(bad_arg, 1)
+        with pytest.raises(ValueError):
+            Tensor.ones(4, bad_arg)
+
+    with pytest.raises(ValueError):
+        Tensor(np.array([1.0 + 2.0j]))
+    with pytest.raises(ValueError):
+        Tensor(np.array([], dtype=np.float64))
+
+    # Extreme scale norm & sphere projection without overflow
+    t_huge = Tensor(np.full((64,), 1e200, dtype=np.float64))
+    assert np.isfinite(t_huge.norm())
+    assert t_huge.project_sphere().is_unit_norm(tol=1e-14)

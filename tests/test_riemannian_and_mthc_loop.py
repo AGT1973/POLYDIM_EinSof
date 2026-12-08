@@ -24,6 +24,44 @@ def test_t2_riemannian_step_with_decoupled_scale():
     assert not np.allclose(scale, np.ones(4))
 
 
+def test_cayley_woodbury_first_order_retraction_and_edelman_edge_cases():
+    """Verifica d/dalpha R_W(0)[Delta] == Delta (incluso puramente vertical) y edelman_geodesic en D<2r y rango deficiente."""
+    rng = np.random.default_rng(20261207)
+    W, _ = np.linalg.qr(rng.standard_normal((16, 4)))
+
+    # 1. Dirección puramente vertical Delta = W @ B (B antisimétrica): antes duplicaba la derivada a 2 * Delta
+    M_raw = rng.standard_normal((4, 4))
+    B_skew = 0.5 * (M_raw - M_raw.T)
+    Delta_vert = W @ B_skew
+    eps = 1e-7
+    R_plus = PmtpRiemannianStiefel.cayley_woodbury_retraction(W, Delta_vert, alpha=eps)
+    R_minus = PmtpRiemannianStiefel.cayley_woodbury_retraction(W, Delta_vert, alpha=-eps)
+    deriv_num = (R_plus - R_minus) / (2.0 * eps)
+    assert np.max(np.abs(deriv_num - Delta_vert)) <= 1e-8
+    assert PmtpRiemannianStiefel.measure_defect(R_plus) <= 1e-14
+
+    # 2. Dirección mixta vertical + horizontal
+    Delta_mix = PmtpRiemannianStiefel.project_tangent(W, rng.standard_normal((16, 4)))
+    Rp = PmtpRiemannianStiefel.cayley_woodbury_retraction(W, Delta_mix, alpha=eps)
+    Rm = PmtpRiemannianStiefel.cayley_woodbury_retraction(W, Delta_mix, alpha=-eps)
+    assert np.max(np.abs((Rp - Rm) / (2.0 * eps) - Delta_mix)) <= 1e-8
+
+    # 3. edelman_geodesic con Delta no tangente, D < 2r (D=6, r=4), D == r (SO(4)) y columna normal nula
+    W_small, _ = np.linalg.qr(rng.standard_normal((6, 4)))
+    raw_nontangent = rng.standard_normal((6, 4))
+    G1 = PmtpRiemannianStiefel.edelman_geodesic(W_small, raw_nontangent, t=0.7)
+    assert PmtpRiemannianStiefel.measure_defect(G1) <= 1e-13
+
+    W_sq, _ = np.linalg.qr(rng.standard_normal((4, 4)))
+    G2 = PmtpRiemannianStiefel.edelman_geodesic(W_sq, rng.standard_normal((4, 4)), t=0.5)
+    assert PmtpRiemannianStiefel.measure_defect(G2) <= 1e-13
+
+    Delta_rank1 = np.zeros((16, 4))
+    Delta_rank1[:, 1] = rng.standard_normal(16)
+    G3 = PmtpRiemannianStiefel.edelman_geodesic(W, Delta_rank1, t=1.0)
+    assert PmtpRiemannianStiefel.measure_defect(G3) <= 1e-13
+
+
 def test_t3_mthc_native_repeat_5000_o1_binary(tmp_path: Path):
     mth_src = (
         "RETRACT_STIEFEL_MAT DEST=0x1000|D=64|K=4|REPEAT=5000\n"

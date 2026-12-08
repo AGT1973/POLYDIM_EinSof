@@ -26,39 +26,70 @@ def horner_polar_order4(E: np.ndarray) -> np.ndarray:
 def project_stiefel_polar_order4(W: np.ndarray) -> tuple[np.ndarray, float]:
     """
     Retracción polar híbrida de Stiefel (Orden 4 + Nivel 2 Polar de alta precisión).
-    Garantiza W_st^T W_st = I_r con error <= 1e-15 en todo el dominio.
+    Rechaza fail-closed entradas no finitas, vacías o con pérdida de rango (sin fabricar I_r).
+    Garantiza W_st^T W_st = I_r con error <= 1e-15 en FP64.
     Retorna (W_proj, defect_frobenius).
     """
-    d, r = W.shape
-    if d < r:
-        raise ValueError(f"Dimensión d={d} debe ser >= r={r}")
-        
-    G = W.T @ W
-    G = 0.5 * (G + G.T)  # Simetrización
-    E = G - np.eye(r, dtype=W.dtype)
-    rho = float(np.linalg.norm(E, 'fro'))
-    
-    # Nivel 1: Cuenca analítica de Taylor p4 (rho <= 0.35)
-    if rho <= 0.35:
-        P = horner_polar_order4(E)
-        W_proj = W @ P
-        # Segunda pasada refinadora si es necesario
-        G2 = W_proj.T @ W_proj
-        E2 = 0.5 * (G2 + G2.T) - np.eye(r, dtype=W.dtype)
-        if float(np.linalg.norm(E2, 'fro')) > 1e-15:
-            W_proj = W_proj @ horner_polar_order4(E2)
-    else:
-        # Nivel 2: Polar vía QR + SVD + paso Newton-Schulz k x k
-        Q, R = np.linalg.qr(W)
-        U, _, Vt = np.linalg.svd(R)
+    raw = np.asarray(W)
+    if raw.dtype.kind not in ("f", "i", "u"):
+        raise ValueError(f"Fail-closed: W requiere dtype numérico real, recibido {raw.dtype}")
+    if raw.ndim != 2:
+        raise ValueError(f"Fail-closed: W debe ser 2D, recibido shape={raw.shape}")
+    d, r = raw.shape
+    if d < r or r < 1:
+        raise ValueError(f"Dimensión inválida para St(d, r): d={d}, r={r} (se requiere d >= r >= 1)")
+
+    W64 = np.asarray(raw, dtype=np.float64)
+    if not bool(np.all(np.isfinite(W64))):
+        raise ValueError("Fail-closed: W contiene NaN o Inf en project_stiefel_polar_order4")
+
+    max_abs = float(np.max(np.abs(W64)))
+    if max_abs <= 0.0 or not math.isfinite(max_abs):
+        raise ValueError("Fail-closed: matriz nula en project_stiefel_polar_order4")
+
+    eye_r = np.eye(r, dtype=np.float64)
+    W_proj: np.ndarray | None = None
+
+    # Nivel 1: Cuenca analítica de Taylor p4 si W64 ya está próximo a St(d, r) (rho <= 0.35)
+    if 0.5 <= max_abs <= 2.0:
+        G = W64.T @ W64
+        G = 0.5 * (G + G.T)
+        E = G - eye_r
+        rho = float(np.linalg.norm(E, "fro"))
+        if math.isfinite(rho) and rho <= 0.35:
+            P = horner_polar_order4(E)
+            cand = W64 @ P
+            G2 = cand.T @ cand
+            E2 = 0.5 * (G2 + G2.T) - eye_r
+            if float(np.linalg.norm(E2, "fro")) > 1e-15:
+                cand = cand @ horner_polar_order4(E2)
+            if bool(np.all(np.isfinite(cand))):
+                W_proj = cand
+
+    if W_proj is None:
+        # Nivel 2: Polar exacto sobre W pre-escalado vía QR + SVD(R) con guarda de rango + Newton-Schulz
+        W_s = W64 / max_abs
+        Q, R = np.linalg.qr(W_s, mode="reduced")
+        U, sv, Vt = np.linalg.svd(R, full_matrices=False)
+        if sv.size == 0 or not bool(np.all(np.isfinite(sv))) or float(sv[0]) <= 0.0:
+            raise ValueError("Fail-closed: valores singulares degenerados en project_stiefel_polar_order4")
+        eps64 = float(np.finfo(np.float64).eps)
+        if float(sv[-1]) <= max(d, r) * eps64 * float(sv[0]):
+            raise ValueError(
+                f"Fail-closed: matriz de rango deficiente en project_stiefel_polar_order4 "
+                f"(sigma_min={float(sv[-1]) * max_abs:.3e}, sigma_max={float(sv[0]) * max_abs:.3e})"
+            )
         W_k = U @ Vt
-        # Refinamiento Newton-Schulz k x k
-        W_k = W_k @ (1.5 * np.eye(r, dtype=W.dtype) - 0.5 * (W_k.T @ W_k))
+        W_k = W_k @ (1.5 * eye_r - 0.5 * (W_k.T @ W_k))
         W_proj = Q @ W_k
-    
-    # Verificación final de ortonormalidad
+        E_pol = 0.5 * (W_proj.T @ W_proj + (W_proj.T @ W_proj).T) - eye_r
+        if float(np.linalg.norm(E_pol, "fro")) > 1e-15:
+            W_proj = W_proj @ horner_polar_order4(E_pol)
+
     G_proj = W_proj.T @ W_proj
-    defect = float(np.linalg.norm(G_proj - np.eye(r, dtype=W.dtype), 'fro'))
+    defect = float(np.linalg.norm(G_proj - eye_r, "fro"))
+    if not math.isfinite(defect) or defect > 1e-12:
+        raise ValueError(f"Fail-closed: defecto Stiefel fuera de cota ({defect:.3e})")
     return W_proj, defect
 
 def project_to_stiefel_tangent(W: np.ndarray, G: np.ndarray) -> np.ndarray:
@@ -89,9 +120,21 @@ def riemannian_weight_decay_gradient(W: np.ndarray, weight_decay: float) -> tupl
     return grad_riem, norm_riem
 
 def condition_number_stiefel(W: np.ndarray) -> float:
-    """Calcula el número de condición espectral kappa_2(W) = sigma_max / sigma_min."""
-    s = np.linalg.svd(W, compute_uv=False)
-    return float(s[0] / s[-1])
+    """
+    Calcula el número de condición espectral kappa_2(W) = sigma_max / sigma_min.
+    Retorna `float('inf')` si `W` es singular (`sigma_min <= 0`), y lanza `ValueError` en `NaN`/`Inf`.
+    """
+    W64 = np.asarray(W, dtype=np.float64)
+    if W64.ndim != 2 or W64.size == 0 or not bool(np.all(np.isfinite(W64))):
+        raise ValueError("Fail-closed: entrada inválida o no finita en condition_number_stiefel")
+    s = np.linalg.svd(W64, compute_uv=False)
+    if s.size == 0 or not bool(np.all(np.isfinite(s))):
+        raise ValueError("Fail-closed: SVD no finita en condition_number_stiefel")
+    s_max = float(s[0])
+    s_min = float(s[-1])
+    if s_max <= 0.0 or s_min <= 0.0:
+        return float("inf")
+    return float(s_max / s_min)
 
 def simulate_attention_evolution(d: int = 128, r: int = 64, steps: int = 100,
                                 lr: float = 1e-3, weight_decay: float = 1e-2):

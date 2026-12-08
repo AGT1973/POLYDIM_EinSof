@@ -35,6 +35,7 @@ constexpr uint32_t PMTP_ABI_MIN_VERSION = 1;
 constexpr uint32_t PMTP_ABI_MAX_VERSION = 1;
 constexpr uint32_t PMTP_MAX_DIM_D = (1U << 20);
 constexpr uint32_t PMTP_MAX_RANK_K = 4096U;
+constexpr uint64_t PMTP_MAX_SLAB_ELEMS = (1ULL << 26); // Max 512 MiB payload (anti-OOM)
 
 // ABI CANONICA: 64 bytes exactos alineados a linea de cache (paridad C++20 / Rust / Python)
 struct alignas(64) AtelierSlabHeader {
@@ -391,7 +392,8 @@ inline bool validate_slab_header(
     if (!std::isfinite(hdr.isometry_error) || hdr.isometry_error < 0.0) return false;
     if (!std::isfinite(hdr.latency_us) || hdr.latency_us < 0.0) return false;
 
-    uint64_t elems = static_cast<uint64_t>(hdr.D) * static_cast<uint64_t>(hdr.k);
+    uint64_t elems = static_cast<uint64_t>(D) * static_cast<uint64_t>(k);
+    if (elems > PMTP_MAX_SLAB_ELEMS) return false;
     uint64_t avail_payload_bytes = static_cast<uint64_t>(mapped_bytes - sizeof(AtelierSlabHeader));
     if (elems > avail_payload_bytes / sizeof(double)) {
         return false; // Anti-overflow / OOB read
@@ -413,7 +415,8 @@ inline void matrix_transpose_mult(const double* A, const double* B, double* C, u
             double sum = 0.0;
             double comp = 0.0;
             for (uint32_t d = 0; d < D; ++d) {
-                neumaier_accumulate(A[d * k + i] * B[d * k + j], sum, comp);
+                const size_t row_off = static_cast<size_t>(d) * k;
+                neumaier_accumulate(A[row_off + i] * B[row_off + j], sum, comp);
             }
             C[i * k + j] = sum + comp;
         }
@@ -467,23 +470,24 @@ inline void cholesky_solve_right(
     std::vector<double> y(k);
     std::vector<double> x(k);
     for (uint32_t d = 0; d < D; ++d) {
+        const size_t row_off = static_cast<size_t>(d) * k;
         // Forward substitution: L * y = row_d(Q)
         for (uint32_t i = 0; i < k; ++i) {
             double sum = 0.0, comp = 0.0;
             for (uint32_t j = 0; j < i; ++j) {
-                neumaier_accumulate(L[i * k + j] * y[j], sum, comp);
+                neumaier_accumulate(L[static_cast<size_t>(i) * k + j] * y[j], sum, comp);
             }
-            y[i] = (Q[d * k + i] - (sum + comp)) / L[i * k + i];
+            y[i] = (Q[row_off + i] - (sum + comp)) / L[static_cast<size_t>(i) * k + i];
         }
         // Backward substitution: L^T * x = y
         for (int ii = static_cast<int>(k) - 1; ii >= 0; --ii) {
             uint32_t i = static_cast<uint32_t>(ii);
             double sum = 0.0, comp = 0.0;
             for (uint32_t j = i + 1; j < k; ++j) {
-                neumaier_accumulate(L[j * k + i] * x[j], sum, comp);
+                neumaier_accumulate(L[static_cast<size_t>(j) * k + i] * x[j], sum, comp);
             }
-            x[i] = (y[i] - (sum + comp)) / L[i * k + i];
-            Q_out[d * k + i] = x[i];
+            x[i] = (y[i] - (sum + comp)) / L[static_cast<size_t>(i) * k + i];
+            Q_out[row_off + i] = x[i];
         }
     }
 }
@@ -496,26 +500,28 @@ inline bool mgs_qr(std::vector<double>& Q_mat, std::vector<double>& R_mat, uint3
             for (uint32_t i = 0; i < j; ++i) {
                 double dot_s = 0.0, dot_c = 0.0;
                 for (uint32_t r = 0; r < rows; ++r) {
-                    neumaier_accumulate(Q_mat[r * cols + i] * Q_mat[r * cols + j], dot_s, dot_c);
+                    const size_t roff = static_cast<size_t>(r) * cols;
+                    neumaier_accumulate(Q_mat[roff + i] * Q_mat[roff + j], dot_s, dot_c);
                 }
                 double rij = dot_s + dot_c;
-                R_mat[i * cols + j] += rij;
+                R_mat[static_cast<size_t>(i) * cols + j] += rij;
                 for (uint32_t r = 0; r < rows; ++r) {
-                    Q_mat[r * cols + j] -= rij * Q_mat[r * cols + i];
+                    const size_t roff = static_cast<size_t>(r) * cols;
+                    Q_mat[roff + j] -= rij * Q_mat[roff + i];
                 }
             }
         }
         double nrm_s = 0.0, nrm_c = 0.0;
         for (uint32_t r = 0; r < rows; ++r) {
-            double v = Q_mat[r * cols + j];
+            double v = Q_mat[static_cast<size_t>(r) * cols + j];
             neumaier_accumulate(v * v, nrm_s, nrm_c);
         }
         double nrm = std::sqrt(nrm_s + nrm_c);
         if (!std::isfinite(nrm) || nrm <= 1e-18) return false;
-        R_mat[j * cols + j] = nrm;
+        R_mat[static_cast<size_t>(j) * cols + j] = nrm;
         double inv = 1.0 / nrm;
         for (uint32_t r = 0; r < rows; ++r) {
-            Q_mat[r * cols + j] *= inv;
+            Q_mat[static_cast<size_t>(r) * cols + j] *= inv;
         }
     }
     return true;
@@ -551,21 +557,35 @@ inline double retract_stiefel_qdwh(
     }
 
     size_t n_elems = static_cast<size_t>(D) * k;
+    double max_abs = 0.0;
     for (size_t idx = 0; idx < n_elems; ++idx) {
         if (!std::isfinite(Z[idx])) {
             if (solver_used) *solver_used = PolarSolverUsed::REJECTED_INVALID;
             return std::numeric_limits<double>::infinity();
         }
+        double av = std::abs(Z[idx]);
+        if (av > max_abs) max_abs = av;
+    }
+    if (max_abs == 0.0) {
+        if (solver_used) *solver_used = PolarSolverUsed::REJECTED_INVALID;
+        return std::numeric_limits<double>::infinity();
+    }
+    // Pre-escalado invariante de escala en St(k,D): U(c*Z) = U(Z) para todo c > 0, evitando v*v -> Inf
+    std::vector<double> Z_scaled(n_elems);
+    const double inv_max_abs = 1.0 / max_abs;
+    for (size_t idx = 0; idx < n_elems; ++idx) {
+        Z_scaled[idx] = Z[idx] * inv_max_abs;
     }
 
-    // 1. Cota espectral superior sin SVD: ||Z||_2 <= min(||Z||_F, sqrt(||Z||_1 * ||Z||_inf))
+    // 1. Cota espectral superior sin SVD: ||Z_scaled||_2 <= min(||Z_scaled||_F, sqrt(||Z_scaled||_1 * ||Z_scaled||_inf))
     double fro_sq = 0.0, fro_c = 0.0;
     std::vector<double> col_l1(k, 0.0);
     double max_row_l1 = 0.0;
     for (uint32_t d = 0; d < D; ++d) {
+        const size_t roff = static_cast<size_t>(d) * k;
         double row_sum = 0.0;
         for (uint32_t j = 0; j < k; ++j) {
-            double v = Z[d * k + j];
+            double v = Z_scaled[roff + j];
             neumaier_accumulate(v * v, fro_sq, fro_c);
             double av = std::abs(v);
             col_l1[j] += av;
@@ -574,7 +594,7 @@ inline double retract_stiefel_qdwh(
         if (row_sum > max_row_l1) max_row_l1 = row_sum;
     }
     double fro_norm = std::sqrt(fro_sq + fro_c);
-    if (!std::isfinite(fro_norm) || fro_norm <= 1e-300) {
+    if (!std::isfinite(fro_norm) || fro_norm == 0.0) {
         if (solver_used) *solver_used = PolarSolverUsed::REJECTED_INVALID;
         return std::numeric_limits<double>::infinity();
     }
@@ -585,7 +605,7 @@ inline double retract_stiefel_qdwh(
     std::vector<double> Q(n_elems);
     double inv_alpha = 1.0 / alpha;
     for (size_t i = 0; i < n_elems; ++i) {
-        Q[i] = Z[i] * inv_alpha;
+        Q[i] = Z_scaled[i] * inv_alpha;
     }
 
     // Estimacion rapida de cota inferior L0 <= sigma_min(Q) via potencia inversa en factor Cholesky (k x k)
@@ -706,8 +726,11 @@ inline double retract_stiefel_qdwh(
         return defect;
     }
 
-    // Fallback determinista ante no convergencia de QDWH
-    double fb_defect = retract_qr_fallback(Z, D, k);
+    // Fallback determinista sobre Z_scaled (inmune a overflow 1e160) ante no convergencia de QDWH
+    double fb_defect = retract_qr_fallback(Z_scaled.data(), D, k);
+    if (std::isfinite(fb_defect)) {
+        std::memcpy(Z, Z_scaled.data(), n_elems * sizeof(double));
+    }
     if (solver_used) *solver_used = PolarSolverUsed::MGS_QR_FALLBACK;
     return fb_defect;
 }

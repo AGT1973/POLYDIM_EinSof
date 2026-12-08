@@ -144,3 +144,34 @@ def test_50_hop_heterogeneous_impedance_and_shm_roundtrip():
             assert np.allclose(z_shm, z0, atol=1e-13)
     finally:
         bus.cleanup()
+
+
+def test_procrustes_align_and_grassmannian_redteam_guards():
+    Q1 = _make_anchors(16, 4, seed=301)
+    Q2 = _make_anchors(16, 4, seed=302)
+
+    # int8 sin overflow previo a cast FP64
+    X_i8 = np.full((32, 8), 100, dtype=np.int8)
+    Y_i8 = np.full((32, 4), 100, dtype=np.int8)
+    W_i8, res_i8, def_i8 = PmtpOrthogonalProcrustes.align_spaces(X_i8, Y_i8)
+    assert W_i8.shape == (8, 4)
+    assert def_i8 <= 1e-14
+    assert math.isfinite(res_i8)
+
+    # Distancia Grassmanniana consciente de dtype (fp64, fp32, fp16)
+    d64 = PmtpOrthogonalProcrustes.compute_grassmannian_distance(Q1, Q2)
+    d32 = PmtpOrthogonalProcrustes.compute_grassmannian_distance(Q1.astype(np.float32), Q2.astype(np.float32))
+    d16 = PmtpOrthogonalProcrustes.compute_grassmannian_distance(Q1.astype(np.float16), Q2.astype(np.float16))
+    assert abs(d64 - d32) <= 1e-5
+    assert abs(d64 - d16) <= 5e-3
+    assert PmtpOrthogonalProcrustes.compute_grassmannian_distance(Q1, Q1) <= 1e-7
+
+    # Rechazar matrices no ortonormales, NaN y complejos
+    with pytest.raises(ValueError, match="St"):
+        PmtpOrthogonalProcrustes.compute_grassmannian_distance(Q1 * 2.0, Q2)
+    with pytest.raises(ValueError, match="NaN"):
+        bad = Q1.copy()
+        bad[0, 0] = np.nan
+        PmtpOrthogonalProcrustes.compute_grassmannian_distance(bad, Q2)
+    with pytest.raises(ValueError, match="dtype"):
+        PmtpOrthogonalProcrustes.align_spaces(Q1.astype(np.complex128), Q2)

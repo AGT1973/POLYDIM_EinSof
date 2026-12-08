@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import html as _html
 import json
 import subprocess
 import sys
@@ -46,16 +47,16 @@ def render_html_dashboard(summary: Dict[str, Any], out_path: Path) -> None:
         mth_str = str(r["mathesis_exit_code"]) if r["mathesis_exit_code"] is not None else "—"
         rows_html.append(
             f"<tr>"
-            f"<td><b>{r['level']}</b></td>"
-            f"<td><code>{r['task_id']}</code><br><small style='color:#94a3b8'>{r['domain']}</small></td>"
+            f"<td><b>{_html.escape(str(r['level']))}</b></td>"
+            f"<td><code>{_html.escape(str(r['task_id']))}</code><br><small style='color:#94a3b8'>{_html.escape(str(r['domain']))}</small></td>"
             f"<td>{badge}</td>"
-            f"<td>{r['checks_passed']}/{r['checks_total']}</td>"
-            f"<td>{r['total_tokens']} <small style='color:#94a3b8'>({r['prompt_tokens']}p/{r['completion_tokens']}c)</small></td>"
-            f"<td>{r['latency_ms']} ms</td>"
-            f"<td>{r['shm_slabs_used']}</td>"
-            f"<td><code>{defect_str}</code></td>"
-            f"<td><code>{mth_str}</code></td>"
-            f"<td><small>{', '.join(r['models_used'])}</small></td>"
+            f"<td>{int(r['checks_passed'])}/{int(r['checks_total'])}</td>"
+            f"<td>{int(r['total_tokens'])} <small style='color:#94a3b8'>({int(r['prompt_tokens'])}p/{int(r['completion_tokens'])}c)</small></td>"
+            f"<td>{_html.escape(str(r['latency_ms']))} ms</td>"
+            f"<td>{int(r['shm_slabs_used'])}</td>"
+            f"<td><code>{_html.escape(defect_str)}</code></td>"
+            f"<td><code>{_html.escape(mth_str)}</code></td>"
+            f"<td><small>{_html.escape(', '.join(str(m) for m in r['models_used']))}</small></td>"
             f"</tr>"
         )
 
@@ -80,7 +81,7 @@ def render_html_dashboard(summary: Dict[str, Any], out_path: Path) -> None:
 </head>
 <body>
   <h1>EINSOF-II + MVM Swarm Progressive Benchmark Lab (L1 &rarr; L5)</h1>
-  <div class="meta">Timestamp: {summary['timestamp']} | Endpoint: <code>{summary['endpoint']}</code> | Cost: <b>$0.00 USD</b></div>
+  <div class="meta">Timestamp: {_html.escape(str(summary['timestamp']))} | Endpoint: <code>{_html.escape(str(summary['endpoint']))}</code> | Cost: <b>$0.00 USD</b></div>
   <div class="cards">
     <div class="card"><div class="lbl">Tasks Passed</div><div class="val">{summary['tasks_passed']} / {summary['tasks_total']}</div></div>
     <div class="card"><div class="lbl">Checks Passed</div><div class="val">{summary['checks_passed']} / {summary['checks_total']}</div></div>
@@ -106,34 +107,47 @@ def render_html_dashboard(summary: Dict[str, Any], out_path: Path) -> None:
 
 
 def persist_to_pg16(summary: Dict[str, Any]) -> bool:
-    payload = json.dumps(
-        {
-            "timestamp": summary["timestamp"],
-            "endpoint": summary["endpoint"],
-            "tasks_passed": summary["tasks_passed"],
-            "tasks_total": summary["tasks_total"],
-            "checks_passed": summary["checks_passed"],
-            "checks_total": summary["checks_total"],
-            "total_tokens": summary["total_tokens"],
-            "total_shm_slabs": summary["total_shm_slabs"],
-            "total_latency_ms": summary["total_latency_ms"],
-            "json_path": summary["json_path"],
-            "html_path": summary["html_path"],
-        },
-        ensure_ascii=False,
-    ).replace("'", "''")
-    sql = (
-        "DELETE FROM active_vault WHERE key_name = 'EINSOF_MVM_LAB_LATEST_RUN'; "
-        "INSERT INTO active_vault (category, key_name, value) "
-        f"VALUES ('benchmarks', 'EINSOF_MVM_LAB_LATEST_RUN', '{payload}');"
-    )
-    proc = subprocess.run(
-        ["psql", "-U", "postgres", "-d", "polydim_active_db", "-c", sql],
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
-    return proc.returncode == 0
+    payload_obj = {
+        "timestamp": summary["timestamp"],
+        "endpoint": summary["endpoint"],
+        "tasks_passed": summary["tasks_passed"],
+        "tasks_total": summary["tasks_total"],
+        "checks_passed": summary["checks_passed"],
+        "checks_total": summary["checks_total"],
+        "total_tokens": summary["total_tokens"],
+        "total_shm_slabs": summary["total_shm_slabs"],
+        "total_latency_ms": summary["total_latency_ms"],
+        "json_path": summary["json_path"],
+        "html_path": summary["html_path"],
+    }
+    payload_json = json.dumps(payload_obj, ensure_ascii=False)
+    try:
+        import psycopg  # type: ignore
+        with psycopg.connect("dbname=polydim_active_db user=postgres host=127.0.0.1 port=5432", connect_timeout=5) as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM active_vault WHERE key_name = %s;", ("EINSOF_MVM_LAB_LATEST_RUN",))
+                cur.execute(
+                    "INSERT INTO active_vault (category, key_name, value) VALUES (%s, %s, %s);",
+                    ("benchmarks", "EINSOF_MVM_LAB_LATEST_RUN", payload_json),
+                )
+            conn.commit()
+        return True
+    except ImportError:
+        sql = (
+            "DELETE FROM active_vault WHERE key_name = 'EINSOF_MVM_LAB_LATEST_RUN';\n"
+            "INSERT INTO active_vault (category, key_name, value) "
+            "VALUES ('benchmarks', 'EINSOF_MVM_LAB_LATEST_RUN', :'payload');\n"
+        )
+        proc = subprocess.run(
+            ["psql", "-U", "postgres", "-d", "polydim_active_db", "-v", f"payload={payload_json}"],
+            input=sql,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        return proc.returncode == 0
+    except Exception:
+        return False
 
 
 def main() -> int:

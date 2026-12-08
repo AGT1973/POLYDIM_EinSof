@@ -178,13 +178,37 @@ class CellularSheafRouter:
         d0, w1 = self.build_coboundary_0()
         return d0.T @ w1 @ d0
 
-    def hodge_laplacian_1(self) -> np.ndarray:
-        """Hodge 1-Laplacian L_1 = L_{1,down} + L_{1,up} = delta_0 delta_0^T + delta_1^T delta_1."""
-        d0, _ = self.build_coboundary_0()
+    def hodge_laplacian_1(self, whitened: bool = True) -> np.ndarray:
+        """
+        Hodge 1-Laplacian ponderado por W_1 (con W_0 = I, W_2 = I):
+        - whitened=True (por defecto): forma simétrica blanqueada en coordenadas W_1^{1/2} omega:
+            L_1^{sym} = W_1^{1/2} delta_0 delta_0^T W_1^{1/2} + W_1^{-1/2} delta_1^T delta_1 W_1^{-1/2}
+        - whitened=False: operador W_1-autoadjunto en coordenadas crudas de 1-cocadena:
+            Delta_1 = delta_0 delta_0^T W_1 + W_1^{-1} delta_1^T delta_1
+        Ambas coinciden idénticamente con delta_0 delta_0^T + delta_1^T delta_1 cuando W_1 = I.
+        """
+        d0, w1 = self.build_coboundary_0()
         d1 = self.build_coboundary_1()
-        l1_down = d0 @ d0.T
-        l1_up = (d1.T @ d1) if d1.shape[0] > 0 else np.zeros_like(l1_down)
-        return l1_down + l1_up
+        w_diag = np.diag(w1)
+        if not bool(np.all(np.isfinite(w_diag))) or bool(np.any(w_diag <= 0.0)):
+            raise ValueError("Pesos de arista W_1 deben ser finitos y estrictamente positivos")
+        if whitened:
+            w_sqrt = np.sqrt(w_diag)
+            w_inv_sqrt = 1.0 / w_sqrt
+            d0_w = w_sqrt[:, None] * d0
+            l1_down = d0_w @ d0_w.T
+            if d1.shape[0] > 0:
+                d1_t_w = w_inv_sqrt[:, None] * d1.T
+                l1_up = d1_t_w @ d1_t_w.T
+            else:
+                l1_up = np.zeros_like(l1_down)
+            L1 = l1_down + l1_up
+            return 0.5 * (L1 + L1.T)
+        else:
+            w_inv = 1.0 / w_diag
+            l1_down = (d0 @ d0.T) * w_diag[None, :]
+            l1_up = (w_inv[:, None] * (d1.T @ d1)) if d1.shape[0] > 0 else np.zeros_like(l1_down)
+            return l1_down + l1_up
 
     def cochain_complex_defect(self) -> float:
         """Mide ||delta_1 @ delta_0||_F (debe ser ~0 en haces cohomológicamente compatibles)."""
@@ -218,24 +242,34 @@ class CellularSheafRouter:
             raise ValueError("anchor_alpha debe ser finito >= 0")
 
         L0 = self.laplacian_0()
-        lam_max = float(np.max(np.linalg.eigvalsh(0.5 * (L0 + L0.T)))) + float(anchor_alpha)
+        L0_sym = 0.5 * (L0 + L0.T)
+        evals0, evecs0 = np.linalg.eigh(L0_sym)
+        lam_max_raw = float(np.max(evals0)) if evals0.size > 0 else 0.0
+        lam_max = lam_max_raw + float(anchor_alpha)
         eta = float(step_size) if step_size is not None else (0.9 / max(lam_max, 1.0))
         if lam_max > 0.0 and eta >= 2.0 / lam_max:
             raise ValueError(f"Paso inestable eta={eta:.4g} >= 2/lambda_max={2.0/lam_max:.4g}")
 
-        init_frust = float(x.T @ L0 @ x)
+        init_frust = float(x.T @ L0_sym @ x)
         cur = x.copy()
         for _ in range(steps):
-            grad = L0 @ cur
+            grad = L0_sym @ cur
             if anchor_alpha > 0.0:
                 grad = grad + anchor_alpha * (cur - x)
             cur = cur - eta * grad
-        final_frust = float(max(0.0, float(cur.T @ L0 @ cur)))
-        cur_norm_sq = float(np.dot(cur, cur))
+        final_frust = float(max(0.0, float(cur.T @ L0_sym @ cur)))
         init_norm_sq = max(float(np.dot(x, x)), 1e-12)
-        signal_collapsed = (cur_norm_sq / init_norm_sq) < obstruction_tol
-        rel_frust = final_frust / max(cur_norm_sq, 1e-30)
-        obstructed = signal_collapsed or (rel_frust > obstruction_tol)
+
+        # Prueba espectral exacta de obstrucción cohomológica sobre ker(L_0) (independiente de mezcla lenta)
+        ker_tol = max(1e-10, 1e-11 * max(1.0, lam_max_raw))
+        ker_mask = np.abs(evals0) <= ker_tol
+        if not bool(np.any(ker_mask)):
+            obstructed = True
+        else:
+            U0 = evecs0[:, ker_mask]
+            x_ker = U0 @ (U0.T @ x)
+            ker_energy_ratio = float(np.dot(x_ker, x_ker)) / init_norm_sq
+            obstructed = ker_energy_ratio < obstruction_tol
         return SheafDiffusionResult(
             x_final=cur.reshape(self.num_nodes, self.node_dim),
             initial_frustration=init_frust,
@@ -261,35 +295,51 @@ class CellularSheafRouter:
         if omega.size != expected or not bool(np.all(np.isfinite(omega))):
             raise ValueError(f"1-cocadena inválida: tamaño esperado {expected} finito")
 
-        d0, _ = self.build_coboundary_0()
+        d0, w1 = self.build_coboundary_0()
         d1 = self.build_coboundary_1()
-        L1 = self.hodge_laplacian_1()
+        w_diag = np.diag(w1)
+        w_sqrt = np.sqrt(w_diag)
+        w_inv_sqrt = 1.0 / w_sqrt
 
-        # Componente gradiente: proyección sobre im(delta_0)
-        phi, _, _, _ = np.linalg.lstsq(d0, omega, rcond=None)
-        w_grad = d0 @ phi
+        # Coordenadas blanqueadas bajo métrica W_1: <u, v>_{W_1} = (W_1^{1/2} u)^T (W_1^{1/2} v)
+        omega_w = w_sqrt * omega
+        d0_w = w_sqrt[:, None] * d0
+        L1_sym = self.hodge_laplacian_1(whitened=True)
 
-        # Componente rotacional (curl): proyección sobre im(delta_1^T) del residuo
-        rem_after_grad = omega - w_grad
         if d1.shape[0] > 0:
-            psi, _, _, _ = np.linalg.lstsq(d1.T, rem_after_grad, rcond=None)
-            w_curl = d1.T @ psi
+            d1_t_w = w_inv_sqrt[:, None] * d1.T
+            # Mínimos cuadrados conjuntos sobre [d0_w, d1_t_w] para garantizar que el residuo
+            # armónico pertenezca a ker(L1_sym) = (im(d0_w) + im(d1_t_w))^perp incluso si d1 @ d0 != 0
+            n_c0 = d0_w.shape[1]
+            joint_A = np.hstack([d0_w, d1_t_w])
+            sol, _, _, _ = np.linalg.lstsq(joint_A, omega_w, rcond=None)
+            phi = sol[:n_c0]
+            psi = sol[n_c0:]
+            w_grad_w = d0_w @ phi
+            w_curl_w = d1_t_w @ psi
         else:
-            w_curl = np.zeros_like(omega)
+            phi, _, _, _ = np.linalg.lstsq(d0_w, omega_w, rcond=None)
+            w_grad_w = d0_w @ phi
+            w_curl_w = np.zeros_like(omega_w)
 
+        w_harm_w = omega_w - w_grad_w - w_curl_w
+
+        # Mapear componentes de vuelta a coordenadas crudas de 1-cocadena preservando suma exacta
+        w_grad = w_inv_sqrt * w_grad_w
+        w_curl = w_inv_sqrt * w_curl_w
         w_harm = omega - w_grad - w_curl
 
-        # Verificar ortogonalidad mutua entre los 3 subespacios de Hodge
-        norm_total = max(float(np.linalg.norm(omega)), 1e-12)
+        # Verificar ortogonalidad mutua en métrica W_1 y residuo armónico L_1
+        norm_total_w = max(float(np.linalg.norm(omega_w)), 1e-12)
         ortho_err = max(
-            abs(float(np.dot(w_grad, w_curl))),
-            abs(float(np.dot(w_grad, w_harm))),
-            abs(float(np.dot(w_curl, w_harm))),
-        ) / (norm_total * norm_total)
-        harm_l1_res = float(np.linalg.norm(L1 @ w_harm)) / norm_total
-        harm_ratio = float(np.dot(w_harm, w_harm)) / (norm_total * norm_total)
+            abs(float(np.dot(w_grad_w, w_curl_w))),
+            abs(float(np.dot(w_grad_w, w_harm_w))),
+            abs(float(np.dot(w_curl_w, w_harm_w))),
+        ) / (norm_total_w * norm_total_w)
+        harm_l1_res = float(np.linalg.norm(L1_sym @ w_harm_w)) / norm_total_w
+        harm_ratio = float(np.dot(w_harm_w, w_harm_w)) / (norm_total_w * norm_total_w)
 
-        evals = np.linalg.eigvalsh(0.5 * (L1 + L1.T))
+        evals = np.linalg.eigvalsh(L1_sym)
         betti_1 = int(np.sum(np.abs(evals) <= kernel_tol))
 
         return HodgeDecompositionResult(

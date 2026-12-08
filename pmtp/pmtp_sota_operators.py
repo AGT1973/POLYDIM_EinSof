@@ -4,33 +4,70 @@
 # Autor: Ariel Garcia Traba / POLYDIM-EinsofOS Research Initiative
 # ============================================================================
 
+import math
 import numpy as np
 from typing import Tuple, Dict, Any, Optional
 
 
 def polar_retract_order4_np(X: np.ndarray, steps: int = 5) -> np.ndarray:
     """
-    Retraccion polar exacta sobre la variedad de Stiefel St(k, D):
-    Utiliza pre-escalado de polarizacion y descomposicion polar Newton-Schulz orden 5
-    para garantizar ||Q^T Q - I_k||_inf <= 1e-15 de forma determinista.
+    Retracción polar exacta sobre la variedad de Stiefel St(k, D):
+    Calcula el factor polar más cercano argmin_{Q in St(k,D)} ||Q - X||_F = Q_qr (U_R V_R^T)
+    con pre-escalado anti-overflow/underflow, guarda de rango invariante a escala y pulido
+    de orden 4 para garantizar ||Q^T Q - I_k||_inf <= 1e-15 de forma determinista.
     """
-    X_arr = np.asarray(X, dtype=np.float64)
-    D, k = X_arr.shape
-    Q, R = np.linalg.qr(X_arr, mode="reduced")
-    # Fijar signos de diagonal para unicidad y estabilidad
-    d = np.diag(R)
-    ph = d / np.where(np.abs(d) == 0, 1.0, np.abs(d))
-    Q = Q * ph
-    
-    # 2 pasos de Newton-Schulz orden 5 para pulido a precision maquina
+    raw = np.asarray(X)
+    if raw.dtype.kind not in ("f", "i", "u"):
+        raise ValueError(f"Fail-closed: polar_retract_order4_np requiere dtype numérico real, recibido {raw.dtype}")
+    if raw.ndim != 2:
+        raise ValueError(f"Fail-closed: se esperaba matriz 2D (D, k), recibido shape={raw.shape}")
+    D, k = raw.shape
+    if D < k or k < 1:
+        raise ValueError(f"Fail-closed: dimensiones inválidas para St(k, D): D={D}, k={k}")
+
+    work_eps = float(np.finfo(raw.dtype).eps) if raw.dtype.kind == "f" else float(np.finfo(np.float64).eps)
+    X_arr = np.asarray(raw, dtype=np.float64)
+    if not bool(np.all(np.isfinite(X_arr))):
+        raise ValueError("Fail-closed: entrada con NaN o Inf en polar_retract_order4_np")
+
+    max_abs = float(np.max(np.abs(X_arr)))
+    if max_abs <= 0.0 or not math.isfinite(max_abs):
+        raise ValueError("Fail-closed: matriz nula en polar_retract_order4_np")
+    X_s = X_arr / max_abs
+
+    Q_qr, R = np.linalg.qr(X_s, mode="reduced")
+    try:
+        U_r, s_r, Vt_r = np.linalg.svd(R, full_matrices=False)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError(f"Fail-closed: SVD no convergió en polar_retract_order4_np: {exc}") from exc
+
+    if s_r.size == 0 or not bool(np.all(np.isfinite(s_r))) or float(s_r[0]) <= 0.0:
+        raise ValueError("Fail-closed: valores singulares degenerados en polar_retract_order4_np")
+
+    # Usar eps64 para la guarda de rango numérica en FP64 (evitando fabricar identidad en matrices singulares)
+    eps64 = float(np.finfo(np.float64).eps)
+    rank_floor = max(D, k) * max(eps64, work_eps * 1e-6) * float(s_r[0])
+    if float(s_r[-1]) <= rank_floor:
+        raise ValueError(
+            f"Fail-closed: pérdida de rango en polar_retract_order4_np "
+            f"(sigma_min={float(s_r[-1]) * max_abs:.3e}, sigma_max={float(s_r[0]) * max_abs:.3e})"
+        )
+
+    Q = Q_qr @ (U_r @ Vt_r)
     I_k = np.eye(k, dtype=np.float64)
-    for _ in range(steps):
+    for _ in range(max(1, int(steps))):
         G = Q.T @ Q
-        E = G - I_k
-        if np.max(np.abs(E)) <= 1e-15:
+        E = 0.5 * (G + G.T) - I_k
+        if float(np.max(np.abs(E))) <= 1e-15:
             break
         E2 = E @ E
         Q = Q @ (I_k - 0.5 * E + 0.375 * E2 - 0.3125 * (E2 @ E))
+
+    if not bool(np.all(np.isfinite(Q))):
+        raise ValueError("Fail-closed: factor polar no finito tras pulido")
+    final_def = float(np.max(np.abs((Q.T @ Q) - I_k)))
+    if not math.isfinite(final_def) or final_def > 1e-12:
+        raise ValueError(f"Fail-closed: defecto Stiefel excedido tras retracción polar ({final_def:.3e})")
     return Q
 
 
@@ -43,26 +80,43 @@ class PmtpEmoSteerStiefel:
       W_steered = Retract_Stiefel(W_base + Delta_W)
     """
     def __init__(self, d_model: int, n_bases: int = 8):
-        self.d_model = d_model
-        self.n_bases = n_bases
+        if isinstance(d_model, bool) or isinstance(n_bases, bool) or d_model < 1 or n_bases < 1 or n_bases >= d_model:
+            raise ValueError(f"Se requiere 1 <= n_bases < d_model, recibido d_model={d_model}, n_bases={n_bases}")
+        self.d_model = int(d_model)
+        self.n_bases = int(n_bases)
         rng = np.random.default_rng(42)
-        raw = rng.standard_normal((d_model, n_bases), dtype=np.float64)
+        raw = rng.standard_normal((self.d_model, self.n_bases), dtype=np.float64)
         self.V_base = polar_retract_order4_np(raw, steps=3)
 
     def steer_matrix(self, W: np.ndarray, steer_vec: np.ndarray, alpha: float = 0.1) -> Dict[str, Any]:
+        if not math.isfinite(float(alpha)):
+            raise ValueError(f"Fail-closed: alpha no finito en steer_matrix: {alpha}")
         W_arr = np.asarray(W, dtype=np.float64)
+        if W_arr.ndim != 2 or W_arr.shape[0] != self.d_model or W_arr.shape[0] < W_arr.shape[1] or W_arr.shape[1] < 1:
+            raise ValueError(f"Forma inválida W={W_arr.shape} para d_model={self.d_model}")
+        if not bool(np.all(np.isfinite(W_arr))):
+            raise ValueError("Fail-closed: W contiene NaN o Inf")
         D, k = W_arr.shape
-        v_s = np.asarray(steer_vec, dtype=np.float64).reshape(-1, 1)
-        v_s = v_s / (np.linalg.norm(v_s) + 1e-15)
 
-        # Proyeccion al espacio nulo de V_base
-        v_proj = self.V_base @ (self.V_base.T @ v_s)
-        v_null = v_s - v_proj
-        v_null = v_null / (np.linalg.norm(v_null) + 1e-15)
+        v_s = np.asarray(steer_vec, dtype=np.float64).reshape(-1, 1)
+        if v_s.shape[0] != D or not bool(np.all(np.isfinite(v_s))):
+            raise ValueError(f"Fail-closed: steer_vec inválido de forma {v_s.shape}")
+        vs_norm = float(np.linalg.norm(v_s))
+        if vs_norm <= 1e-15:
+            raise ValueError("Fail-closed: steer_vec nulo en steer_matrix")
+        v_s = v_s / vs_norm
+
+        # Proyeccion al espacio nulo de V_base (dos pasadas para ortogonalidad numérica estricta)
+        v_null = v_s - self.V_base @ (self.V_base.T @ v_s)
+        v_null = v_null - self.V_base @ (self.V_base.T @ v_null)
+        v_null_norm = float(np.linalg.norm(v_null))
+        if v_null_norm <= 1e-12:
+            raise ValueError("Fail-closed: steer_vec colineal con span(V_base), residuo nulo")
+        v_null = v_null / v_null_norm
 
         # Perturbacion compatible con W: (D, 1) @ (1, k) -> (D, k)
         u_target = np.ones((1, k), dtype=np.float64) / np.sqrt(k)
-        Delta_W = alpha * (v_null @ u_target)
+        Delta_W = float(alpha) * (v_null @ u_target)
         W_cand = W_arr + Delta_W
 
         # Retraccion polar a Stiefel St(k, D)
@@ -83,7 +137,9 @@ class PmtpTpsoGeodesicDispersion:
     Optimizador Geodesico de Diversidad Semantica (TPSO en S^{D-1}).
     """
     def __init__(self, d_latent: int):
-        self.d_latent = d_latent
+        if isinstance(d_latent, bool) or d_latent < 2:
+            raise ValueError(f"d_latent debe ser >= 2, recibido {d_latent}")
+        self.d_latent = int(d_latent)
 
     def disperse_embeddings(
         self,
@@ -91,41 +147,52 @@ class PmtpTpsoGeodesicDispersion:
         lambda_repel: float = 0.05,
         steps: int = 5
     ) -> Dict[str, Any]:
+        if not math.isfinite(float(lambda_repel)) or steps < 0:
+            raise ValueError("Parámetros inválidos en disperse_embeddings")
         U = np.asarray(embeddings, dtype=np.float64).copy()
-        norms = np.linalg.norm(U, axis=1, keepdims=True) + 1e-15
-        U = U / norms
-        N, D = U.shape
+        if U.ndim != 2 or U.shape[0] < 2 or U.shape[1] != self.d_latent:
+            raise ValueError(f"Se esperaba matriz (N>=2, {self.d_latent}), recibido {U.shape}")
+        if not bool(np.all(np.isfinite(U))):
+            raise ValueError("Fail-closed: embeddings contiene NaN o Inf")
 
-        def get_min_dist(X):
+        norms = np.linalg.norm(U, axis=1, keepdims=True)
+        if float(np.min(norms)) <= 1e-15:
+            raise ValueError("Fail-closed: fila nula en embeddings no proyectable a S^{D-1}")
+        U = U / norms
+        N, _ = U.shape
+
+        def get_min_dist(X: np.ndarray) -> float:
             cos_sim = np.clip(X @ X.T, -1.0, 1.0)
             np.fill_diagonal(cos_sim, -1.0)
             return float(np.arccos(np.max(cos_sim)))
 
         init_min_dist = get_min_dist(U)
 
-        for _ in range(steps):
+        for _ in range(int(steps)):
             cos_matrix = U @ U.T
-            grad = np.zeros_like(U)
-            for i in range(N):
-                for j in range(N):
-                    if i != j:
-                        sim = cos_matrix[i, j]
-                        if sim > 0.1:
-                            tangent = U[j] - sim * U[i]
-                            grad[i] -= lambda_repel * tangent
+            np.fill_diagonal(cos_matrix, -1.0)
+            mask = (cos_matrix > 0.1).astype(np.float64)
+            # Vectorizado: sum_{j != i, sim > 0.1} (U[j] - sim_{ij} U[i])
+            weighted_neighbors = mask @ U
+            weighted_self = np.sum(mask * cos_matrix, axis=1, keepdims=True) * U
+            grad = -float(lambda_repel) * (weighted_neighbors - weighted_self)
             U = U + grad
-            U = U / (np.linalg.norm(U, axis=1, keepdims=True) + 1e-15)
+            row_norms = np.linalg.norm(U, axis=1, keepdims=True)
+            if float(np.min(row_norms)) <= 1e-15 or not bool(np.all(np.isfinite(row_norms))):
+                raise ValueError("Fail-closed: colapso de norma durante dispersión TPSO")
+            U = U / row_norms
 
         final_min_dist = get_min_dist(U)
         gain_pct = round(((final_min_dist - init_min_dist) / max(init_min_dist, 1e-6)) * 100.0, 2)
+        sphere_err = float(np.max(np.abs(np.linalg.norm(U, axis=1) - 1.0)))
 
         return {
             "dispersed_embeddings": U,
             "initial_min_geodesic_dist": init_min_dist,
             "final_min_geodesic_dist": final_min_dist,
             "diversity_gain_pct": gain_pct,
-            "unit_sphere_error": float(np.max(np.abs(np.linalg.norm(U, axis=1) - 1.0))),
-            "status": "TPSO_DISPERSION_SUCCESS"
+            "unit_sphere_error": sphere_err,
+            "status": "TPSO_DISPERSION_SUCCESS" if sphere_err <= 1e-13 else "TPSO_WARN"
         }
 
 

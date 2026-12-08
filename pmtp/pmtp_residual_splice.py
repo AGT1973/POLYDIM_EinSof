@@ -31,9 +31,12 @@ except ImportError:
 
 def neumaier_sum(values):
     """Suma compensada de Neumaier con precisión de máquina (error <= 1 ULP)."""
+    arr = np.asarray(list(values) if not isinstance(values, np.ndarray) else values, dtype=np.float64).ravel()
+    if not bool(np.all(np.isfinite(arr))):
+        raise ValueError("Non-finite values rejected in neumaier_sum")
     s = 0.0
     c = 0.0
-    for v in values:
+    for v in arr:
         t = s + v
         if abs(s) >= abs(v):
             c += (s - t) + v
@@ -45,14 +48,25 @@ def neumaier_sum(values):
 
 def stiefel_polar_retraction_order4(W: np.ndarray) -> np.ndarray:
     """
-    Retracción polar de orden 4 en la variedad de Stiefel St(k, D):
-    W_proj = W * (W^T W)^{-1/2} garantizando ||W^T W - I||_F <= 1e-15 en fp64.
+    Factor polar exacto vía SVD sobre la variedad de Stiefel St(k, D) (alias retrocompatible):
+    W_proj = U V^T de W = U Sigma V^T, con validación fail-closed de finitud, forma 2D y rango relativo.
     """
-    W_f64 = np.asarray(W, dtype=np.float64)
-    U, S, Vt = np.linalg.svd(W_f64, full_matrices=False)
+    W_raw = np.asarray(W)
+    if W_raw.ndim != 2 or W_raw.size == 0:
+        raise ValueError(f"Se requiere matriz 2D no vacía en stiefel_polar_retraction_order4, recibido {W_raw.shape}")
+    W_f64 = W_raw.astype(np.float64, copy=False)
+    if not bool(np.all(np.isfinite(W_f64))):
+        raise ValueError("Matriz con NaN/Inf rechazada en stiefel_polar_retraction_order4")
+    try:
+        U, S, Vt = np.linalg.svd(W_f64, full_matrices=False)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError(f"SVD no convergió en stiefel_polar_retraction_order4: {exc}") from exc
+    rel_tol = max(W_f64.shape) * np.finfo(np.float64).eps * float(S[0])
+    if float(S[0]) <= 0.0 or float(S[-1]) <= rel_tol:
+        raise ValueError(f"Matriz de rango deficiente rechazada (sigma_min={float(S[-1]):.3e}, sigma_max={float(S[0]):.3e})")
     W_retracted = U @ Vt
-    if W.dtype == np.float32:
-        return W_retracted.astype(np.float32)
+    if np.issubdtype(W_raw.dtype, np.floating) and W_raw.dtype != np.float64:
+        return W_retracted.astype(W_raw.dtype)
     return W_retracted
 
 
@@ -63,8 +77,7 @@ def orthogonal_procrustes_alignment(
     """
     Cálculo analítico exacto de Procrustes Ortogonal (Schönemann 1966, Higham 1989):
     W* = argmin_{W in St(D_out, D_in)} ||X W - Y||_F^2
-    Dado por SVD de la matriz de covarianza cruzada M = X^T Y = U Sigma V^T:
-    W* = U V^T
+    Dado por SVD de la matriz de covarianza cruzada M = X^T Y = U Sigma V^T: W* = U V^T.
     Retorna: (W_opt, residual_frobenius, defect_frobenius).
     """
     X_f64 = np.asarray(X, dtype=np.float64)
@@ -73,15 +86,24 @@ def orthogonal_procrustes_alignment(
         X_f64 = X_f64.reshape(-1, X_f64.shape[-1])
     if Y_f64.ndim > 2:
         Y_f64 = Y_f64.reshape(-1, Y_f64.shape[-1])
-    
+    if X_f64.ndim != 2 or Y_f64.ndim != 2 or X_f64.size == 0 or Y_f64.size == 0:
+        raise ValueError(f"Entradas inválidas o vacías en Procrustes: X={X_f64.shape}, Y={Y_f64.shape}")
+    if not (bool(np.all(np.isfinite(X_f64))) and bool(np.all(np.isfinite(Y_f64)))):
+        raise ValueError("Entradas NaN/Inf rechazadas en orthogonal_procrustes_alignment")
+
     N, D_in = X_f64.shape
     N2, D_out = Y_f64.shape
     if N != N2:
         raise ValueError(f"Incompatibilidad de muestras para Procrustes: X tiene {N}, Y tiene {N2}")
-    
+
     # Matriz de covarianza cruzada M in R^(D_in x D_out)
     M = X_f64.T @ Y_f64
-    U, s, Vt = np.linalg.svd(M, full_matrices=False)
+    if not bool(np.all(np.isfinite(M))):
+        raise ValueError("Overflow al formar covarianza cruzada X^T Y en Procrustes")
+    try:
+        U, s, Vt = np.linalg.svd(M, full_matrices=False)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError(f"SVD falló en orthogonal_procrustes_alignment: {exc}") from exc
     W_opt = U @ Vt  # Shape: (D_in, D_out)
     
     # Defecto de isometría sobre Stiefel
@@ -168,15 +190,24 @@ if _TORCH_AVAILABLE:
             else:
                 Y = np.asarray(target_activations, dtype=np.float64)
                 
-            W_opt, residual, defect = orthogonal_procrustes_alignment(X, Y)
-            
-            # En PyTorch nn.Linear: out = in @ weight.T, por lo tanto weight = W_opt.T
-            self.proj.weight.data = torch.from_numpy(W_opt.T.astype(np.float32))
+            W_opt, residual, defect_fp64 = orthogonal_procrustes_alignment(X, Y)
+            if W_opt.shape != (self.d_hidden, self.d_embed):
+                raise ValueError(
+                    f"Dimensiones Procrustes {W_opt.shape} incompatibles con proyector ({self.d_hidden}, {self.d_embed})"
+                )
+
+            # En PyTorch nn.Linear: out = in @ weight.T => weight = W_opt.T (preservando device y dtype del módulo)
+            with torch.no_grad():
+                self.proj.weight.copy_(
+                    torch.as_tensor(W_opt.T, device=self.proj.weight.device, dtype=self.proj.weight.dtype)
+                )
             self.is_calibrated = True
             self.calibration_residual = residual
-            self.calibration_defect = defect
+            self.calibration_defect_fp64 = defect_fp64
+            self.calibration_defect_deployed = self.stiefel_defect()
+            self.calibration_defect = self.calibration_defect_deployed
             self.calibration_samples = (X.shape[0] if X.ndim == 2 else X.shape[0] * X.shape[1])
-            return residual, defect
+            return residual, defect_fp64
 
         def apply_rope_phase_compensation(self, x: torch.Tensor, seq_offset: int = 0) -> torch.Tensor:
             """
@@ -227,9 +258,11 @@ if _TORCH_AVAILABLE:
             return normed
 
         def stiefel_defect(self) -> float:
-            """Calcula el defecto de isometría ||W W^T - I||_F."""
-            W = self.proj.weight.data.detach().cpu().numpy()
-            return float(np.linalg.norm(W @ W.T - np.eye(self.d_embed), ord='fro'))
+            """Calcula el defecto real del peso desplegado promovido a FP64 (soporta d_embed <= d_hidden y d_embed > d_hidden)."""
+            W = self.proj.weight.detach().cpu().to(torch.float64).numpy()  # (d_embed, d_hidden)
+            if self.d_embed <= self.d_hidden:
+                return float(np.linalg.norm(W @ W.T - np.eye(self.d_embed, dtype=np.float64), ord='fro'))
+            return float(np.linalg.norm(W.T @ W - np.eye(self.d_hidden, dtype=np.float64), ord='fro'))
 
 
     class ResidualStreamSpliceHook:
@@ -309,14 +342,24 @@ if _TORCH_AVAILABLE:
         def forward(self, hidden_states: torch.Tensor, attention_mask: Optional[torch.Tensor] = None) -> torch.Tensor:
             """
             hidden_states: [batch, seq_len, hidden_dim]
-            Retorna: [batch, 1, hidden_dim] o secuencia filtrada.
+            Retorna: [batch, 1, hidden_dim] o secuencia filtrada (compatible con left-padding y right-padding).
             """
+            if hidden_states.ndim != 3 or hidden_states.shape[1] < 1:
+                raise ValueError(f"hidden_states debe ser 3D con seq_len >= 1, recibido {tuple(hidden_states.shape)}")
             if self.mode == "last_token":
                 if attention_mask is not None:
-                    last_indices = attention_mask.sum(dim=1) - 1
-                    batch_size = hidden_states.shape[0]
-                    selected = torch.stack([hidden_states[b, last_indices[b], :] for b in range(batch_size)])
-                    return selected.unsqueeze(1)
+                    if attention_mask.shape != hidden_states.shape[:2]:
+                        raise ValueError(
+                            f"attention_mask shape {tuple(attention_mask.shape)} != {tuple(hidden_states.shape[:2])}"
+                        )
+                    valid = attention_mask.to(device=hidden_states.device) > 0
+                    if not bool(torch.all(valid.any(dim=1))):
+                        raise ValueError("Fail-closed: fila completamente vacía (all-zero) en attention_mask")
+                    seq_len = hidden_states.shape[1]
+                    pos = torch.arange(1, seq_len + 1, device=hidden_states.device, dtype=torch.long)
+                    last_indices = (valid.to(torch.long) * pos.unsqueeze(0)).amax(dim=1) - 1
+                    batch_idx = torch.arange(hidden_states.shape[0], device=hidden_states.device)
+                    return hidden_states[batch_idx, last_indices, :].unsqueeze(1)
                 return hidden_states[:, -1:, :]
             elif self.mode == "preserve_sequence":
                 return hidden_states
