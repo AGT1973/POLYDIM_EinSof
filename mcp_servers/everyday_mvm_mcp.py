@@ -68,7 +68,7 @@ MAX_JSON_NODES = 4096
 MAX_ACTIVE_SLABS = 48
 
 _SESSION_SECRET = secrets.token_bytes(32)
-_SESSION_SHM_NONCE = secrets.token_hex(6)
+_SESSION_SHM_NONCE = secrets.token_hex(3)
 _SWARM: Optional[EverydayMvmSwarm] = None
 _DUCK_VM: Optional[MathesisDuckVM] = None
 _SLAB_METADATA: "OrderedDict[int, Dict[str, Any]]" = OrderedDict()
@@ -77,7 +77,8 @@ _SLAB_METADATA: "OrderedDict[int, Dict[str, Any]]" = OrderedDict()
 def _get_swarm() -> EverydayMvmSwarm:
     global _SWARM
     if _SWARM is None:
-        _SWARM = EverydayMvmSwarm(shm_prefix=f"mcp_mvm_{os.getpid()}_{_SESSION_SHM_NONCE}")
+        # macOS POSIX shm_open caps total name length at 31 bytes (leading '/' + prefix + 14B suffix)
+        _SWARM = EverydayMvmSwarm(shm_prefix=f"mvm_{_SESSION_SHM_NONCE}")
     return _SWARM
 
 

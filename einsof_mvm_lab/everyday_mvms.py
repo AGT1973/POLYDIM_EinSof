@@ -334,7 +334,10 @@ class EverydayMvmSwarm:
     and native compiled Mathesis (.mth) binaries.
     """
 
-    def __init__(self, shm_prefix: str = "everyday_mvm_bus") -> None:
+    def __init__(self, shm_prefix: str = "mvm_bus") -> None:
+        # POSIX shm_open en macOS limita el nombre a 31 bytes ('/' + prefix + '_8hex_4d')
+        if len(shm_prefix) > 10:
+            shm_prefix = "m_" + hashlib.blake2s(shm_prefix.encode("utf-8"), digest_size=4).hexdigest()
         self.specs: Dict[str, MvmSpec] = {s.mvm_id: s for s in EVERYDAY_MVM_SPECS}
         self.gate = PmtpAdmissibilityGate(stiefel_tol=1e-12, grassmann_tol=1e-6, basis_cosine_min=0.99)
         self.bus = PmtpShmBus(prefix=shm_prefix, max_slabs=64, max_dim=32768)

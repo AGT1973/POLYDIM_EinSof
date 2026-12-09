@@ -31,7 +31,7 @@ from everyday_mvms import (  # noqa: E402
 
 
 def test_all_10_everyday_mvms_individually():
-    swarm = EverydayMvmSwarm(shm_prefix="test_10_mvms_indiv")
+    swarm = EverydayMvmSwarm(shm_prefix="t_indiv")
     try:
         assert len(EVERYDAY_MVM_SPECS) == 10
         for spec in EVERYDAY_MVM_SPECS:
@@ -51,7 +51,7 @@ def test_all_10_everyday_mvms_individually():
 
 
 def test_10_mvm_zero_token_chain_end_to_end():
-    swarm = EverydayMvmSwarm(shm_prefix="test_10_mvms_chain")
+    swarm = EverydayMvmSwarm(shm_prefix="t_chain")
     try:
         receipts = swarm.run_10_mvm_zero_token_chain(initial_class_idx=1)
         assert len(receipts) == 10
@@ -65,7 +65,7 @@ def test_10_mvm_zero_token_chain_end_to_end():
 
 
 def test_control_x_falsification_and_gauge_rejection():
-    swarm = EverydayMvmSwarm(shm_prefix="test_10_mvms_ctrlx")
+    swarm = EverydayMvmSwarm(shm_prefix="t_ctrlx")
     try:
         spec = EVERYDAY_MVM_SPECS[0]
         vec = swarm.encode_edge_for_intent(spec.mvm_id, 0)
@@ -86,7 +86,7 @@ def test_control_x_falsification_and_gauge_rejection():
 
 
 def test_redteam_adversarial_hostile_inputs_and_zero_text_lock():
-    swarm = EverydayMvmSwarm(shm_prefix="test_10_mvms_redteam")
+    swarm = EverydayMvmSwarm(shm_prefix="t_red")
     try:
         # 1. Zero-text 1D leak rejections
         for hostile_1d in (
