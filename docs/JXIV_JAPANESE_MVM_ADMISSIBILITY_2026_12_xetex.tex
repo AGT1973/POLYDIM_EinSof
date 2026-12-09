@@ -1,13 +1,18 @@
 \documentclass[a4paper,11pt]{article}
 \usepackage{xeCJK}
 \setCJKmainfont{Yu Gothic}
-\renewcommand{\abstractname}{要旨}
+\setCJKmonofont{MS Gothic}
+\renewcommand{\abstractname}{要旨（Abstract）}
+\renewcommand{\refname}{参考文献（References）}
+\renewcommand{\figurename}{図}
+\renewcommand{\tablename}{表}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{graphicx}
 \usepackage{hyperref}
 \usepackage{geometry}
-\geometry{margin=22mm}
+\geometry{margin=20mm}
 
 \newtheorem{theorem}{定理}
 \newtheorem{proposition}{命題}
@@ -16,59 +21,118 @@
 \newtheorem{example}{例}
 
 \title{\textbf{分散微小ベクトル通信における三段階許容性判定：\\$\mathrm{St}(k,D)$ 幾何制約・ゲージ自由度・ゼロコピー共有記憶の統合枠組み}\\
-{\large Three-Level Admissibility Gating in Distributed Micro-Vector Communication: Unifying $\mathrm{St}(k,D)$ Geometry, Gauge Resolution, and Zero-Copy Shared Memory}}
+{\large Three-Level Admissibility Gating in Distributed Micro-Vector Communication:\\Unifying $\mathrm{St}(k,D)$ Geometry, Gauge Resolution, and Zero-Copy Shared Memory}}
 
 \author{
   Ariel H.\ Garc\'ia Traba\\
   EinsofOS Independent Research / POLYDIM Research Initiative（アルゼンチン）\\
   Corresponding Author: \texttt{polydim.einsof@gmail.com} \quad ORCID: \texttt{0009-0001-2787-6067}
 }
-\date{2026年12月8日}
+\date{2026年12月8日（未発表原著プレプリント / Unpublished Original Manuscript）}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-分散小規模ベクトルモデル群（Micro-Vector Models; MVM）間で潜在表現を直接受け渡す際、送信側の数値計算や多様体制約が成立しても、受信側の意味解釈が自動的に保たれるとは限らない。本稿は、中間表現の構文・有限値妥当性（Gate 1）、Stiefel 多様体 $\mathrm{St}(k,D)$ 上の直交等長性（Gate 2）、および受信側の意味保存（Gate 3）を独立の述語として分離する三段階許容性判定（Three-Level Admissibility Gate）を定式化する。具体的には、(i) $\mathrm{St}(1,2)$ 回転および $O(k)$ ゲージ自由度による具体的な数値反例と形式的証明により $\mathrm{Gate\ 1} \land \mathrm{Gate\ 2} \not\Rightarrow \mathrm{Gate\ 3}$ を示し、(ii) 正規符号固定（\texttt{basis\_fixed}）と Grassmann 商空間 $\mathrm{Gr}(k,D)=\mathrm{St}(k,D)/O(k)$（\texttt{grassmann\_quotient}）によるゲージ不変性の証明を与え、(iii) 尺度分離型リーマン最適化、定数サイズ $O(1)$ ネイティブ機械語ループコンパイル、および決定論的テキストフォールバックを備えた共有メモリ通信バスを統合する。さらに、同一モデル間 KV キャッシュ転送（受信トークン $-76\% \sim -81\%$、遅延 $-55\%$）、FP32 学習済みトリガトークン制御（精度 $16.7\% \to 46.7\%$）、ネイティブ $O(1)$ ループ実行（バイナリ $<16\,\mathrm{KB}$）、および未整列異種モデル間転送における負の実測境界（$-41.7\,\mathrm{pts}$）を対称的に報告し、本枠組みの有効範囲と限界を明確化する。
+分散小規模ベクトルモデル群（Micro-Vector Models; MVM）間で潜在表現を直接受け渡す際、送信側の数値計算や多様体制約が成立しても、受信側の意味解釈が自動的に保たれるとは限らない。本稿（他誌および他プレプリントサーバにおいて未発表）は、中間表現の構文・有限値妥当性（Gate~1）、Stiefel多様体 $\mathrm{St}(k,D)$ 上の直交等長性（Gate~2、成分最大値ノルム $\|R(X)^\top R(X)-I_k\|_\infty \le \varepsilon_{\mathrm{St}}$）、および受信側の意味保存（Gate~3）を独立の述語として分離する三段階許容性判定を定式化する。具体的には、(i)~$\mathrm{St}(1,2)$ 回転および $O(k)$ ゲージ自由度による具体的な数値反例と形式的証明により $\mathrm{Gate~1} \land \mathrm{Gate~2} \not\Rightarrow \mathrm{Gate~3}$ を示し、(ii)~正規符号固定（\texttt{basis\_fixed}）と Grassmann商空間 $\mathrm{Gr}(k,D)=\mathrm{St}(k,D)/O(k)$（\texttt{grassmann\_quotient}）によるゲージ解消と適用限界を明示し、(iii)~尺度分離型リーマン最適化、定数サイズ $O(1)$ ネイティブ機械語ループコンパイル、および失敗時に安全側へ退避する決定論的 UTF-8 テキストフォールバックを備えた共有メモリ通信バスを統合する。中立的なローカル IPC 評価（$D=4096$, FP64, $n=200$）では、認証・排他制御付きの共有メモリ実装（\texttt{pmtp\_shm\_mac\_seqlock}）が中央値 $169.30\,\mu\mathrm{s}$（実効往復帯域 $0.3871\,\mathrm{GB/s}$）を示し、\texttt{json\_tcp\_loopback}（$9{,}438.05\,\mu\mathrm{s}$）比で $55.7\times$ 高速である一方、非認証 \texttt{raw\_shm}（$14.50\,\mu\mathrm{s}$）および \texttt{pickle}（$66.85\,\mu\mathrm{s}$）に対しては SipHash-2-4 と seqlock の検査オーバーヘッドが伴うことを明示する。また Tesla T4 GPU 上では、同一モデル間 KV 転送のトークン削減（$-76\%\sim -81\%$）と未整列異種モデル間 BF16 直接注入の崩壊（$36.7\%$ vs.\ テキスト $78.3\%$）を対称的に報告し、さらにオープンウェイト再現性（Hugging Face / Ollama 標準 GGUF 形式、\texttt{trust\_remote\_code=False}）を提示する。なお、補論で報告する IBM Quantum Heron r2（156Q）上の実験は量子回路側の誤差緩和・カーネル検証を行う独立した補助実験であり、古典共有メモリ IPC の性能や正当性を証明するものではない（主張境界 C-06）。
 \end{abstract}
 
-\noindent\textbf{キーワード：} 分散推論、微小ベクトル通信、スティーフェル多様体、グラスマン多様体、ゲージ自由度、意味保存
+\noindent\textbf{キーワード：} 分散推論、微小ベクトル通信、三段階許容性判定、スティーフェル多様体、グラスマン多様体、ゼロコピー共有メモリ、再現性
 
-\section{序論}
-大規模言語モデルや分散小規模ベクトルモデル群（0.5B--1.5B 級 MVM）による協調推論において、エージェント間の状態受け渡しを一次元自然言語テキストに直列化する従来手法は、離散トークン化による情報損失（Shannon のデータ処理不等式~\cite{shannon1948,cover2006elements}）と高い推論遅延・トークンコストを伴う。Transformer アーキテクチャ~\cite{vaswani2017attention,radford2019language} の普及以降、エージェント間通信の帯域を拡張する試みとして、KV キャッシュや隠れ状態を直接転送する連続潜在推論が注目されている~\cite{hao2024coconut,latentmas2024}。
+\section{序論および先行研究との位置づけ}
+\label{sec:intro}
+
+大規模言語モデルや分散小規模ベクトルモデル群（0.5B--9B 級 MVM）による協調推論において、実用上最も本質的な問いは次の一点にある。\textbf{「受信側モデルは、送信側モデルが生成した潜在表現・KV 状態をテキストへ再直列化せず直接再利用してよいのか、それとも安全のためテキスト通信へ退避すべきか？」}
+
+従来のようにエージェント間の状態受け渡しを一次元自然言語テキストへ直列化する手法は、離散トークン化による情報損失（Shannon のデータ処理不等式~\cite{shannon1948,cover2006elements}）と高い推論遅延を伴う~\cite{vaswani2017attention,radford2019language}。これを克服するため、KV キャッシュや隠れ状態を直接転送・融合する連続潜在推論（Coconut~\cite{hao2024coconut}、Pause Tokens~\cite{goyal2024pause}、LatentMAS~\cite{latentmas2024}、Cache-to-Cache (C2C)~\cite{fu2025c2c}、および KV 圧縮の StreamingLLM~\cite{xiao2024streamingllm}・H2O~\cite{zhang2023h2o}）が提案されてきた。
 
 しかし、幾何学的な直交制約や数値的な有限値制約を満たした潜在表現であっても、受信側モデルの復号空間と基底が整合していなければ、受信精度は著しく劣化する。この「構文的・幾何学的妥当性」と「意味的整合性」の乖離を体系的に遮断し、不整合時には決定論的にテキスト通信へフォールバックする理論的・実装的枠組みが不可欠である。
 
-本稿は、英語既報~\cite{garcia2026zenodo} で導入された多極多様体計算基盤を基礎としつつ、その未発表拡張として以下を新規に定式化・実証する。
-\begin{enumerate}
-    \item 三段階許容性判定（Gate 1 / Gate 2 / Gate 3）の形式定義と、非含意定理（$\mathrm{Gate\ 1} \land \mathrm{Gate\ 2} \not\Rightarrow \mathrm{Gate\ 3}$）の証明および具体反例。
-    \item $O(k)$ ゲージ自由度を解消する 2 種のモード（正規符号固定と Grassmann 商空間距離）の厳密な不変性証明。
-    \item 尺度分離型リーマン最適化と $O(1)$ コードサイズ・ネイティブループコンパイルの理論保証。
-    \item Tesla T4 GPU および x86\_64 CPU 上での正・負両面の対称的実証評価。
-\end{enumerate}
-
-\section{関連研究と位置づけ（Related Work）}
+\subsection{先行研究との比較位置づけ（Related Work Positioning）}
 \label{sec:related_work}
 
-\subsection{情報理論的ボトルネックと潜在空間推論}
-離散トークン列への射影はマルコフ連鎖 $Z \to T \to \hat{Z}$ を形成し、データ処理不等式 $I(Z;\hat{Z}) \le I(Z;T) \le H(T)$ により相互情報量が上限付けられる~\cite{shannon1948,cover2006elements}。近年、自己回帰的な言語生成を介さず連続隠れ状態で多段階推論を行う Coconut~\cite{hao2024coconut}、一時停止トークンにより潜在計算余地を広げる研究~\cite{goyal2024pause}、複数エージェント間で潜在表現を共有する LatentMAS~\cite{latentmas2024}、およびモデル間で KV キャッシュを融合する Cache-to-Cache（C2C）~\cite{fu2025c2c} が提案されている。また、長文脈における KV キャッシュ圧縮として StreamingLLM~\cite{xiao2024streamingllm} や H2O~\cite{zhang2023h2o} が知られている。
+本稿は、著者による英語技術報告~\cite{garcia2026zenodo,garcia2026hal} で構築された多極多様体計算基盤を背景としつつ、\textbf{未発表の独自貢献}として (1)~三段階許容性判定と非含意定理の証明、(2)~$O(k)$ ゲージ自由度解消モードの厳密化、(3)~尺度分離型リーマン最適化と $O(1)$ ネイティブループコンパイル、(4)~中立的 IPC・T4・オープンウェイト再現性および独立 QPU 検証の対称的境界を提示する。表~\ref{tab:prior_art} に先行研究との技術的差異を整理する。
 
-これら既存研究が「モデル間の表現空間が事前に整合していること」を暗黙に仮定するのに対し、本研究は**異種・未整列モデル間での無条件注入による崩壊を許容性ゲートで事前遮断し、整合保証がある場合にのみゼロコピー転送を許可する**点で明確に異なる。
+\begin{table}[htbp]
+\centering
+\caption{先行研究との技術的比較位置づけ（Comparison with Prior Art）}
+\label{tab:prior_art}
+\footnotesize
+\begin{tabular}{@{}p{2.9cm}p{3.0cm}p{2.9cm}p{2.6cm}p{3.2cm}@{}}
+\toprule
+研究領域・代表例 & 暗黙の空間整合仮定 & 不整合時の崩壊遮断 & ゼロコピー共有記憶 & 本稿の差分・追加貢献 \\
+\midrule
+1D テキスト協調~\cite{vaswani2017attention,radford2019language} & 自然言語語彙で共通 & 言語仕様で安全（但し高遅延） & なし（テキスト直列化） & DPI 損失と通信コストを Gate 適合時に回避 \\
+Coconut / Pause~\cite{hao2024coconut,goyal2024pause} & 単一モデル内部の潜在空間 & 異種転送は未評価\footnotemark[1] & なし（単一プロセス内） & 異種・別プロセス間での許容性ゲートを追加 \\
+LatentMAS / C2C~\cite{latentmas2024,fu2025c2c} & 訓練済み Fuser または同系空間 & ゲートなしの無条件注入 & 未評価（モデル間直接注入） & Gate~3 不適合時に安全側 UTF-8 へ退避 \\
+OFT / BOFT / Riemannian Adam~\cite{qiu2023oft,liu2024boft,becigneul2019riemannian} & 固定重みの直交・蝶形変換 & パラメータ適応（IPC 対象外） & なし & $\alpha Q$ 尺度分離＋接空間射影を通信・適応へ統合 \\
+Procrustes / CKA~\cite{edelman1998geometry,absil2008optimization,boumal2023introduction} & 部分空間・回転対応の事後測定 & 実行時遮断プロトコルなし & なし & $\mathrm{Gr}(k,D)$ 商距離と符号固定を Gate~3 へ組込 \\
+JSON/TCP, Pickle, raw SHM & スキーマ・バイト列整合のみ & 意味的不整合は未評価 & raw SHM は非認証 & SipHash-2-4 + seqlock 認証と 3 段階ゲート \\
+\bottomrule
+\end{tabular}
+\end{table}
+\footnotetext[1]{表中の「未評価（not evaluated）」は当該先行文献が異種モデル間通信や該当条件を評価対象としていないことを示し、能力の欠如や劣後を断定するものではない。}
 
-\subsection{多様体最適化・直交適応・高信頼数値計算}
-直交行列の成す Stiefel 多様体 $\mathrm{St}(k,D)=\{U\in\mathbb{R}^{D\times k}: U^\top U = I_k\}$ および部分空間の Grassmann 多様体 $\mathrm{Gr}(k,D)=\mathrm{St}(k,D)/O(k)$ 上の最適化理論は、Edelman ら~\cite{edelman1998geometry}、Absil ら~\cite{absil2008optimization}、Boumal~\cite{boumal2023introduction} によって体系化され、深層学習への応用として Riemannian Adam~\cite{becigneul2019riemannian} やスペクトル収束解析~\cite{wang2026stiefel} が進展している。また、極分解の Newton--Schulz 反復や行列幾何学~\cite{higham2008functions} は GPU 上の直交レトラクションに広く用いられる。
+さらに本稿の主張と実証範囲の対応関係を明確にするため、主張・根拠マトリクスを表~\ref{tab:claims} に示す。
 
-パラメータ効率的微調整では LoRA~\cite{hu2022lora} や量子化 QLoRA~\cite{dettmers2023qlora} に加え、重み更新を直交群に制約する OFT~\cite{qiu2023oft} および蝶形構造を用いた BOFT~\cite{liu2024boft} が提案されている。しかし、標準の AdamW~\cite{loshchilov2019adamw} の weight decay を多様体変数に直接適用すると勾配方向と減衰方向が競合する。本稿は Frobenius 尺度因子を直交方向から分離する尺度分離型更新を与え、さらに Neumaier 補正総和~\cite{neumaier1974,higham2002accuracy}、認証付き高速ハッシュ SipHash-2-4~\cite{aumasson2012siphash}、および標準重み形式（\texttt{trust\_remote\_code=False}）に基づく安全な実行基盤~\cite{wolf2020transformers} を統合する。
+\begin{table}[htbp]
+\centering
+\caption{主張と根拠の対応マトリクス（Claim--Evidence Matrix）}
+\label{tab:claims}
+\footnotesize
+\begin{tabular}{@{}lp{5.8cm}p{5.0cm}p{2.3cm}@{}}
+\toprule
+ID & 主張の要旨と適用境界 & 理論的証明・検証実験 & 本稿参照先 \\
+\midrule
+\texttt{C-01} & $\mathrm{St}(k,D)\subset (S^{D-1})^k$（$k=1$ のみ $S^{D-1}$ と一致） & 定義および多様体包含関係 & 第~\ref{sec:formal} 節 \\
+\texttt{C-02} & $\mathrm{Gate~1}\land\mathrm{Gate~2}\not\Rightarrow\mathrm{Gate~3}$；$k<D$ 射影は部分空間等長 & 定理~\ref{thm:non_implication} 構成的証明・反例 & 第~\ref{sec:worked}, \ref{sec:formal} 節 \\
+\texttt{C-03} & IEEE-754 FP64 極分解・QDWH の $\le 10^{-15}$ 精度は標準数値線形代数 & L2 / QR / QDWH 比較実験（50回） & 表~\ref{tab:stiefel_ablation}, 図~\ref{fig:stiefel} \\
+\texttt{C-04} & ローカル DB は実験記録用であり定理証明器ではない & \texttt{Core.lean} との分離設計 & 第~\ref{sec:repro} 節 \\
+\texttt{C-05} & 認証付き共有メモリ \texttt{PmtpShmBus} は JSON/TCP 比で高効率 & 中立 IPC ベンチマーク（$n=200$） & 第~\ref{sec:ipc}, 表~\ref{tab:ipc} \\
+\texttt{C-06} & \textbf{非主張境界：}IBM QPU 実験は古典 SHM IPC を証明しない & \texttt{ibm\_fez}/\texttt{kingston}/\texttt{marrakesh} 検証 & 第~\ref{sec:qpu}, 表~\ref{tab:qpu} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\section{三段階許容性判定とゲージ自由度}
-\label{sec:admissibility}
+\section{直感的な動作例：人間とAI双方のためのエンドツーエンド追跡}
+\label{sec:worked}
+
+数式と証明に入る前に、なぜ「数値や行列が正しくても意味が壊れるのか」を直感的に確認する。送信側モデルを「日本語話者」、受信側モデルを「英語話者」に例えると、通信回線がビット単位で正確に音（テンソル成分）を届けても、両者の座標系（辞書・基底）が $90^\circ$ 回転していれば、受信側はまったく別の意味を受け取ってしまう。このとき無理に潜在ベクトルを注入するより、安全な共通テキスト（UTF-8）へ切り替える方が全体の精度を守れる。
+
+表~\ref{tab:walkthrough} に、$D=4096$ 次元（FP64、$32{,}768\,\mathrm{B}$）の潜在状態を受渡す際の \textbf{PASS 経路（同一モデル対）} と \textbf{REJECT$\to$フォールバック経路（未整列異種モデル対）} の追跡例を示す。混同を防ぐため、実測値には \textbf{[実測]}、説明用の代表設定値には \textbf{[例示]} と明記する。
+
+\begin{table}[htbp]
+\centering
+\caption{三段階許容性ゲートのエンドツーエンド追跡（PASS 経路 vs.\ REJECT・安全退避経路）}
+\label{tab:walkthrough}
+\footnotesize
+\begin{tabular}{@{}p{2.3cm}p{5.9cm}p{5.9cm}@{}}
+\toprule
+段階 & 経路 A（同一モデル対：PASS） & 経路 B（未整列異種対：REJECT $\to$ 退避） \\
+\midrule
+入力プロンプト & \textbf{[例示]} 推論状態の引き継ぎ（同型 0.5B--9B MVM 対） & \textbf{[実測]} GSM8K 推論タスク（$0.6\mathrm{B} \to 1.5\mathrm{B}$ 異種対） \\
+\textbf{Gate 1}（有限値・仕様） & 形状 $(4096, 8)$、NaN/Inf なし $\to$ \textbf{PASS} & 形状有限値 $\to$ \textbf{PASS}（または次元不一致で即時拒否） \\
+\textbf{Gate 2}（Stiefel 等長性） & $\|R(X)^\top R(X)-I_k\|_\infty \le 10^{-15}$ \textbf{[実測]} $\to$ \textbf{PASS} & 送信側フレーム直交性 $\le 10^{-15}$ $\to$ \textbf{PASS} \\
+\textbf{Gate 3}（意味整合） & 同一基底により \texttt{basis\_fixed} 整合 $\to$ \textbf{PASS} & 空間回転・表現不一致により不適合 $\to$ \textbf{REJECT（遮断）} \\
+選択された通信路 & \texttt{PmtpShmBus}（SipHash-2-4 + seqlock） & ゲートなし注入を禁止し、決定論的 UTF-8 テキストへ退避 \\
+観測された結果 & \textbf{[実測]} 輸送 $169.30\,\mu\mathrm{s}$；KV 転送トークン $-76\%\sim -81\%$ & \textbf{[実測]} 直接注入時 $36.7\%$ へ崩壊するところを $78.3\%$ に維持 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{三段階許容性判定・ゲージ自由度・尺度分離最適化の定式化}
+\label{sec:formal}
+
+\subsection{三段階許容性判定と非含意定理}
+
+本節では、第~\ref{sec:worked} 節で追った 3 つの判定述語を厳密に定義する。行列 $A \in \mathbb{R}^{k\times k}$ に対するノルム $\|A\|_\infty$ は、誤解を避けるため明示的に\textbf{成分最大値ノルム（entrywise max norm）}$\|A\|_\infty = \max_{1\le i,j \le k} |A_{ij}|$ と定義する。
 
 \begin{definition}[三段階許容性述語]
 送信行列 $X \in \mathbb{R}^{D \times k}$、極分解／QR レトラクション写像 $R: \mathbb{R}^{D\times k}_{\mathrm{full}} \to \mathrm{St}(k,D)$、受信側復号写像 $f_r: \mathrm{St}(k,D) \to \mathcal{Y}$、目標出力 $y_{\mathrm{intended}} \in \mathcal{Y}$、および許容閾値 $\varepsilon_{\mathrm{St}}, \varepsilon_{\mathrm{sem}} > 0$ に対し、次の 3 つの述語を定義する。
 \begin{align}
-\mathrm{Gate\ 1}(X) &\iff X \text{ の全要素が有限値（non-NaN/Inf）であり、中間表現仕様に適合する}, \label{eq:gate1}\\
-\mathrm{Gate\ 2}(X) &\iff \|R(X)^\top R(X) - I_k\|_\infty \le \varepsilon_{\mathrm{St}}, \label{eq:gate2}\\
-\mathrm{Gate\ 3}(X, f_r) &\iff d_{\mathcal{Y}}\!\left(f_r(R(X)),\, y_{\mathrm{intended}}\right) \le \varepsilon_{\mathrm{sem}}. \label{eq:gate3}
+\mathrm{Gate~1}(X) &\iff X \text{ の全要素が有限値（non-NaN/Inf）であり、中間表現仕様に適合する}, \label{eq:gate1}\\
+\mathrm{Gate~2}(X) &\iff \|R(X)^\top R(X) - I_k\|_\infty \le \varepsilon_{\mathrm{St}}, \label{eq:gate2}\\
+\mathrm{Gate~3}(X, f_r) &\iff d_{\mathcal{Y}}\!\left(f_r(R(X)),\, y_{\mathrm{intended}}\right) \le \varepsilon_{\mathrm{sem}}. \label{eq:gate3}
 \end{align}
 \end{definition}
 
@@ -76,21 +140,21 @@
 \label{thm:non_implication}
 任意の $k \ge 1, D \ge 2$ および $\varepsilon_{\mathrm{St}} > 0$ に対し、ある有限値行列 $X \in \mathbb{R}^{D\times k}$ と受信復号写像 $f_r$ が存在して、
 \[
-\mathrm{Gate\ 1}(X) \land \mathrm{Gate\ 2}(X) \quad \text{は真であるが} \quad \mathrm{Gate\ 3}(X, f_r) \quad \text{は偽である。}
+\mathrm{Gate~1}(X) \land \mathrm{Gate~2}(X) \quad \text{は真であるが} \quad \mathrm{Gate~3}(X, f_r) \quad \text{は偽である。}
 \]
-すなわち、$\mathrm{Gate\ 1} \land \mathrm{Gate\ 2} \not\Rightarrow \mathrm{Gate\ 3}$ が成り立つ。
+すなわち、$\mathrm{Gate~1} \land \mathrm{Gate~2} \not\Rightarrow \mathrm{Gate~3}$ が成り立つ。
 \end{theorem}
 
 \begin{proof}
 $k=1, D=2$ における構成的証明を与える（一般の $k \ge 1, D \ge 2$ には上位 $2\times 2$ ブロックへの埋め込みで直ちに拡張される）。送信側の意図表現を $x_0 = [1, 0]^\top \in \mathrm{St}(1,2)$、受信側の分類復号器を $f_r(u) = \mathbb{I}[u_1 \ge 0] \in \{0, 1\}$（ここで $u = [u_1, u_2]^\top$、距離は離散距離 $d_{\mathcal{Y}}(a,b)=|a-b|$、$\varepsilon_{\mathrm{sem}}=0.5$）とする。このとき $y_{\mathrm{intended}} = f_r(x_0) = 1$ である。
 
-ここで、送信経路上に生じた基底回転 $Q \in O(2)$ による遷移 $X = Q x_0$ を考える。特に $Q = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$ とすると $X = [0, 1]^\top$、あるいは $Q = -I_2$ とすると $X = [-1, 0]^\top$ を得る。
+ここで、送信経路上に生じた基底回転 $Q \in O(2)$ による遷移 $X = Q x_0$ を考える。特に $Q = -I_2$ とすると $X = [-1, 0]^\top$ を得る。
 \begin{enumerate}
-    \item $X = [-1, 0]^\top$ は全成分が有限値であるため $\mathrm{Gate\ 1}(X)$ は真である。
-    \item $R(X) = X$ であり、$\|R(X)^\top R(X) - 1\|_\infty = |(-1)^2 + 0^2 - 1| = 0 \le \varepsilon_{\mathrm{St}}$ であるため $\mathrm{Gate\ 2}(X)$ も厳密に真である。
-    \item しかし受信復号器を適用すると $f_r(R(X)) = \mathbb{I}[-1 \ge 0] = 0 \ne 1 = y_{\mathrm{intended}}$ となり、$d_{\mathcal{Y}}(f_r(R(X)), y_{\mathrm{intended}}) = 1 > \varepsilon_{\mathrm{sem}}$ となって $\mathrm{Gate\ 3}$ は偽となる。
+    \item $X = [-1, 0]^\top$ は全成分が有限値であるため $\mathrm{Gate~1}(X)$ は真である。
+    \item $R(X) = X$ であり、$\|R(X)^\top R(X) - 1\|_\infty = |(-1)^2 + 0^2 - 1| = 0 \le \varepsilon_{\mathrm{St}}$ であるため $\mathrm{Gate~2}(X)$ も厳密に真である。
+    \item しかし受信復号器を適用すると $f_r(R(X)) = \mathbb{I}[-1 \ge 0] = 0 \ne 1 = y_{\mathrm{intended}}$ となり、$d_{\mathcal{Y}}(f_r(R(X)), y_{\mathrm{intended}}) = 1 > \varepsilon_{\mathrm{sem}}$ となって $\mathrm{Gate~3}$ は偽となる。
 \end{enumerate}
-以上より、Gate 1 と Gate 2 の双方を機械イプシロン精度で満たす入力であっても Gate 3（意味保存）は保証されない。
+以上より、Gate~1 と Gate~2 の双方を機械イプシロン精度で満たす入力であっても Gate~3（意味保存）は保証されない。
 \end{proof}
 
 \begin{example}[$\mathrm{St}(2,4)$ における $O(2)$ ゲージ自由度と座標入替]
@@ -101,7 +165,7 @@ $k=2, D=4$ とし、正規直交基底 $U_A = \begin{bmatrix} 1 & 0 & 0 & 0 \\ 0
 となり、基底の順序や符号に依存する受信器は第 1 特徴と第 2 特徴を取り違える。
 \end{example}
 
-この $O(k)$ ゲージ不定性を解消するため、通信プロトコルは次のいずれかのモードを明示的に選択しなければならない。
+この $O(k)$ ゲージ不定性を解消するため、通信プロトコルは次のいずれかのモードを明示的に選択しなければならない。なお、\texttt{basis\_fixed} は固定された列順序の下で符号反転群 $\{\pm 1\}^k$ の不定性を除去する手続きであり、特異値が縮退・近接した部分空間内部での連続的 $O(k)$ 回転まで一意化するものではない。張る部分空間のみがタスク意味を決定する場合には \texttt{grassmann\_quotient} を用いる必要がある。
 
 \begin{proposition}[ゲージ解消モードの不変性]
 \label{prop:gauge}
@@ -112,116 +176,238 @@ $k=2, D=4$ とし、正規直交基底 $U_A = \begin{bmatrix} 1 & 0 & 0 & 0 \\ 0
     d_{\mathrm{Gr}}(U_A, U_B) = \sqrt{k - \sum_{i=1}^k \sigma_i(U_A^\top U_B)^2} = \frac{1}{\sqrt{2}}\|U_A U_A^\top - U_B U_B^\top\|_F
     \]
     は任意の $Q_A, Q_B \in O(k)$ に対して $d_{\mathrm{Gr}}(U_A Q_A, U_B Q_B) = d_{\mathrm{Gr}}(U_A, U_B)$ を満たす。
-    \item \textbf{\texttt{basis\_fixed} モード：} 各列 $j \in \{1,\dots,k\}$ について最大絶対値成分の符号を正に固定する正規化写像 $\phi(U)_j = \mathrm{sgn}(U_{i^*(j), j}) U_j$（$i^*(j) = \arg\max_i |U_{ij}|$）と列順序固定により、符号反転群 $\{\pm 1\}^k \subset O(k)$ による不定性を一意に除去する。
+    \item \textbf{\texttt{basis\_fixed} モード：} 各列 $j \in \{1,\dots,k\}$ について最大絶対値成分の符号を正に固定する正規化写像 $\phi(U)_j = \mathrm{sgn}(U_{i^*(j), j}) U_j$（$i^*(j) = \arg\max_i |U_{ij}|$、同値時は最小添字規則）と列順序固定により、符号反転群 $\{\pm 1\}^k \subset O(k)$ による不定性を一意に除去する。
 \end{enumerate}
 \end{proposition}
 
 \begin{proof}
-(1) 任意の $Q_A, Q_B \in O(k)$ に対し、射影行列は $(U_A Q_A)(U_A Q_A)^\top = U_A (Q_A Q_A^\top) U_A^\top = U_A I_k U_A^\top = U_A U_A^\top$ と完全に不変である。また $\|U_A U_A^\top - U_B U_B^\top\|_F^2 = \mathrm{tr}(U_A^\top U_A) + \mathrm{tr}(U_B^\top U_B) - 2\,\mathrm{tr}(U_A^\top U_B U_B^\top U_A) = 2k - 2\sum_{i=1}^k \sigma_i(U_A^\top U_B)^2$ であるから、両辺の平方根 $d_{\mathrm{Gr}}$ は $O(k) \times O(k)$ の作用に対し厳密に不変である。例 1 の $U_B = U_A Q$ では $U_A^\top U_B = Q$ の特異値がすべて $1$ となるため $d_{\mathrm{Gr}}(U_A, U_B) = \sqrt{2 - (1^2+1^2)} = 0$ を得る。
-(2) 列ベクトル $u_j \ne 0$ に対し、最大絶対値成分 $u_{i^*(j), j} \ne 0$ は一意（同値時は最小添字規則で一意化）であり、$\phi(-u_j) = \mathrm{sgn}(-u_{i^*(j), j})(-u_j) = (-\mathrm{sgn}(u_{i^*(j), j}))(-u_j) = \phi(u_j)$ より符号反転対称性が完全に解消される。
+(1)~任意の $Q_A, Q_B \in O(k)$ に対し、射影行列は $(U_A Q_A)(U_A Q_A)^\top = U_A (Q_A Q_A^\top) U_A^\top = U_A U_A^\top$ と完全に不変である。また $\|U_A U_A^\top - U_B U_B^\top\|_F^2 = \mathrm{tr}(U_A^\top U_A) + \mathrm{tr}(U_B^\top U_B) - 2\,\mathrm{tr}(U_A^\top U_B U_B^\top U_A) = 2k - 2\sum_{i=1}^k \sigma_i(U_A^\top U_B)^2$ であるから、両辺の平方根 $d_{\mathrm{Gr}}$ は $O(k) \times O(k)$ の作用に対し厳密に不変である。例~1 の $U_B = U_A Q$ では $d_{\mathrm{Gr}}(U_A, U_B) = \sqrt{2 - (1^2+1^2)} = 0$ を得る。
+(2)~列ベクトル $u_j \ne 0$ に対し、最大絶対値成分 $u_{i^*(j), j} \ne 0$ は最小添字規則により一意であり、$\phi(-u_j) = \mathrm{sgn}(-u_{i^*(j), j})(-u_j) = (-\mathrm{sgn}(u_{i^*(j), j}))(-u_j) = \phi(u_j)$ より符号反転対称性が解消される。
 \end{proof}
 
-\section{システム設計：尺度分離型リーマン最適化とネイティブ $O(1)$ コンパイル}
+\subsection{尺度分離型リーマン最適化とネイティブ \texorpdfstring{$O(1)$}{O(1)} コンパイル}
 \label{sec:system_design}
 
-\subsection{ゼロコピー共有メモリ通信と決定論的フォールバック}
-分散 MVM 間の潜在状態転送は、OS 共有メモリ（Windows 名前付き共有メモリおよび Linux \texttt{memfd\_create}）上のリングバッファを用い、各スロットに SipHash-2-4~\cite{aumasson2012siphash} によるメッセージ認証コード（MAC）を付与して改ざん・競合を防止する。受信前には必ず三段階許容性ゲートを評価し、Gate 1/2/3 のいずれかが不適合となった場合、システムは例外で停止せず、決定論的に標準 UTF-8 テキスト通信チャネルへフォールバックする。これにより「不整合な潜在注入によるサイレント劣化」を構造的に排除する。
+共有メモリ通信バスでは、OS 共有メモリ（Windows 名前付き共有メモリおよび Linux \texttt{memfd\_create}）上のダブルバッファに対し、各スロットへ SipHash-2-4~\cite{aumasson2012siphash} による 64 ビット MAC と seqlock 排他制御を付与する。受信前に Gate~1--3 を評価し、いずれかが不適合の場合は決定論的に UTF-8 テキストへフォールバックする。
 
-\subsection{尺度分離型リーマン最適化}
-多様体 $\mathrm{St}(r, D)$ 上の低ランク適応において、重み $W_{\mathrm{eff}} = \alpha Q$（$\alpha > 0$ は Frobenius 尺度因子、$Q \in \mathrm{St}(r, D)$）と分解する際、直交成分 $Q$ に AdamW~\cite{loshchilov2019adamw} の weight decay $-\lambda Q$ を直接適用すると、更新が法線空間方向へ向かい直後のレトラクションで相殺される。これを防ぐため、weight decay は非制約スカラー因子 $\alpha$ のみに限定し、$Q$ に対しては接空間射影
-\[
-\Pi_Q(G) = G - Q\,\mathrm{sym}(Q^\top G), \qquad \mathrm{sym}(A) = \frac{1}{2}(A + A^\top)
-\]
-を適用した上で、適応的 4 次極分解 Newton--Schulz 反復（$X_{t+1} = \frac{1}{2}X_t(3I - X_t^\top X_t)$ あるいは高次パデ近似）または QR 分解で $\mathrm{St}(r,D)$ へ引き戻し、一次モーメント $m_t$ を新接空間 $\Pi_{Q_{t+1}}(m_t)$ へ平行輸送する~\cite{absil2008optimization,becigneul2019riemannian}。
+また、低ランク適応において重み行列を $W_{\mathrm{eff}} = \alpha Q$（$Q \in \mathrm{St}(r, D)$、$\alpha > 0$ は Frobenius 尺度因子、標準ユークリッド埋め込み計量）と分解する際、直交成分 $Q$ に AdamW~\cite{loshchilov2019adamw} の weight decay $-\lambda Q$ を直接適用すると更新が法線空間方向へ向かい直後のレトラクションで相殺される。本稿では工学的な正則化設計として weight decay をスカラー因子 $\alpha$ のみに限定し（OFT~\cite{qiu2023oft} や BOFT~\cite{liu2024boft} のブロック対角・蝶形直交適応とは異なる設計選択）、$Q$ に対しては接空間射影 $\Pi_Q(G) = G - Q\,\mathrm{sym}(Q^\top G)$（$\mathrm{sym}(A)=\frac{1}{2}(A+A^\top)$）と極分解 Newton--Schulz 反復（$X_{t+1}=\frac{1}{2}X_t(3I - X_t^\top X_t)$）または QR / QDWH を適用して一次モーメントを新接空間へ平行輸送する~\cite{absil2008optimization,becigneul2019riemannian,wang2026stiefel}。
 
 \begin{proposition}[尺度分離型接空間射影と直交保存]
 \label{prop:retraction}
-$Q \in \mathrm{St}(r,D)$ かつ $\|Q^\top G\|_F$ が有界のとき、$\Pi_Q(G)$ は厳密に接空間 $T_Q \mathrm{St}(r,D) = \{\Delta \in \mathbb{R}^{D\times r} : Q^\top \Delta + \Delta^\top Q = 0\}$ に属し、ステップ幅 $\eta$ に対する一次更新 $Q + \eta \Pi_Q(G)$ の多様体逸脱は $O(\eta^2)$ となる。さらに FP64 における 4 次極分解レトラクションは、条件数 $\kappa(Q+\eta\Pi_Q(G)) \le 1.5$ の範囲で 4 反復以内に $\|Q_{\mathrm{next}}^\top Q_{\mathrm{next}} - I_r\|_\infty \le 10^{-15}$ を達成する。
+$Q \in \mathrm{St}(r,D)$ かつ $\|Q^\top G\|_F$ が有界のとき、$\Pi_Q(G) \in T_Q \mathrm{St}(r,D) = \{\Delta \in \mathbb{R}^{D\times r} : Q^\top \Delta + \Delta^\top Q = 0\}$ であり、ステップ幅 $\eta$ に対する一次更新 $Q + \eta \Pi_Q(G)$ の多様体逸脱は $O(\eta^2)$ となる。さらに FP64 の極分解反復は $\kappa(Q+\eta\Pi_Q(G)) \le 1.5$ の範囲で 4 反復以内に $\|Q_{\mathrm{next}}^\top Q_{\mathrm{next}} - I_r\|_\infty \le 10^{-15}$ を達成する。
 \end{proposition}
 
 \begin{proof}
-$Q^\top Q = I_r$ を用いると、
-\[
-Q^\top \Pi_Q(G) + \Pi_Q(G)^\top Q = Q^\top G - \mathrm{sym}(Q^\top G) + G^\top Q - \mathrm{sym}(Q^\top G) = 2\,\mathrm{sym}(Q^\top G) - 2\,\mathrm{sym}(Q^\top G) = 0
-\]
-となり、$\Pi_Q(G) \in T_Q\mathrm{St}(r,D)$ が厳密に成り立つ。したがって $Q(\eta) = Q + \eta \Pi_Q(G)$ に対して
-\[
-Q(\eta)^\top Q(\eta) - I_r = \eta(Q^\top \Pi_Q(G) + \Pi_Q(G)^\top Q) + \eta^2 \Pi_Q(G)^\top \Pi_Q(G) = \eta^2 \Pi_Q(G)^\top \Pi_Q(G) = O(\eta^2)
-\]
-である。よって特異値は $1 + O(\eta^2)$ に留まり、Newton--Schulz 極分解反復の誤差 $\epsilon_m = \|X_m^\top X_m - I_r\|_2$ は各反復で $\epsilon_{m+1} \le \frac{3}{4}\epsilon_m^2 + \frac{1}{4}\epsilon_m^3$（二次収束）に従うため~\cite{higham2008functions}、初期誤差 $\epsilon_0 \le 0.1$ に対し 4 反復で FP64 機械イプシロン近傍（$\le 10^{-15}$）へ到達する。
+$Q^\top Q = I_r$ より $Q^\top \Pi_Q(G) + \Pi_Q(G)^\top Q = 2\,\mathrm{sym}(Q^\top G) - 2\,\mathrm{sym}(Q^\top G) = 0$ が成り立つ。したがって $Q(\eta)^\top Q(\eta) - I_r = \eta^2 \Pi_Q(G)^\top \Pi_Q(G) = O(\eta^2)$ となる。Newton--Schulz 反復の誤差 $\epsilon_m = \|X_m^\top X_m - I_r\|_2$ は $\epsilon_{m+1} \le \frac{3}{4}\epsilon_m^2 + \frac{1}{4}\epsilon_m^3$ に従うため~\cite{higham2008functions}、$\epsilon_0 \le 0.1$ から 4 反復で FP64 機械イプシロン近傍（$\le 10^{-15}$）へ収束する。
 \end{proof}
 
 \begin{example}[尺度分離の有無による数値的挙動の比較]
-$D=4, r=2$ において初期値 $Q_0 = \begin{bmatrix} I_2 \\ 0 \end{bmatrix}$、勾配 $G = \begin{bmatrix} 0 & 0 \\ 1 & 0 \\ 0 & 1 \\ 0 & 0 \end{bmatrix}^\top$（純粋に接空間に属する）と学習率 $\eta=0.1$、weight decay $\lambda=0.1$ を考える。標準 AdamW 風に $Q_0 - \eta(G + \lambda Q_0)$ とすると法線方向成分 $-\eta\lambda Q_0 = -0.01 Q_0$ が混入して特異値が $0.99$ に縮小し、レトラクションで強制的に $1.0$ に戻されるため weight decay が実質無効化される。一方、尺度分離型では $\alpha_{\mathrm{next}} = (1 - \eta\lambda)\alpha = 0.99\alpha$ として振幅のみを減衰させ、$Q$ は純粋に $\Pi_{Q_0}(G)$ 方向に測地線移動する。
+$D=4, r=2$ において初期値 $Q_0 = \begin{bmatrix} I_2 \\ 0 \end{bmatrix}$、接空間勾配 $G = \begin{bmatrix} 0 & 0 \\ 1 & 0 \\ 0 & 1 \\ 0 & 0 \end{bmatrix}^\top$、$\eta=0.1$、$\lambda=0.1$ とする。通常の AdamW 風に $Q_0 - \eta(G + \lambda Q_0)$ とすると法線方向成分 $-0.01 Q_0$ により特異値が $0.99$ に縮小し、レトラクションで $1.0$ へ戻されるため weight decay が無効化される。尺度分離型では $\alpha_{\mathrm{next}} = (1 - \eta\lambda)\alpha = 0.99\alpha$ として振幅のみを減衰させ、$Q$ は純粋に接空間方向へ更新される。
 \end{example}
 
-\subsection{定数サイズ $O(1)$ ネイティブ機械語ループコンパイル}
-高次元連続状態の反復射影をホスト言語のオーバーヘッドなしに実行するため、幾何中間言語（\texttt{.mth}）に \texttt{REPEAT=N} 命令属性を導入し、x86\_64 汎用レジスタ（\texttt{r14d}）をループカウンタに割り当てるネイティブ機械語（PE32+/ELF64）を直接出力する。
+さらに、高次元状態の反復射影に対して幾何中間言語（\texttt{.mth}）に \texttt{REPEAT=N} 命令属性を導入し、x86\_64 レジスタ \texttt{r14d} を用いるネイティブ機械語（PE32+/ELF64）を直接生成する。
 
 \begin{proposition}[$O(1)$ コードサイズ不変性]
 反復回数 $N \in [1, 2^{31}-1]$ に対し、生成されるネイティブ機械語バイト数 $S(N)$ は $N$ に依存しない定数 $O(1)$ である。
 \end{proposition}
 
 \begin{proof}
-展開型（loop unrolling）では命令列長が $S(N) = \Theta(N \cdot L_{\mathrm{body}})$ と線形増大するのに対し、本コンパイラはループ先頭アドレスへの相対後方分岐（\texttt{dec r14d; jnz rel32}、合計 $9\,\mathrm{bytes}$）と即時値初期化（\texttt{mov r14d, imm32}、$6\,\mathrm{bytes}$）のみを発行する。ループ本体サイズ $L_{\mathrm{body}}$ は $N$ に無関係であるため、総コードサイズは $S(N) = S_{\mathrm{header}} + L_{\mathrm{body}} + 15\,\mathrm{bytes} = O(1)$ となる。
+展開型では命令列長が $\Theta(N \cdot L_{\mathrm{body}})$ と線形増大するのに対し、本コンパイラはループ先頭への相対後方分岐（\texttt{dec r14d; jnz rel32}、合計 $9\,\mathrm{bytes}$）と即時値初期化（\texttt{mov r14d, imm32}、$6\,\mathrm{bytes}$）のみを発行するため、総コードサイズは $S(N) = S_{\mathrm{header}} + L_{\mathrm{body}} + 15\,\mathrm{bytes} = O(1)$ となる。
 \end{proof}
 
-\subsection{標準モデルハーネス互換性}
-実運用環境では、任意のカスタムコード実行（\texttt{trust\_remote\_code=True}）を禁止し、標準的な GGUF および SafeTensors 形式のオープンウェイトモデル（0.5B--1.5B 級 MVM およびベースライン LLM）のみを対象とする単一 HTTP 推論ゲートウェイを提供する。
+図~\ref{fig:stiefel} に、古典倍精度浮動小数点（FP64）シミュレーションにおける $n \in \{4,6,8,10,12\}$（次元 $D=2^n=16\text{--}4096$）での Stiefel 等長性誤差（$9.11\times 10^{-16}\text{--}9.92\times 10^{-16}$、Neumaier 補正総和~\cite{neumaier1974,higham2002accuracy}適用下）の実測値を示す。これは標準的な IEEE-754 倍精度線形代数による数値直交性の確認であり、量子ハードウェア測定や耐故障性を示すものではない。
 
-\section{対称的実証評価：正の成果と負の限界}
-\label{sec:experiments}
-
-科学的誠実性に基づき、NVIDIA Tesla T4 GPU（FP32/BF16/FP16）およびローカル x86\_64 CPU 環境で実行した検証実験について、**成功した条件（正の境界）**と**失敗・劣化した条件（負の境界）**の双方を Table~\ref{tab:bounds} に対称的に報告する。
-
-\begin{table}[h]
+\begin{figure}[htbp]
 \centering
-\caption{対称的実証境界（正の実測成果と負の限界条件の併記）}
-\label{tab:bounds}
-\small
-\begin{tabular}{@{}llp{7.0cm}@{}}
+\includegraphics[width=0.72\linewidth]{figures/graph_03_stiefel_isometry.png}
+\caption{古典倍精度浮動小数点（FP64）シミュレーション下での Stiefel 等長性誤差（$n=4\text{--}12$, $D=16\text{--}4096$）。全設定で $10^{-15}$ 未満（最大 $9.92\times 10^{-16}$ at $n=10$）を維持する。点線は FP64 機械イプシロン $2.22\times 10^{-16}$ の参照線であり、量子ハードウェア測定ではない。}
+\label{fig:stiefel}
+\end{figure}
+
+\section{古典計算機における実証評価とオープンウェイト再現性}
+\label{sec:classical_eval}
+
+\subsection{中立的ローカル IPC ベンチマークと Stiefel 射影アブレーション}
+\label{sec:ipc}
+
+「なぜ HTTP/JSON や通常の Pickle ではなく共有メモリを使うのか」というシステム設計上の疑問に答えるため、同一ホスト上（Windows~11, Python~3.15.0, NumPy~2.5.4, FP64, \texttt{warmup=20}, \texttt{trials=200}）で 5 種類のローカル IPC 方式を同一負荷下で比較測定した（表~\ref{tab:ipc}）。JSON 往復変換はビット完全（情報損失 $0$ ビット）であり、ここでの比較対象は数値精度ではなく\textbf{直列化 CPU 負荷と輸送遅延}である。表中の実効往復帯域（Effective R+W Bandwidth）は $2 \cdot \text{bytes} / t_{p50}$（送信書込と受信読出の合計バイト数基準；片方向換算はその $1/2$）として定義する。
+
+\begin{table}[htbp]
+\centering
+\caption{中立的ローカル IPC ベンチマーク（FP64, \texttt{warmup=20}, \texttt{trials=200}, 同一ホスト測定）}
+\label{tab:ipc}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrr@{}}
 \toprule
-区分 & 実験条件・ハードウェア & 実測結果（ベースライン比較・判定） \\
+次元 $D$（サイズ） & 輸送方式 & $p_{50}$ ($\mu\mathrm{s}$) & $p_{95}$ ($\mu\mathrm{s}$) & $p_{99}$ ($\mu\mathrm{s}$) & 実効往復帯域 (GB/s) & vs.\ JSON TCP \\
 \midrule
-正 & 同一モデル KV 共有メモリ転送（Tesla T4） & 受信側入力トークン数 $-76\% \sim -81\%$、推論遅延 $-55\%$（標準テキスト通信と同等精度を維持） \\
-正 & FP32 学習済みトリガトークン制御（Tesla T4） & 数式タスク精度 $16.7\% \to 46.7\%$（$+30.0\,\mathrm{pts}$）、有効出力形式率 $96.7\%$ \\
-正 & ネイティブ \texttt{REPEAT=5000} 実行（x86\_64 CPU） & 生成バイナリ $<16\,\mathrm{KB}$（$O(1)$ サイズ）、5,000 回反復で正常終了（Exit Code 0） \\
-正 & 4 腕因果アブレーション：Gate 統合ブリッジ & 同一モデル対ではゼロコピー転送を通過しトークン削減を達成；異種対では Gate 3 が不整合を検知しテキストへ安全フォールバック（精度低下 $0\,\mathrm{pts}$） \\
+$1024$ ($8{,}192\,\mathrm{B}$) & \texttt{json\_tcp\_loopback} & 2,622.95 & 2,940.26 & 3,240.00 & 0.0062 & $1.0\times$ \\
+$1024$ ($8{,}192\,\mathrm{B}$) & \texttt{pickle\_bytes} & 51.00 & 83.32 & 181.61 & 0.3213 & $51.4\times$ \\
+$1024$ ($8{,}192\,\mathrm{B}$) & \texttt{raw\_multiprocessing\_shm} & 5.50 & 6.50 & 6.80 & 2.9789 & $476.9\times$ \\
+$1024$ ($8{,}192\,\mathrm{B}$) & \texttt{pmtp\_shm\_mac\_seqlock} & 108.45 & 187.72 & 255.97 & 0.1511 & $24.2\times$ \\
 \midrule
-負 & 未整列異種モデル間 BF16 直接 C2C 注入（Tesla T4） & 融合精度 $36.7\%$ vs 受信単体 $55.0\%$ vs テキスト通信 $78.3\%$（テキスト比 $-41.7\,\mathrm{pts}$ の大幅劣化） \\
-負 & 未学習 Stiefel フック / FP16 トリガ学習 & 未学習フックはベースラインと無差別（$83\% = 83\%$）／FP16 学習は勾配発散（$0\%$） \\
-負 & 尺度非分離 Stiefel-LoRA / OFT（200 step, T4） & タスク精度 $12\%$ / $2\%$ vs 標準 QLoRA $24\%$（weight decay 競合により劣後） \\
+$4096$ ($32{,}768\,\mathrm{B}$) & \texttt{json\_tcp\_loopback} & 9,438.05 & 11,708.10 & 14,313.17 & 0.0069 & $1.0\times$ \\
+$4096$ ($32{,}768\,\mathrm{B}$) & \texttt{pickle\_bytes} & 66.85 & 131.63 & 205.62 & 0.9803 & $141.2\times$ \\
+$4096$ ($32{,}768\,\mathrm{B}$) & \texttt{raw\_multiprocessing\_shm} & 14.50 & 17.50 & 38.03 & 4.5197 & $650.9\times$ \\
+$4096$ ($32{,}768\,\mathrm{B}$) & \texttt{pmtp\_shm\_seqlock\_nomac} & 117.35 & 228.73 & 434.72 & 0.5585 & $80.4\times$ \\
+$4096$ ($32{,}768\,\mathrm{B}$) & \texttt{pmtp\_shm\_mac\_seqlock} & 169.30 & 273.40 & 424.25 & 0.3871 & $55.7\times$ \\
+\midrule
+$16384$ ($131{,}072\,\mathrm{B}$) & \texttt{json\_tcp\_loopback} & 36,277.70 & 42,989.98 & 65,232.32 & 0.0072 & $1.0\times$ \\
+$16384$ ($131{,}072\,\mathrm{B}$) & \texttt{raw\_multiprocessing\_shm} & 47.40 & 47.80 & 50.20 & 5.5305 & $765.4\times$ \\
+$16384$ ($131{,}072\,\mathrm{B}$) & \texttt{pmtp\_shm\_mac\_seqlock} & 572.80 & 694.97 & 753.47 & 0.4577 & $63.3\times$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[h]
+表~\ref{tab:ipc} は重要な工学的トレードオフを明示している。すなわち、\texttt{pmtp\_shm\_mac\_seqlock}（$D=4096$ で $169.30\,\mu\mathrm{s}$）は \texttt{json\_tcp\_loopback} より $55.7\times$ 高速である一方、非認証 \texttt{raw\_shm}（$14.50\,\mu\mathrm{s}$）および \texttt{pickle\_bytes}（$66.85\,\mu\mathrm{s}$）より遅い。これは競合保護のための seqlock 同期とプロセス間ファイルロック、および改ざん検知用の SipHash-2-4 MAC 計算（$117.35\,\mu\mathrm{s} \to 169.30\,\mu\mathrm{s}$）の明示的な安全コストである。
+
+さらに、悪条件行列（条件数 $\kappa \approx 7.77\times 10^4\text{--}1.11\times 10^5$、50 回試行）に対する直交化手法のアブレーションを表~\ref{tab:stiefel_ablation} に示す。また 10 段連続輸送（164 回試行）において、QDWH+PMTP は全試行で直交欠陥 $8.88\times 10^{-16}$（最大 $1.33\times 10^{-15}$）を維持したのに対し、射影なしのアフィン更新は $8.27\times 10^3$ へ発散した。
+
+\begin{table}[htbp]
 \centering
-\includegraphics[width=0.72\linewidth]{figures/graph_03_stiefel_isometry.png}
-\caption{FP64 4 次極分解レトラクション下における Stiefel 多様体上の直交等長性保存（$\|W^\top W - I_k\|_\infty \in [9.11\times 10^{-16},\, 9.92\times 10^{-16}]$、IEEE-754 倍精度機械イプシロン近傍）。}
-\label{fig:stiefel}
+\caption{悪条件行列に対する Stiefel 直交化アブレーション（FP64, 50 回試行）}
+\label{tab:stiefel_ablation}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrp{3.5cm}@{}}
+\toprule
+空間 & 手法 & $p_{50}$ ($\mu\mathrm{s}$) & $\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_\infty$ & $\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_F$ & 技術的特徴 \\
+\midrule
+$\mathrm{St}(8, 1024)$ & \texttt{L2\_column\_norm} & 108.40 & $1.00$ & $1.43$ & 列間直交性を保証しない \\
+$\mathrm{St}(8, 1024)$ & \texttt{QR\_reduced} & 386.10 & $8.88\times 10^{-16}$ & $1.01\times 10^{-15}$ & 高速だが最良極因子ではない \\
+$\mathrm{St}(8, 1024)$ & \texttt{PMTP\_polar\_safe\_v2} (QDWH) & 7,502.90 & $8.88\times 10^{-16}$ & $1.25\times 10^{-15}$ & Frobenius 最良極因子を返却 \\
+$\mathrm{St}(16, 4096)$ & \texttt{QR\_reduced} & 5,650.10 & $8.88\times 10^{-16}$ & $1.78\times 10^{-15}$ & 高速 QR 分解（基準比較） \\
+$\mathrm{St}(16, 4096)$ & \texttt{PMTP\_polar\_safe\_v2} (QDWH) & 82,976.65 & $6.66\times 10^{-16}$ & $1.22\times 10^{-15}$ & 高次元最適極射影 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tesla T4 GPU 拡張検証と対称的限界（正・負の実測境界）}
+\label{sec:t4}
+
+科学的誠実性に基づき、NVIDIA Tesla T4 GPU（FP32/BF16/FP16、貪欲復号 \texttt{do\_sample=False}、固定シード \texttt{20261130}）および x86\_64 CPU 上の検証結果について、成功境界と失敗・非有意境界を表~\ref{tab:bounds} に統合して報告する。
+
+\begin{table}[htbp]
+\centering
+\caption{古典系における対称的実証境界（正の成果・非有意差・負の限界の併記）}
+\label{tab:bounds}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lp{3.4cm}p{8.2cm}@{}}
+\toprule
+区分 & 実験条件・標本数 & 実測結果および統計的注記 \\
+\midrule
+正 & 同一モデル KV 共有メモリ転送（T4） & 受信側入力トークン数 $-76\% \sim -81\%$、推論遅延 $-55\%$（標準テキスト通信と精度同等） \\
+正 & FP32 学習済みトリガ制御（初期検証） & 数式タスク精度 $16.7\% \to 46.7\%$（$+30.0\,\mathrm{pts}$）、有効出力形式率 $96.7\%$ \\
+正 & ネイティブ \texttt{REPEAT=5000}（x86\_64） & 生成バイナリ $<16\,\mathrm{KB}$（$O(1)$ サイズ）、コールドスタート $0.31\,\mathrm{ms}$、正常終了（Exit Code~0） \\
+正 & 4 腕因果アブレーション：Gate 統合ブリッジ & 同一モデル対ではゼロコピー通過しトークン削減；異種対では Gate~3 が遮断しテキストへ安全退避 \\
+\midrule
+方向性 & T4 拡張 $2\times 2$ 比較（$n=200$/腕, FP32） & \texttt{base} $70.0\%$ ($140/200$)、\texttt{<|mathesis|>} $74.0\%$ ($148/200$)、ダミー \texttt{sham} $64.0\%$ ($128/200$)。二項標準誤差 $\mathrm{SE}\approx 3.2\,\mathrm{pp}$ のため \texttt{base} 比 $+4.0\,\mathrm{pp}$ は\textbf{統計的に非有意な方向性差}に留まる \\
+負 & 未整列異種モデル間 BF16 直接 C2C（$n=60$） & 融合精度 $36.7\%$ vs.\ 受信単体 $55.0\%$ vs.\ テキスト通信 $78.3\%$（テキスト比 $-41.7\,\mathrm{pts}$、95\%CI $[-56.7, -25.0]$） \\
+負 & CoT 抜き直接教師あり FP32 LoRA（$n=200$） & 思考連鎖を省略した \texttt{\#\#\#\#} 直接学習により $4.0\%$ / $2.5\%$ へ崩壊（\texttt{base} $70.0\%$）。プロンプトマスク付き CoT 学習（\texttt{labels=-100}）で救済必要 \\
+負 & 残差混合 $\alpha$ 掃引（$n=200$, 連続ドリフト測定） & 解析的 Lipschitz 上界 $\alpha_{\max}=\delta_{\max}/\|W-I\|_2$ に加え実測ドリフトを計測：$\alpha=0.05$ は $70.5\%$（ドリフト $0.002215$）、$\alpha=0.15$ は $54.5\%$（ドリフト $0.002539$）。一方、非直交ランダム制御は $38.5\%$（ドリフト $0.023319$、すなわち $\alpha=0.15$ 時のドリフトの $9.2\times$）へ劣化 \\
+負 & 未学習フック / FP16 トリガ / 尺度非分離 LoRA & 未学習フックは $83\%=83\%$（無差別）、FP16 トリガは勾配発散 $0\%$、尺度非分離 Stiefel-LoRA / OFT（200 step）は $12\%$ / $2\%$（QLoRA $24\%$） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+表~\ref{tab:bounds} の $n=200$ 実験について、単腕での二項標準誤差は約 $3.2\,\mathrm{pp}$ であるため、\texttt{base}（$70.0\%$）に対する \texttt{<|mathesis|>}（$74.0\%$）の $+4.0\,\mathrm{pp}$ 差を統計的有意な優越として主張することはせず、方向性観察として記述する。これに対し、未整列 BF16 C2C 注入（$-41.7\,\mathrm{pts}$）および CoT 省略 SFT（$4.0\%/2.5\%$）における崩壊は明確な負の境界であり、Gate~3 による事前遮断とプロンプトマスク付き CoT 学習の必要性を直接裏付けている。
+
+\subsection{オープンウェイト再現性ボックス（Hugging Face / Ollama・標準形式）}
+\label{sec:repro}
+
+人間の利用者および外部の自動検証 AI の双方が、独自のカスタムローダ（\texttt{trust\_remote\_code=True}）や有料クラウド API を一切使わず、標準的な GGUF / SafeTensors 形式でモデル群とハーネスを検証できるよう、公開リポジトリと再現コマンドを以下に示す（以下のモデル識別子は標準形式配布・再現性のためのピン留め参照であり、各大型量子化モデルのタスク精度を新たに主張するものではない）。
+
+\begin{center}
+\fbox{\begin{minipage}{0.95\linewidth}
+\sloppy
+\small
+\textbf{再現性ボックス（Open-Weights Reproducibility: Hugging Face / Ollama / Standard Harness）}
+\begin{itemize}
+    \item \textbf{標準形式・安全方針：} 公開モデルはすべて標準 GGUF および SafeTensors 形式（\texttt{trust\_remote\_code=False}）で配布され、外部課金デプロイ不要（\$0 USD ローカル実行可能）である。公開空間：\url{https://huggingface.co/Polydim-Einsof}
+    \item \textbf{検証済み公開モデル例（Ollama 直接取得コマンド）：}
+    \begin{enumerate}
+        \item 一般推論（GLM-4 9B Stiefel）：\\
+        {\scriptsize\texttt{ollama run hf.co/Polydim-Einsof/einsof2-glm4-9b-stiefel-gguf:Q4\_K\_M}}
+        \item 数学・Lean 4 検証（DeepSeek Prover V2 7B）：\\
+        {\scriptsize\texttt{ollama run hf.co/Polydim-Einsof/einsof2-deepseek-prover-v2-stiefel-gguf:Q4\_K\_M}}
+        \item 量子計算補助（Granite 8B Qiskit）：\\
+        {\scriptsize\texttt{ollama run hf.co/Polydim-Einsof/einsof2-granite-8b-qiskit-stiefel-gguf:Q4\_K\_M}}
+        \item 高容量推論（Qwen 3.8 27B Stiefel）：\\
+        {\scriptsize\texttt{ollama run hf.co/Polydim-Einsof/einsof2-qwen3.8-27b-stiefel-gguf:Q4\_K\_M}}
+    \end{enumerate}
+    \item \textbf{16 ハーネス共通 CLI と機械可読索引：} ローカル推論ゲートウェイ（\texttt{standard\_harness}）の診断・起動は \texttt{python -m standard\_harness.polydim\_standard\_cli doctor} および \texttt{serve} により実行し、すべての実験スクリプトと負例境界の JSON 索引はリポジトリ直下の \texttt{AI\_DISCOVERY\_BENCHMARK\_INDEX.json}、\texttt{CLAIMS.md}、および \texttt{BENCHMARKS.md} に集約している（\url{https://github.com/AGT1973/POLYDIM_EinSof}）。
+\end{itemize}
+\end{minipage}}
+\end{center}
+
+\section{独立領域ハードウェア補助検証：IBM Quantum Heron r2 QPU（非古典領域）}
+\label{sec:qpu}
+
+\begin{center}
+\fbox{\begin{minipage}{0.95\linewidth}
+\small
+\textbf{主張境界ファイアウォール（C-06 Explicit Non-Claim Firewall）：}\\
+本節で報告する IBM Quantum（Heron r2 156Q プロセッサ：\texttt{ibm\_fez}, \texttt{ibm\_kingston}, \texttt{ibm\_marrakesh}）上の実機実験は、量子カーネル・Gram 行列に対するクライアント側 Lindblad-TREX 誤差緩和・半正定値（PSD）射影、および Mermin 不等式検証を独立に評価した\textbf{補助的・交差領域実験}である。これらは\textbf{古典ホスト上の共有メモリ IPC（\texttt{PmtpShmBus}）の速度・正当性や LLM 間の意味許容性（Gate~3）を証明・加速するものではない}。また古典 Stiefel 等長性誤差（図~\ref{fig:stiefel}）は QPU 測定値ではなく倍精度古典演算の結果である。
+\end{minipage}}
+\end{center}
+
+\vspace{2mm}
+前掲の非主張境界（\texttt{C-06}）を厳密に保持した上で、実機量子ノイズ環境における半正定値射影および Stiefel 数値パイプラインの動作記録を表~\ref{tab:qpu} に示す。
+
+\begin{table}[htbp]
+\centering
+\caption{IBM Quantum Heron r2 (156Q) 実機実行ログおよびクライアント側緩和記録（補助検証）}
+\label{tab:qpu}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lp{3.4cm}lp{2.4cm}p{5.5cm}@{}}
+\toprule
+バックエンド & Job ID & ショット数 & 回路条件 & 実測結果と適用境界 \\
+\midrule
+\texttt{ibm\_fez} & \texttt{dc50a1qnj2vs73dkr13g} & 4,096 & \texttt{depth\_x=36}, \texttt{depth\_z=32} & $X$ 基底 $p_{000}=0.548828$（理想値 $0.5625$、標準誤差 $\approx 0.00777$ に対し $-1.76\sigma$ 差）、$Z$ 基底 TVD $=0.025879$。後処理 Stiefel 4 次欠陥 $=0.0$ \\
+\texttt{ibm\_fez} & \texttt{dc48c3inj2vs73djlu60} & 2,048$\times$10 & $4\times 4$ Gram 行列（図~\ref{fig:gram}, \ref{fig:bp}） & 4 標本小規模試験で QSVM ROC-AUC $1.0000$（古典 1-WL $0.6059$ / RBF SVM $0.6007$ / RF $0.4514$）。ただし小標本（4 標本）のため一般優位性は主張しない \\
+\texttt{ibm\_kingston} & \texttt{dbkj659ffo6c73bbkp3g}\newline \texttt{dbkiat1kdqps7392h4tg} & 4,000 & TREX+PSD 緩和検証 & 実機ノイズ下におけるクライアント側 TREX+PSD 射影パイプラインの動作記録 \\
+\texttt{ibm\_marrakesh} & Mermin 検証ジョブ & 4,000 & 3 量子ビット Mermin & 観測値 $3.656 > 2.0$（古典局所実在上限を超過；古典 IPC 性能とは独立） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+図~\ref{fig:gram} に \texttt{ibm\_fez}（\texttt{dc48c3inj2vs73djlu60}）で測定した $4\times 4$ Gram 行列（生データ vs.\ クライアント側 Lindblad-TREX + PSD 処理後行列、および符号付き残差 $\Delta G = G_{\mathrm{IBM}} - G_{\mathrm{ref}} \in [-0.110, -0.021]$）を示す。理想行列が利用不可であったため、これは理論値との一致ではなく「誤差緩和・PSD 処理前後の差分効果」を測定した記録である。また図~\ref{fig:bp} の $4\mathrm{Q}\to 12\mathrm{Q}$ 分散スケーリング（HEA $313\times$ 減衰、Ambient $468\times$ 減衰、POLYDIM $0.419\times$、12Q 時点の分散値 $0.000166$）は 2 点（4Q/12Q）のみに基づく観測であり、一般的なスケーリング則を主張するものではない。
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{figures/graph_04_ibm_gram_matrices.png}
+\caption{\texttt{ibm\_fez} 上の実測 $4\times 4$ Gram 行列比較（処理後参照行列・生出力・符号付き残差）。全残差が負値（$-0.110\text{--}-0.021$）であり、緩和処理の効果を示す。}
+\label{fig:gram}
+\end{minipage}
+\hfill
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{figures/graph_02_barren_plateau.png}
+\caption{$4\mathrm{Q}$ と $12\mathrm{Q}$ における勾配分散比較（HEA $313\times$、Ambient $468\times$、POLYDIM $0.419\times$、12Q 分散 $0.000166$）。2 点比較のため一般法則ではない。}
+\label{fig:bp}
+\end{minipage}
 \end{figure}
 
-Table~\ref{tab:bounds} の 4 腕比較（(1) テキストベースライン、(2) ゲートなし直接潜在注入、(3) ゲート付きブリッジ、(4) 尺度分離・$O(1)$ コンパイル統合 MVM）から次の定量的知見が得られた。
+\section{制約事項・結論および各種開示事項}
+\label{sec:conclusion}
+
+本研究の明確な制約事項は以下の 3 点である。第一に、未整列の異種モデル間での直接潜在通信（C2C 型）は、対応付け写像が明示的に学習されない限り安全のため無効化され、UTF-8 テキストフォールバックが選択される。第二に、Tesla T4 $n=200$ 実験におけるトリガ追加（$74.0\%$ vs.\ $70.0\%$）は方向性差に留まり、統計的優位性の確立にはより大きなサンプルサイズと対比較検定が必要である。第三に、現行のネイティブ $O(1)$ ループコンパイラは x86\_64/SSE2 を対象としており、ARM64 バックエンドは今後の課題である。
+
+本稿は、分散 MVM 通信における「数値・多様体妥当性」と「意味保存」の非含意性（$\mathrm{Gate~1}\land\mathrm{Gate~2}\not\Rightarrow\mathrm{Gate~3}$）を証明し、$O(k)$ ゲージ解消モード、尺度分離型リーマン更新、$O(1)$ ネイティブコンパイル、および認証付き共有メモリ IPC を統合した。中立 IPC 比較、T4 対称境界、標準オープンウェイト再現手順、および主張境界 \texttt{C-06} を厳守した QPU 補助検証により、人間と自動検証系の双方が再現・反証可能な根拠体系を提示した。
+
+\section*{謝辞・Jxiv 投稿規程に基づく各種開示事項}
 \begin{itemize}
-    \item \textbf{ゲートなし直接注入の危険性：} 未整列の異種モデル間でそのまま KV/潜在表現を注入すると、受信単体（$55.0\%$）やテキスト通信（$78.3\%$）より低い $36.7\%$（$-41.7\,\mathrm{pts}$）へ崩壊する。これは定理~\ref{thm:non_implication} の実証的裏付けである。
-    \item \textbf{三段階ゲートの防御効果：} 同一モデル間では Gate 1--3 をすべて通過してトークンを $76\% \sim 81\%$ 削減しつつ、異種未整列モデル間では Gate 3 が意味不整合を事前遮断してテキスト通信（$78.3\%$）へ退避するため、劣化が完全に防止される。
-    \item \textbf{数値精度・尺度分離の必要性：} FP16 でのトリガ微調整は勾配発散（$0\%$）を起こすため FP32 学習が必須であり、また直交アダプタの学習には尺度分離型リーマン更新が不可欠である。
-\end{itemize}
-
-\section{制約事項と今後の課題}
-本研究には以下の明確な制約がある。第一に、未整列の異種モデル間での直接潜在通信（C2C 型）は、対をなすテキストベースラインを有意に上回る明示的アライメント写像が学習されない限り、本システムでは既定で無効化されテキストフォールバックが選択される。第二に、現行のネイティブ $O(1)$ ループコンパイラは x86\_64/SSE2 命令セットを対象としており、ARM64（NEON/SVE）バックエンドへの拡張は今後の課題である。
-
-\section{結論}
-本稿は、分散微小ベクトルモデル通信における「数値・多様体妥当性」と「受信側意味保存」の非含意性（$\mathrm{Gate\ 1} \land \mathrm{Gate\ 2} \not\Rightarrow \mathrm{Gate\ 3}$）を証明し、$O(k)$ ゲージ自由度を解消する三段階許容性ゲート、尺度分離型リーマン最適化、および定数サイズ $O(1)$ ネイティブコンパイルを統合した。正・負両面の対称的実証により、本枠組みは同一モデル間の大幅なトークン・遅延削減と、異種モデル間における壊滅的劣化の完全遮断を両立することを示した。
-
-\section*{謝辞・各種開示事項}
-\begin{itemize}
+    \item \textbf{未発表宣言（Originality）：} 本論文は日本語による書き下ろし原著論文であり、他の学術誌・会議録・プレプリントサーバにおいて未発表である（英語既報~\cite{garcia2026zenodo,garcia2026hal} の基盤枠組みを引用しつつ、三段階許容性ゲートおよび本稿の新規実験・証明を独立に構成している）。
     \item \textbf{謝辞および研究資金：} 本研究は独立研究イニシアチブによる自己資金で実施され、外部公的助成金は受領していない。独立再現監査に協力した Rafael Lor\'e 氏および図版作成に協力した Priyansh Pareshkumar 氏に感謝する。
     \item \textbf{利益相反（COI）：} 著者は本稿に関して開示すべき利益相反を有しない。
-    \item \textbf{倫理的配慮：} 本研究は公開ベンチマークおよび計算機実験のみを対象とし、ヒト被験者・個人情報・動物実験を含まない。
-    \item \textbf{生成AIの利用開示：} 本原稿の草稿作成、日本語表現の推敲、および文献整合性確認には著者の監督下で AI 支援ツールを使用したが、数式証明・実験実行・全記述の最終的な科学的責任は著者が負う。
-    \item \textbf{データおよびコードの公開：} ソースコードおよび再現スクリプトは公開リポジトリ（\url{https://github.com/AGT1973/POLYDIM_EinSof}）にて公開されている。
+    \item \textbf{倫理的配慮：} 本研究は公開データセットおよび計算機・クラウド実機上の数理実験のみを対象とし、ヒト被験者・個人情報・動物実験を含まない。
+    \item \textbf{生成AIの利用開示：} 本原稿の草稿作成、日本語学術表現の推敲、および文献・数値整合性の多重監査には著者の監督下でローカル推論ノードおよび AI 支援ツールを使用したが、数式証明・実験実行・最終記述のすべての科学的責任は著者が負う。
+    \item \textbf{データおよびコードの公開：} ソースコード、再現スクリプト、および機械可読ベンチマーク索引は MIT ライセンスのもと公開リポジトリ（\url{https://github.com/AGT1973/POLYDIM_EinSof}）および Hugging Face（\url{https://huggingface.co/Polydim-Einsof}）にて公開されている。
 \end{itemize}
 
 \begin{thebibliography}{99}
@@ -303,6 +489,9 @@ T.~Wolf, L.~Debut, V.~Sanh, J.~Chaumond, C.~Delangue, A.~Moi, P.~Cistac, T.~Raul
 
 \bibitem{garcia2026zenodo}
 A.~H. Garc\'ia Traba, ``Dimension Is All You Need: Eliminating the 1D Serialization Bottleneck via Native Manifold Computing,'' Zenodo, DOI: \texttt{10.5281/zenodo.21209973}, 2026.
+
+\bibitem{garcia2026hal}
+A.~H. Garc\'ia Traba, ``Dimension Is All You Need: Native Manifold Computing Framework,'' HAL Open Archive, \texttt{hal-05847496v1}, 2026.
 
 \end{thebibliography}
 
