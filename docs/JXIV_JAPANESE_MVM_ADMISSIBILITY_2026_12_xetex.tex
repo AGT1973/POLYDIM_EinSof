@@ -10,7 +10,10 @@
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{graphicx}
+\PassOptionsToPackage{hyphens}{url}
 \usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue,breaklinks=true}
+\def\UrlBreaks{\do\/\do-\do\_\do.}
 \usepackage{geometry}
 \geometry{margin=20mm}
 
@@ -342,6 +345,28 @@ $\mathrm{St}(16, 4096)$ & \texttt{PMTP\_polar\_safe\_v2} (QDWH) & 82,976.65 & $6
 \end{minipage}}
 \end{center}
 
+表~\ref{tab:git_links} に、本稿の全実験・実装・単体テストを単一クリックで検証できる公開 GitHub 直結リンク（\texttt{blob/main}）および公開モデル参照先をまとめる。
+
+\begin{table}[htbp]
+\centering
+\caption{公開再現アーティファクトおよび GitHub 直結リンク一覧（Classical IPC / T4 / Core / QPU）}
+\label{tab:git_links}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{3.4cm}p{11.6cm}@{}}
+\toprule
+対象項目（本稿参照先） & 公開リポジトリ直接検証 URL（\texttt{AGT1973/POLYDIM\_EinSof}, \texttt{main}） \\
+\midrule
+中核実装（第~\ref{sec:formal} 節） & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/pmtp/pmtp_admissibility.py}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/pmtp/pmtp_riemannian_stiefel.py}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/pmtp/pmtp_shm_bus.py}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/mthc.py} \\
+単体・不変性テスト（第~\ref{sec:formal} 節） & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/tests/test_admissibility_gate.py}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/tests/test_shm_security.py}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/tests/test_riemannian_and_mthc_loop.py} \\
+中立 IPC ベンチマーク（表~\ref{tab:ipc}） & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/benchmark_ipc_neutral.py}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/benchmark_ipc_neutral_results.json} \\
+Stiefel アブレーション（表~\ref{tab:stiefel_ablation}） & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/BENCHMARKS.md}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/AI_DISCOVERY_BENCHMARK_INDEX.json} \\
+Tesla T4 検証・限界値（表~\ref{tab:bounds}） & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/fp32_mathesis_ablation_200.py}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/out_fp32_ablation_200/ablation_report.json}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/hook_alpha_sweep_200.py}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/out_alpha_sweep_200/alpha_sweep_report.json}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/docs/AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md} \\
+IBM QPU 補助資料（表~\ref{tab:qpu}） & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/README.md}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/scripts/02_mermin_n3_ghz_ibm.py}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/mermin_3q_marrakesh_dbm99558ft8s738ueesg.json}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/silicio_real_ibm_kingston_multiproblema.json}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/intra_qpu_einsof_result.json}\newline \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/docs/figures/graph_04_expanded_captions.md} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{独立領域ハードウェア補助検証：IBM Quantum Heron r2 QPU（非古典領域）}
 \label{sec:qpu}
 
@@ -366,13 +391,15 @@ $\mathrm{St}(16, 4096)$ & \texttt{PMTP\_polar\_safe\_v2} (QDWH) & 82,976.65 & $6
 \toprule
 バックエンド & Job ID & ショット数 & 回路条件 & 実測結果と適用境界 \\
 \midrule
-\texttt{ibm\_fez} & \texttt{dc50a1qnj2vs73dkr13g} & 4,096 & \texttt{depth\_x=36}, \texttt{depth\_z=32} & $X$ 基底 $p_{000}=0.548828$（理想値 $0.5625$、標準誤差 $\approx 0.00777$ に対し $-1.76\sigma$ 差）、$Z$ 基底 TVD $=0.025879$。後処理 Stiefel 4 次欠陥 $=0.0$ \\
-\texttt{ibm\_fez} & \texttt{dc48c3inj2vs73djlu60} & 2,048$\times$10 & $4\times 4$ Gram 行列（図~\ref{fig:gram}, \ref{fig:bp}） & 4 標本小規模試験で QSVM ROC-AUC $1.0000$（古典 1-WL $0.6059$ / RBF SVM $0.6007$ / RF $0.4514$）。ただし小標本（4 標本）のため一般優位性は主張しない \\
-\texttt{ibm\_kingston} & \texttt{dbkj659ffo6c73bbkp3g}\newline \texttt{dbkiat1kdqps7392h4tg} & 4,000 & TREX+PSD 緩和検証 & 実機ノイズ下におけるクライアント側 TREX+PSD 射影パイプラインの動作記録 \\
-\texttt{ibm\_marrakesh} & Mermin 検証ジョブ & 4,000 & 3 量子ビット Mermin & 観測値 $3.656 > 2.0$（古典局所実在上限を超過；古典 IPC 性能とは独立） \\
+\texttt{ibm\_fez} & \href{https://quantum.ibm.com/jobs/dc50a1qnj2vs73dkr13g}{\texttt{dc50a1qnj2vs73dkr13g}} & 4,096 & \texttt{depth\_x=36}, \texttt{depth\_z=32} & $X$ 基底 $p_{000}=0.548828$（理想値 $0.5625$、標準誤差 $\approx 0.00777$ に対し $-1.76\sigma$ 差）、$Z$ 基底 TVD $=0.025879$。後処理 Stiefel 4 次欠陥 $=0.0$ \\
+\texttt{ibm\_fez} & \href{https://quantum.ibm.com/jobs/dc48c3inj2vs73djlu60}{\texttt{dc48c3inj2vs73djlu60}} & 2,048$\times$10 & $4\times 4$ Gram 行列（図~\ref{fig:gram}, \ref{fig:bp}） & 4 標本小規模試験で QSVM ROC-AUC $1.0000$（古典 1-WL $0.6059$ / RBF SVM $0.6007$ / RF $0.4514$）。ただし小標本（4 標本）のため一般優位性は主張しない \\
+\texttt{ibm\_kingston} & \href{https://quantum.ibm.com/jobs/dbkj659ffo6c73bbkp3g}{\texttt{dbkj659ffo6c73bbkp3g}}\newline \href{https://quantum.ibm.com/jobs/dbkiat1kdqps7392h4tg}{\texttt{dbkiat1kdqps7392h4tg}} & 4,000 & TREX+PSD 緩和検証 & 実機ノイズ下におけるクライアント側 TREX+PSD 射影パイプラインの動作記録 \\
+\texttt{ibm\_marrakesh} & \href{https://quantum.ibm.com/jobs/dbm99558ft8s738ueesg}{\texttt{dbm99558ft8s738ueesg}} & 4,000 & 3 量子ビット Mermin & 観測値 $3.656 > 2.0$（古典局所実在上限を超過；古典 IPC 性能とは独立） \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+なお、各 IBM Quantum 実機ジョブの公式確認 URL（\texttt{https://quantum.ibm.com/jobs/<job\_id>}）は表~\ref{tab:qpu} 中の各 Job ID にハイパーリンクとして埋め込まれており、対応する公開スクリプト・生 JSON ログは表~\ref{tab:git_links} の \texttt{quantum/} および \texttt{benchmarks/} 配下で参照できる。
 
 図~\ref{fig:gram} に \texttt{ibm\_fez}（\texttt{dc48c3inj2vs73djlu60}）で測定した $4\times 4$ Gram 行列（生データ vs.\ クライアント側 Lindblad-TREX + PSD 処理後行列、および符号付き残差 $\Delta G = G_{\mathrm{IBM}} - G_{\mathrm{ref}} \in [-0.110, -0.021]$）を示す。理想行列が利用不可であったため、これは理論値との一致ではなく「誤差緩和・PSD 処理前後の差分効果」を測定した記録である。また図~\ref{fig:bp} の $4\mathrm{Q}\to 12\mathrm{Q}$ 分散スケーリング（HEA $313\times$ 減衰、Ambient $468\times$ 減衰、POLYDIM $0.419\times$、12Q 時点の分散値 $0.000166$）は 2 点（4Q/12Q）のみに基づく観測であり、一般的なスケーリング則を主張するものではない。
 
