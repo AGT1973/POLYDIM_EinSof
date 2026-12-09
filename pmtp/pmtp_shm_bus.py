@@ -6,6 +6,7 @@
 # ============================================================================
 
 import os
+import sys
 import mmap
 import secrets
 import tempfile
@@ -584,6 +585,10 @@ class PmtpShmBus:
 
         # Fail-closed contra name-squatting o aislamiento memfd_create en Linux
         use_memfd = (self.backend == "memfd") and hasattr(os, "memfd_create")
+        # macOS POSIX shm_open limita el nombre a 31 bytes (con '/' inicial => <= 30 chars)
+        if (not use_memfd) and sys.platform == "darwin" and len(name) > 30:
+            short_tag = hashlib.blake2s(self.prefix.encode("utf-8"), digest_size=5).hexdigest()
+            name = f"p_{short_tag}_{self._instance_nonce}_{slab_id:04x}"
         flags = 0
         if use_memfd:
             shm = _MemfdShmAdapter(name=name, size=total_nbytes, seal_resize=True)

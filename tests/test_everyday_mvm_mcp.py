@@ -196,9 +196,28 @@ def test_mcp_stdio_jsonrpc_roundtrip():
     tool_names = {t["name"] for t in lines[1]["result"]["tools"]}
     assert {"mvm_ingest_md", "mvm_ingest_json", "mvm_duck_eval_mth", "mvm_relay_slab", "mvm_list_specs"} <= tool_names
     ingest_body = lines[3]["result"]["structuredContent"]
-    assert ingest_body["status"] == "OK"
+    assert ingest_body["status"] == "OK", ingest_body
     assert ingest_body["mvm_id"] == "MVM-03"
     assert ingest_body["stiefel_defect"] <= 1e-12
+
+    # Verify Windows cp1252 console encoding cannot break JSON-RPC UTF-8 ideograms
+    env_cp = dict(os.environ)
+    env_cp["PYTHONPATH"] = str(SUITE_ROOT)
+    env_cp["PYTHONIOENCODING"] = "cp1252"
+    env_cp.pop("PYTHONUTF8", None)
+    proc_cp = subprocess.run(
+        [sys.executable, "-u", str(SUITE_ROOT / "mcp_servers" / "everyday_mvm_mcp.py")],
+        input=reqs,
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+        env=env_cp,
+        timeout=25,
+    )
+    assert proc_cp.returncode == 0, proc_cp.stderr
+    lines_cp = [json.loads(ln) for ln in proc_cp.stdout.strip().splitlines() if ln.strip()]
+    assert len(lines_cp) == 4
+    assert lines_cp[3]["result"]["structuredContent"]["status"] == "OK", lines_cp[3]
 
 
 def test_redteam_control_x_and_aladin_overnight_findings():
@@ -241,18 +260,27 @@ def test_redteam_control_x_and_aladin_overnight_findings():
     with pytest.raises(ValueError):
         mvm_mcp._json_to_edge_features(nested, dim_d=64, rank_k=4)
 
-    # 6. VM state isolation: silent register resize & INIT=0 bypass forbidden; caller array mutation isolated
+    # 6. VM state isolation & bamboo COW flexibility (in-place COW + odd D safe in RAM, while bounds stay fail-closed)
     vm = MathesisDuckVM(max_steps=8)
-    caller_arr, _ = duck_coerce_to_stiefel(7.5, dim_d=16, rank_k=2)
+    caller_arr, _ = duck_coerce_to_stiefel(7.5, dim_d=15, rank_k=2)
     caller_snap = caller_arr.copy()
     regs, rcpt = vm.eval_mth(
-        "SECTION_VECTOR {\n  ROT_SYMPLECTIC_UK DEST=0x0 A=0x0 D=16 K=2 THETA=0.5\n}",
+        "SECTION_VECTOR {\n  ROT_SYMPLECTIC_UK DEST=0x0 A=0x0 D=15 K=2 THETA=0.5\n}",
         initial_slabs={"0x0": caller_arr},
-        default_d=16,
+        default_d=15,
         default_k=2,
     )
     assert float(np.max(np.abs(caller_arr - caller_snap))) == 0.0
+    assert rcpt.max_stiefel_defect <= 1e-12
     assert rcpt.halt_reached is False  # No HALT_EQUILIBRIUM executed -> must be False
+
+    # Shared bounds with AOT: reject out-of-range slab_id (> 0xFFFF) and K > D
+    with pytest.raises(DuckVmRuntimeError):
+        vm.eval_mth(
+            "SECTION_VECTOR {\n  RETRACT_STIEFEL_MAT DEST=0x10000 D=16 K=2 INIT=1\n  HALT_EQUILIBRIUM\n}",
+            default_d=16,
+            default_k=2,
+        )
 
     # Shape mismatch mid-flight must fail closed instead of silently resizing
     with pytest.raises(DuckVmRuntimeError):

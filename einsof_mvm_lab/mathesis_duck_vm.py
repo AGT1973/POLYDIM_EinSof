@@ -347,6 +347,22 @@ class MathesisDuckVM:
 
         tokens = mthc.Lexer(source, "<duck_vm>").tokenize()
         ast = mthc.Parser(tokens, "<duck_vm>").parse_program()
+        # Cotas de seguridad y opcodes admisibles compartidos con mthc (mithril),
+        # preservando flexibilidad copy-on-write y D impar en RAM (bambú).
+        for idx_op, stmt in enumerate(ast.children):
+            op_chk = str(stmt.attrs.get("opcode", stmt.value)).upper()
+            if op_chk not in mthc.STIEFEL_ADMISSIBLE_OPCODES:
+                raise DuckVmRuntimeError(f"Unsupported Mathesis opcode in DuckVM: {op_chk}")
+            for reg_attr in ("DEST", "A", "B"):
+                if reg_attr in stmt.attrs:
+                    sid_chk = int(stmt.attrs[reg_attr])
+                    if sid_chk < 0 or sid_chk > 0xFFFF:
+                        raise DuckVmRuntimeError(f"StaticBoundsError inst {idx_op}: {reg_attr}=0x{sid_chk:X} out of [0x0, 0xFFFF]")
+            d_chk = int(stmt.attrs.get("D", default_d))
+            k_chk = int(stmt.attrs.get("K", default_k))
+            _validate_bounds_dk(d_chk, k_chk, ctx=f"StaticBounds inst {idx_op} ({op_chk})")
+            if 64 + d_chk * k_chk * 8 > mthc.MAX_SLAB_PAYLOAD_BYTES:
+                raise DuckVmRuntimeError(f"StaticBoundsError inst {idx_op}: payload exceeds MAX_SLAB_PAYLOAD_BYTES")
         halt_lines = [
             tok.line
             for idx, tok in enumerate(tokens)

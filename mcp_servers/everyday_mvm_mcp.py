@@ -40,7 +40,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-# Proteger stdout exclusivamente para JSON-RPC 2.0
+# Proteger stdout exclusivamente para JSON-RPC 2.0 y forzar UTF-8 en stdio Windows (cp1252-safe)
+for _stream_name in ("stdin", "stdout", "stderr"):
+    _st = getattr(sys, _stream_name, None)
+    if _st is not None and hasattr(_st, "reconfigure"):
+        try:
+            _st.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 _REAL_STDOUT = sys.stdout
 sys.stdout = sys.stderr
 
@@ -99,6 +106,16 @@ def _verify_slab_token(slab_id: int, token: Optional[str], meta: Dict[str, Any])
         return True
     expected = meta.get("slab_token", "")
     return isinstance(token, str) and hmac.compare_digest(token, expected)
+
+
+def _allocate_next_slab_id(swarm: EverydayMvmSwarm) -> int:
+    max_s = max(1, int(getattr(swarm.bus, "max_slabs", 64) or 64))
+    for _ in range(max_s):
+        cand = swarm._next_slab_id
+        swarm._next_slab_id = 1 if cand >= max_s else (cand + 1)
+        if cand not in swarm.bus.slabs:
+            return cand
+    raise RuntimeError("No free slab_id slots available on PmtpShmBus")
 
 
 def _evict_oldest_slab_if_needed(swarm: EverydayMvmSwarm) -> None:
@@ -435,8 +452,7 @@ def _execute_mvm_pipeline(
     slab_token = None
     if emit_slab:
         _evict_oldest_slab_if_needed(swarm)
-        slab_id = swarm._next_slab_id
-        swarm._next_slab_id += 1
+        slab_id = _allocate_next_slab_id(swarm)
         flat = np.ascontiguousarray(out_mat.ravel(), dtype=np.float64)
         swarm.bus.allocate_tensor_slab(slab_id=slab_id, num_elements=flat.size, dtype=np.float64)
         if not swarm.bus.publish_snapshot_atomic(slab_id=slab_id, data=flat):
