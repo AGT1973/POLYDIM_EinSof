@@ -75,12 +75,17 @@ PROVIDER_KEY_POOLS = {
     "openrouter_free": ["openrouter_api_key", "OpenRouter_Ariel_Master", "OpenRouter"],
     # Paid SOTA (Bloqueadas salvo --paid)
     "bailian": ["ALIBABA_TOKEN_PLAN_ESSENTIAL", "Alibaba_Bailian_Pro", "alibaba_bailian_pro_key", "Alibaba_Bailian_Flash"],
-    "kimi": ["kimi_api_key", "Kimi_Moonshot_Pool1", "Kimi_Moonshot_Pool2"],
+    "kimi": ["Kimi_Moonshot_Paid_MS", "kimi_api_key", "Kimi_Moonshot_Pool1", "Kimi_Moonshot_Pool2"],
+    "kimi_paid": ["Kimi_Moonshot_Paid_MS"],
     "claude": ["Claude_Pool2", "Claude_Pool3", "Claude_Pool5", "Claude_Pool6", "Claude_Pool7"],
     "gemini": ["Gemini_Principal", "Gemini_Backup", "Gemini_Studio_Pool1", "Gemini_Studio_Pool2"],
+    "gemini_paid": ["Gemini_Paid_20USD"],
+    "zhipu_paid": ["Zhipu_Zai_Paid"],
+    "openai": ["OpenAI_Direct_Paid_30USD", "openai_api_key"],
     "openrouter": ["openrouter_api_key", "OpenRouter_Ariel_Master", "OpenRouter"],
     "cerebras": ["cerebras_api_key", "Cerebras_HighSpeed"],
     "deepseek": ["deepseek_api_key", "DeepSeek"],
+    "perplexity": ["Perplexity_Paga", "perplexity_api_key"],
 }
 
 
@@ -156,15 +161,21 @@ def load_vault_secrets():
             "GROQ_API_KEY": "Groq_Pool_01",
             "SAMBANOVA_API_KEY": "SambaNova_Pool_01",
             "GEMINI_API_KEY": "Gemini_Studio_Pool1",
+            "GEMINI_PAID_20USD_API_KEY": "Gemini_Paid_20USD",
             "GOOGLE_API_KEY": "Gemini_Principal",
+            "ZHIPU_API_KEY": "Zhipu_Zai_Paid",
+            "ZAI_API_KEY": "Zhipu_Zai_Paid",
+            "OPENAI_API_KEY": "OpenAI_Direct_Paid_30USD",
             "OPENROUTER_API_KEY": "openrouter_api_key",
             "KIMI_API_KEY": "kimi_api_key",
+            "KIMI_PAID_MS_API_KEY": "Kimi_Moonshot_Paid_MS",
             "MOONSHOT_API_KEY": "Kimi_Moonshot_Pool1",
             "ANTHROPIC_API_KEY": "Claude_Pool2",
             "CEREBRAS_API_KEY": "cerebras_api_key",
             "DEEPSEEK_API_KEY": "deepseek_api_key",
             "BAILIAN_TOKEN_PLAN_KEY": "ALIBABA_TOKEN_PLAN_ESSENTIAL",
             "DASHSCOPE_API_KEY": "Alibaba_Bailian_Pro",
+            "PERPLEXITY_API_KEY": "Perplexity_Paga",
         }
         try:
             for ln in GANDALF_ENV_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -306,10 +317,13 @@ def call_openai_compat(hub, base_url, model, prompt, max_tokens, vault, label, e
         body = {
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": effective_tokens,
-            "temperature": temperature,
         }
-        data = _http_post_json(url, headers, body)
+        if "api.openai.com" in base_url or hub == "openai":
+            body["max_completion_tokens"] = effective_tokens
+        else:
+            body["max_tokens"] = effective_tokens
+            body["temperature"] = temperature
+        data = _http_post_json(url, headers, body, timeout=75)
         msg = data["choices"][0]["message"]
         return msg.get("content") or msg.get("reasoning_content") or msg.get("reasoning") or json.dumps(msg)[:300]
 
@@ -332,7 +346,7 @@ def call_anthropic(model, prompt, max_tokens, vault, label):
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": prompt}],
         }
-        data = _http_post_json(url, headers, body)
+        data = _http_post_json(url, headers, body, timeout=75)
         blocks = [b.get("text", "") for b in data.get("content", []) if b.get("type") == "text"]
         return "\n".join(blocks).strip()
 
@@ -432,12 +446,16 @@ def build_sabios_roster(bailian_base):
     """Roster SOTA pago (requiere --paid explicitamente)."""
     or_headers = {"HTTP-Referer": "https://github.com/AGT1973/POLYDIM_EinSof", "X-Title": "POLYDIM-Sabios"}
     return [
-        {"label": "Kimi K3.1 Pro (Moonshot Direct)", "kind": "openai", "hub": "kimi", "base": "https://api.moonshot.ai/v1", "model": "kimi-k3.1-pro", "temperature": 1.0, "tier": "PAID"},
+        {"label": "Kimi K3.1 Pro (Moonshot Direct Paid)", "kind": "openai", "hub": "kimi_paid", "base": "https://api.moonshot.ai/v1", "model": "kimi-k3.1-pro", "temperature": 1.0, "tier": "PAID"},
+        {"label": "DeepSeek V4 Pro (Direct Paid)", "kind": "openai", "hub": "deepseek", "base": "https://api.deepseek.com/v1", "model": "deepseek-v4-pro", "tier": "PAID"},
         {"label": "Claude Opus 5.5 (Anthropic Direct)", "kind": "claude", "hub": "claude", "model": "claude-opus-5-5", "tier": "PAID"},
-        {"label": "Qwen4 Max (Alibaba Bailian SG)", "kind": "openai", "hub": "bailian", "base": bailian_base, "model": "qwen4-max", "tier": "PAID"},
+        {"label": "Qwen3.8 Max (Alibaba Bailian SG)", "kind": "openai", "hub": "bailian", "base": bailian_base, "model": "qwen3.8-max", "tier": "PAID"},
         {"label": "DeepSeek V4.1 Flash (Bailian SG)", "kind": "openai", "hub": "bailian", "base": bailian_base, "model": "deepseek-v4.1-flash", "tier": "PAID"},
-        {"label": "Gemini 4 Hydrogen (Google Direct)", "kind": "gemini", "hub": "gemini", "model": "gemini-4-hydrogen", "tier": "PAID"},
+        {"label": "Gemini 3.8 Flash (Google Direct Paid)", "kind": "gemini", "hub": "gemini_paid", "model": "gemini-3.8-flash", "tier": "PAID"},
+        {"label": "Gemini 4 Hydrogen (Google Direct)", "kind": "gemini", "hub": "gemini_paid", "model": "gemini-4-hydrogen", "tier": "PAID"},
+        {"label": "Zhipu Z.ai GLM-5.4 (Direct Paid)", "kind": "openai", "hub": "zhipu_paid", "base": "https://api.z.ai/api/paas/v4", "model": "glm-5.4", "tier": "PAID"},
         {"label": "Cerebras gpt-oss-120b (WSE)", "kind": "openai", "hub": "cerebras", "base": "https://api.cerebras.ai/v1", "model": "gpt-oss-120b", "tier": "PAID"},
+        {"label": "OpenAI Astra (Direct Paid $30)", "kind": "openai", "hub": "openai", "base": "https://api.openai.com/v1", "model": "gpt-6.2-astra", "tier": "PAID"},
         {"label": "OpenAI GPT-6.2 Astra (OpenRouter #1)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "openai/gpt-6.2-astra", "headers": or_headers, "tier": "PAID"},
         {"label": "DeepSeek V4 Pro (OpenRouter #2)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "deepseek/deepseek-v4-pro-0813", "headers": or_headers, "tier": "PAID"},
         {"label": "Gemini 4 Carbon (OpenRouter #3)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "google/gemini-4-carbon", "headers": or_headers, "tier": "PAID"},
@@ -502,6 +520,21 @@ def wrap_external_payload_helena(prompt: str, carrier_mode: str = "auto"):
 def enforce_vector_only_under_cache(prompt: str, carrier_mode: str = "auto") -> str:
     clean_text, _ = wrap_external_payload_helena(prompt, carrier_mode=carrier_mode)
     return clean_text
+
+
+def call_perplexity_verifier(prompt, max_tokens=400):
+    """Step 6 /deep-council: verificacion academica hostil via Perplexity Sonar-Pro."""
+    vault, _ = load_vault_secrets()
+    return call_openai_compat(
+        "perplexity",
+        "https://api.perplexity.ai",
+        "sonar-pro",
+        prompt,
+        max_tokens,
+        vault,
+        "Perplexity Sonar-Pro (Step 6 Verifier)",
+        temperature=0.1,
+    )
 
 
 async def run_sabios_fanout(

@@ -2487,6 +2487,33 @@ def compile_mathesis(
     return result
 
 
+def interpret_mathesis(
+    source: str,
+    slabs: Optional[Dict[Any, Any]] = None,
+    default_d: int = 64,
+    default_k: int = 4,
+    max_steps: int = 256,
+) -> Dict[str, Any]:
+    """Ejecuta código Mathesis (.mth) en tiempo real sin compilar vía MathesisDuckVM."""
+    from einsof_mvm_lab.mathesis_duck_vm import MathesisDuckVM
+
+    vm = MathesisDuckVM(max_steps=max_steps)
+    regs, rcpt = vm.eval_mth(source, initial_slabs=slabs, default_d=default_d, default_k=default_k)
+    return {
+        "status": rcpt.status,
+        "exit_code": 0,
+        "mode": rcpt.mode,
+        "opcodes_executed": rcpt.opcodes_executed,
+        "halt_reached": rcpt.halt_reached,
+        "max_stiefel_defect": rcpt.max_stiefel_defect,
+        "neumaier_checksum": rcpt.neumaier_checksum,
+        "register_shapes": {k: list(v) for k, v in rcpt.register_shapes.items()},
+        "falsum_triggered": rcpt.falsum_triggered,
+        "interpret_ms": rcpt.latency_ms,
+        "trace": rcpt.trace,
+    }
+
+
 def _resolve_output_path(base: str, target: str, compile_only: bool, explicit_output: Optional[str] = None) -> str:
     if explicit_output:
         return explicit_output
@@ -2599,9 +2626,16 @@ def main():
                     help='Activar descriptor de memoria compartida PmtpShmBus zero-copy')
     ap.add_argument('--emit-proof', action='store_true',
                     help='Emitir y verificar prueba Lean 4 de cotas/no-aliasing + certificado .cert.json (PCC)')
+    ap.add_argument('-I', '--interpret', action='store_true',
+                    help='Interpretar en tiempo real con MathesisDuckVM sin compilar binario en disco')
+    ap.add_argument('--duck-slabs', metavar='JSON',
+                    help='Slabs iniciales en JSON para modo --interpret (ej: "{\"0x0\": [[1,0],[0,1]]}")')
     ap.add_argument('--no-lean-verify', action='store_true',
                     help='Generar archivo .proof.lean sin invocar lean.exe (solo si Lean no está instalado)')
     args = ap.parse_args()
+
+    if args.interpret and args.batch:
+        ap.error('--interpret no se puede combinar con --batch')
 
     if args.batch:
         t_batch = time.perf_counter()
@@ -2640,6 +2674,23 @@ def main():
             source = f.read()
         input_label = args.input
         base = os.path.splitext(args.input)[0]
+
+    if args.interpret:
+        slabs_obj = json.loads(args.duck_slabs) if args.duck_slabs else None
+        try:
+            res = interpret_mathesis(source, slabs=slabs_obj)
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(
+                    f"[+] MathesisDuckVM (--interpret, 0 compilación): status={res['status']} "
+                    f"ops={res['opcodes_executed']} defect={res['max_stiefel_defect']:.3e} "
+                    f"latency={res['interpret_ms']}ms"
+                )
+            sys.exit(0 if res.get('exit_code', 1) == 0 else 1)
+        except Exception as e:
+            print(f"[!] Error en intérprete MathesisDuckVM: {e}", file=sys.stderr)
+            sys.exit(1)
 
     output = _resolve_output_path(base, args.target, args.compile_only, args.output)
 

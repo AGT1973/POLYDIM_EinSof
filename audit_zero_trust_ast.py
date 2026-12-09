@@ -18,17 +18,17 @@ import platform
 
 # Hashes canónicos POSIX (LF) universales (independientes de CRLF / git autocrlf)
 CANONICAL_LF_HASHES = {
-    "mthc.py": "bdbf6fe0e31f320daf03c704b928d7dc526bef68d2537ce054cb3783c9a6a621",
+    "mthc.py": "730f17046bc99a154f92963aa28ce55410f8462bee08ed31816736c61c130f5e",
     "setup_mathesis.py": "3c8c793c1bb6aed3a79a323c77d5d10d77d8339b741757a01c480b019d96d531",
-    "test_mthc_suite.py": "946fe57be72e5c2b86c087904f1689d5375e41d423269ea99128513a111357c7",
+    "tests/test_mthc_hardening_kit.py": "fece4ed7c06718e05a657c048e64fcf45294bd656e776ba649dafc041f1787f7",
     "primer_ejecutable.mth": "e9ab5569f8c54cdb6a193678bbe64d43e7be77fc2a0860183a6c60201ed8986d"
 }
 
 # Hashes Windows CRLF (checkout con autocrlf=true)
 WINDOWS_CRLF_HASHES = {
-    "mthc.py": "fed788befa35f60df4e3329bbb7043bde4d9c31dfa2d4008940c94c01f969bc2",
+    "mthc.py": "c4446a1c6aa3b0d44ebe62e8373053511f8cef9ac679c1cbfacf0a1efed8e45c",
     "setup_mathesis.py": "489bc283cbbe3b313c3c73ae0cdfc92fc36bad001f37facc8f2141d38c0fdad0",
-    "test_mthc_suite.py": "5b51bb3b7e4cebe3f0739e43389dbe38eb97b05a2e0d0a6110487960abef6dab",
+    "tests/test_mthc_hardening_kit.py": "fece4ed7c06718e05a657c048e64fcf45294bd656e776ba649dafc041f1787f7",
     "primer_ejecutable.mth": "57df1bd5582fa3b8bfa43bef3c536aa1f91d5226a756eed2a6ffe3da869b8f57"
 }
 
@@ -138,7 +138,7 @@ def certify_sandbox_exit():
     print("=" * 75)
     print("  CERTIFICACIÓN AST DEL NÚCLEO DE COMPILACIÓN mthc.py (EXIT CODE 0)")
     print("  Alcance explícito: audita exclusivamente mthc.py, setup_mathesis.py,")
-    print("  test_mthc_suite.py y primer_ejecutable.mth (NO cubre servidores MCP ni")
+    print("  tests/test_mthc_hardening_kit.py y primer_ejecutable.mth (NO cubre servidores MCP ni")
     print("  setup_einsof.py ni herramientas externas en tools/).")
     print("  1. Integridad Criptográfica: Hashes SHA-256 verificados.")
     print("  2. Superficie de Red en mthc.py: 0 imports de sockets/HTTP.")

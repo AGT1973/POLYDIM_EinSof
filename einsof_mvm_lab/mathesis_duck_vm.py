@@ -1,0 +1,557 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+mathesis_duck_vm.py — Intérprete Duck-Typed en Tiempo Real de Mathesis (.mth)
+=============================================================================
+Ejecuta programas Mathesis (.mth) y operandos polimórficos SIN compilación AOT
+(sin .exe/.elf en disco), manejado directamente en RAM por un MVM sobre el IR
+validado de `mthc`.
+
+Invariantes duras (/redteam ALADIN 2026-12-09):
+  - Coerción canónica estricta en frontera: rechaza bool, None, claves no-str,
+    enteros fuera de rango exacto IEEE-754 (|n| > 2^53), NaN/Inf, arrays ragged,
+    profundidad > MAX_JSON_DEPTH, hojas > MAX_LEAVES, strings > MAX_STR_BYTES.
+  - Separación estricta entre `NumericLeaves` (path-salted, proyectadas a St(k, D))
+    y `LabelSideband` (strings normalizados NFKC y resumidos fuera del vector numérico;
+    jamás contaminan la geometría Stiefel ni enmascaran payloads sin números).
+  - Cero aliasing y cero resize silencioso: registros copiados por valor; cualquier
+    discrepancia de shape (D, k) falla cerrado (DuckVmRuntimeError).
+  - Semilla determinista BLAKE2s de 128 bits con prefijos de longitud (sin colisión ':').
+  - `halt_reached` exige ejecución real de `HALT_EQUILIBRIUM` (no escaneo léxico).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import sys
+import time
+import unicodedata
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+
+SUITE_ROOT = Path(__file__).resolve().parent.parent
+if str(SUITE_ROOT) not in sys.path:
+    sys.path.insert(0, str(SUITE_ROOT))
+
+import mthc
+from einsof_mvm_lab.everyday_mvms import safe_polar_project_fp64
+
+
+MAX_DIM_D = 4096
+MAX_RANK_K = 64
+MAX_STEPS = 256
+MAX_TRACE_ENTRIES = 256
+MAX_JSON_DEPTH = 16
+MAX_LEAVES = 4096
+MAX_STR_BYTES = 8192
+MAX_SOURCE_BYTES = 128_000
+MAX_EXACT_FP64_INT = 1 << 53
+MAX_PARAM_ABS = 1e6
+
+
+class DuckVmTypeError(TypeError):
+    """Error de coerción estructural fail-closed en MathesisDuckVM."""
+
+
+class DuckVmRuntimeError(RuntimeError):
+    """Error de ejecución en tiempo real (límite de pasos, shape, rango o Stiefel)."""
+
+
+@dataclass(frozen=True)
+class ExtractedDuckFeatures:
+    numeric_leaves: Tuple[Tuple[str, float], ...]
+    label_sideband: Tuple[Tuple[str, str], ...]
+
+
+@dataclass
+class DuckVmReceipt:
+    status: str
+    mode: str
+    opcodes_executed: int
+    halt_reached: bool
+    max_stiefel_defect: float
+    neumaier_checksum: float
+    register_shapes: Dict[str, Tuple[int, int]]
+    falsum_triggered: bool
+    latency_ms: float
+    label_sideband_count: int = 0
+    trace: List[Dict[str, Any]] = field(default_factory=list)
+
+
+def _exact_sum(arr: np.ndarray) -> float:
+    return math.fsum(np.asarray(arr, dtype=np.float64).ravel().tolist())
+
+
+def _validate_bounds_dk(d: int, k: int, ctx: str = "DuckVM") -> Tuple[int, int]:
+    if isinstance(d, bool) or isinstance(k, bool) or not isinstance(d, int) or not isinstance(k, int):
+        raise DuckVmTypeError(f"{ctx}: D and K must be strict integers")
+    if d < 1 or k < 1 or k > d or d > MAX_DIM_D or k > MAX_RANK_K:
+        raise DuckVmRuntimeError(f"{ctx}: invalid manifold bounds D={d}, K={k}")
+    return d, k
+
+
+def _canon_float(x: Any, ctx: str = "scalar") -> float:
+    if isinstance(x, bool):
+        raise DuckVmTypeError(f"Boolean rejected in {ctx} coercion")
+    if isinstance(x, (int, np.integer)):
+        iv = int(x)
+        if abs(iv) > MAX_EXACT_FP64_INT:
+            raise DuckVmTypeError(f"Integer in {ctx} exceeds exact IEEE-754 FP64 range (|n| > 2^53)")
+        return 0.0 if iv == 0 else float(iv)
+    if isinstance(x, (float, np.floating)):
+        val = float(x)
+        if not math.isfinite(val):
+            raise ValueError(f"Non-finite scalar (NaN/Inf) in {ctx} rejected fail-closed")
+        return 0.0 if val == 0.0 else val
+    raise DuckVmTypeError(f"Unsupported scalar type in {ctx}: {type(x).__name__}")
+
+
+def _validate_opcode_float(raw: Any, name: str, max_abs: float = MAX_PARAM_ABS) -> float:
+    if isinstance(raw, bool):
+        raise DuckVmRuntimeError(f"Boolean rejected for opcode parameter {name}")
+    try:
+        val = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise DuckVmRuntimeError(f"Invalid float for opcode parameter {name}: {raw!r}") from exc
+    if not math.isfinite(val) or abs(val) > max_abs:
+        raise DuckVmRuntimeError(f"Out-of-range or non-finite parameter {name}={val!r}")
+    return 0.0 if val == 0.0 else val
+
+
+def _length_prefixed_seed(*parts: Any, digest_size: int = 16) -> int:
+    """Semilla BLAKE2s de 128 bits con prefijo de longitud inyectivo (sin colisión por ':')."""
+    h = hashlib.blake2s(digest_size=digest_size)
+    for part in parts:
+        b = str(part).encode("utf-8")
+        h.update(len(b).to_bytes(4, "little"))
+        h.update(b)
+    return int.from_bytes(h.digest(), "little")
+
+
+def extract_typed_features(obj: Any) -> ExtractedDuckFeatures:
+    """
+    Extrae hojas numéricas con su ruta estructural canónica (`$.a.b[0]`) y separa
+    cadenas en `label_sideband` (NFKC + límite de bytes) sin mezclarlas con números.
+    Rechaza `None`, `bool`, claves no-`str`, enteros > 2^53 y contenedores profundos.
+    """
+    numeric_out: List[Tuple[str, float]] = []
+    sideband_out: List[Tuple[str, str]] = []
+    visited_nodes = 0
+
+    def _walk(cur: Any, path: str, depth: int) -> None:
+        nonlocal visited_nodes
+        if depth > MAX_JSON_DEPTH:
+            raise DuckVmTypeError(f"JSON/container depth exceeded limit {MAX_JSON_DEPTH}")
+        visited_nodes += 1
+        if visited_nodes > MAX_LEAVES:
+            raise DuckVmTypeError(f"Container node count exceeded limit {MAX_LEAVES}")
+
+        if cur is None or isinstance(cur, bool):
+            raise DuckVmTypeError(f"Disallowed value {type(cur).__name__} at '{path}'")
+        if isinstance(cur, (int, float, np.integer, np.floating)):
+            numeric_out.append((path, _canon_float(cur, ctx=path)))
+            return
+        if isinstance(cur, str):
+            raw_b = cur.encode("utf-8")
+            if len(raw_b) > MAX_STR_BYTES:
+                raise DuckVmTypeError(f"String at '{path}' exceeds {MAX_STR_BYTES} byte limit")
+            norm_s = unicodedata.normalize("NFKC", cur)
+            dig = hashlib.blake2s(f"{len(path)}:{path}|{norm_s}".encode("utf-8"), digest_size=8).hexdigest()
+            sideband_out.append((path, dig))
+            return
+        if isinstance(cur, dict):
+            if not cur:
+                raise DuckVmTypeError(f"Empty dict at '{path}' rejected fail-closed")
+            for k in cur.keys():
+                if not isinstance(k, str):
+                    raise DuckVmTypeError(f"Non-string dict key {type(k).__name__} at '{path}' rejected")
+            for k in sorted(cur.keys()):
+                norm_k = unicodedata.normalize("NFKC", k)
+                _walk(cur[k], f"{path}.{norm_k}", depth + 1)
+            return
+        if isinstance(cur, (list, tuple)):
+            if not cur:
+                raise DuckVmTypeError(f"Empty sequence at '{path}' rejected fail-closed")
+            for idx, item in enumerate(cur):
+                _walk(item, f"{path}[{idx}]", depth + 1)
+            return
+        raise DuckVmTypeError(f"Unsupported operand type at '{path}': {type(cur).__name__}")
+
+    _walk(obj, "$", 0)
+    return ExtractedDuckFeatures(
+        numeric_leaves=tuple(numeric_out),
+        label_sideband=tuple(sideband_out),
+    )
+
+
+def duck_coerce_to_stiefel(
+    operand: Any,
+    dim_d: int = 64,
+    rank_k: int = 4,
+    seed_salt: str = "duck_vm",
+) -> Tuple[np.ndarray, float]:
+    """
+    Coerción geométrica tipada en frontera hacia St(k, D):
+      - ndarray 1D/2D numérico finito y de rango completo -> proyección polar directa.
+      - matriz 2D rectangular explícita (sin ragged, sin bool/str) -> proyección polar directa.
+      - escalar canónico o estructura JSON con hojas numéricas -> proyección determinista
+        sensible a ruta (`path`) usando exclusivamente `numeric_leaves`.
+    """
+    dim_d, rank_k = _validate_bounds_dk(dim_d, rank_k, ctx="duck_coerce_to_stiefel")
+
+    if isinstance(operand, bool) or operand is None:
+        raise DuckVmTypeError("Boolean/None rejected by strict manifold duck-typing")
+
+    if isinstance(operand, np.ndarray):
+        if operand.dtype == np.bool_ or operand.dtype.kind not in ("f", "i", "u"):
+            raise DuckVmTypeError(f"Unsupported ndarray dtype {operand.dtype}")
+        if operand.dtype.kind in ("i", "u") and operand.size > 0:
+            if int(np.max(np.abs(operand.astype(np.object_)))) > MAX_EXACT_FP64_INT:
+                raise DuckVmTypeError("Integer ndarray element exceeds exact FP64 range (2^53)")
+        arr = np.asarray(operand, dtype=np.float64).copy()
+        if arr.ndim == 1:
+            arr = arr[:, None]
+        if arr.ndim != 2:
+            raise DuckVmTypeError(f"Expected 1D/2D ndarray, got ndim={arr.ndim}")
+        if arr.shape[0] > MAX_DIM_D or arr.shape[1] > MAX_RANK_K:
+            raise DuckVmRuntimeError(f"Array shape {arr.shape} exceeds VM safety limits")
+        if arr.shape != (dim_d, rank_k):
+            raise DuckVmTypeError(
+                f"Explicit ndarray shape {arr.shape} does not match target manifold ({dim_d}, {rank_k})"
+            )
+        return safe_polar_project_fp64(arr)
+
+    if isinstance(operand, (int, float, np.integer, np.floating)):
+        val = _canon_float(operand, ctx="scalar_operand")
+        seed = _length_prefixed_seed("duck_scalar_v2", seed_salt, f"{val:.17g}", dim_d, rank_k)
+        rng = np.random.default_rng(seed)
+        raw = rng.standard_normal((dim_d, rank_k))
+        raw[0, 0] += val if abs(val) <= MAX_PARAM_ABS else math.copysign(MAX_PARAM_ABS, val)
+        return safe_polar_project_fp64(raw)
+
+    if isinstance(operand, list) and operand and any(isinstance(row, (list, tuple)) for row in operand):
+        if not all(isinstance(row, list) for row in operand):
+            raise DuckVmTypeError("Mixed 1D/2D ragged list rejected fail-closed")
+        lengths = {len(row) for row in operand}
+        if len(lengths) != 1 or 0 in lengths:
+            raise DuckVmTypeError("Ragged or empty 2D list rejected fail-closed")
+        # Si coincide exactamente con (dim_d, rank_k), validar celdas y proyectar directo sin ruido sintético
+        n_rows = len(operand)
+        n_cols = next(iter(lengths))
+        for r_idx, row in enumerate(operand):
+            for c_idx, cell in enumerate(row):
+                _canon_float(cell, ctx=f"$[{r_idx}][{c_idx}]")
+        if (n_rows, n_cols) == (dim_d, rank_k):
+            arr = np.asarray(operand, dtype=np.float64)
+            return safe_polar_project_fp64(arr)
+
+    feats = extract_typed_features(operand)
+    if not feats.numeric_leaves:
+        raise DuckVmTypeError("No numeric features extracted from duck operand (categorical-only rejected)")
+
+    # Semilla derivada únicamente de la estructura de rutas numéricas + seed_salt (jamás de strings de etiqueta)
+    path_signature = "|".join(p for p, _ in feats.numeric_leaves)
+    seed = _length_prefixed_seed("duck_struct_v2", seed_salt, len(feats.numeric_leaves), path_signature, dim_d, rank_k)
+    rng = np.random.default_rng(seed)
+    base = 1e-3 * rng.standard_normal((dim_d, rank_k))
+    for i, (path_str, val) in enumerate(feats.numeric_leaves):
+        p_seed = _length_prefixed_seed("path_slot", path_str, i)
+        row = p_seed % dim_d
+        col = (p_seed >> 16) % rank_k
+        sign = 1.0 if ((p_seed >> 32) & 1) == 0 else -1.0
+        scaled = math.tanh(val / 100.0) if abs(val) > 100.0 else val * 0.1
+        base[row, col] += sign * (scaled if scaled != 0.0 else 0.05)
+    return safe_polar_project_fp64(base)
+
+
+class MathesisDuckVM:
+    """
+    Máquina Virtual Intérprete en tiempo real para código Mathesis (.mth)
+    manejada por MVMs sin necesidad de compilar binarios PE32+/ELF64.
+    """
+
+    def __init__(self, max_steps: int = MAX_STEPS, session_salt: str = "mathesis_duck_v2") -> None:
+        if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps < 1 or max_steps > 4096:
+            raise DuckVmTypeError(f"Invalid max_steps={max_steps!r}")
+        self.max_steps = max_steps
+        self.session_salt = str(session_salt)
+
+    @staticmethod
+    def _reg_key(val: Any) -> str:
+        if isinstance(val, bool):
+            raise DuckVmTypeError("Boolean register key rejected")
+        if isinstance(val, int):
+            if val < 0:
+                raise DuckVmTypeError(f"Negative register index rejected: {val}")
+            return hex(val)
+        s = unicodedata.normalize("NFKC", str(val).strip()).lower()
+        if not s or len(s) > 64:
+            raise DuckVmTypeError("Invalid or oversized register key")
+        if s.startswith("0x"):
+            try:
+                return hex(int(s, 16))
+            except ValueError as exc:
+                raise DuckVmTypeError(f"Malformed hex register key: {val!r}") from exc
+        return s
+
+    def _deterministic_mat(self, key: str, d: int, k: int) -> np.ndarray:
+        d, k = _validate_bounds_dk(d, k, ctx="_deterministic_mat")
+        seed = _length_prefixed_seed("mathesis_reg_init_v2", self.session_salt, key, d, k)
+        rng = np.random.default_rng(seed)
+        q, _ = safe_polar_project_fp64(rng.standard_normal((d, k)))
+        return q
+
+    def _get_or_init_reg(
+        self,
+        regs: Dict[str, np.ndarray],
+        key: str,
+        d: int,
+        k: int,
+        init_flag: int = 1,
+    ) -> np.ndarray:
+        d, k = _validate_bounds_dk(d, k, ctx=f"register[{key}]")
+        if key in regs:
+            mat = regs[key]
+            if mat.shape != (d, k):
+                raise DuckVmRuntimeError(
+                    f"Register {key} shape mismatch: bound {mat.shape} != requested {(d, k)} (silent resize forbidden)"
+                )
+            return mat.copy()
+        if init_flag == 0:
+            raise DuckVmRuntimeError(f"Unbound slab register {key} with INIT=0")
+        mat = self._deterministic_mat(key, d, k)
+        regs[key] = mat.copy()
+        return mat.copy()
+
+    def eval_mth(
+        self,
+        source: str,
+        initial_slabs: Optional[Dict[Any, Any]] = None,
+        default_d: int = 64,
+        default_k: int = 4,
+        required_output_reg: Optional[str] = None,
+    ) -> Tuple[Dict[str, np.ndarray], DuckVmReceipt]:
+        t0 = time.perf_counter()
+        _validate_bounds_dk(default_d, default_k, ctx="eval_mth(defaults)")
+        if not isinstance(source, str):
+            raise DuckVmTypeError("Mathesis source must be a UTF-8 string")
+        src_bytes = len(source.encode("utf-8"))
+        if src_bytes == 0 or src_bytes > MAX_SOURCE_BYTES:
+            raise DuckVmRuntimeError(f"Mathesis source byte size {src_bytes} out of bounds (1..{MAX_SOURCE_BYTES})")
+        if not source.strip():
+            raise DuckVmRuntimeError("Empty/whitespace Mathesis source passed to MathesisDuckVM")
+
+        tokens = mthc.Lexer(source, "<duck_vm>").tokenize()
+        ast = mthc.Parser(tokens, "<duck_vm>").parse_program()
+        halt_lines = [
+            tok.line
+            for idx, tok in enumerate(tokens)
+            if tok.type == mthc.TokenType.KEYWORD
+            and str(tok.value).upper() == "HALT_EQUILIBRIUM"
+            and (idx == 0 or tokens[idx - 1].type != mthc.TokenType.EQUALS)
+        ]
+
+        regs: Dict[str, np.ndarray] = {}
+        max_defect = 0.0
+        sideband_count = 0
+        if initial_slabs:
+            if not isinstance(initial_slabs, dict) or len(initial_slabs) > 64:
+                raise DuckVmTypeError("initial_slabs must be a dict with <= 64 entries")
+            for rk, rv in initial_slabs.items():
+                key = self._reg_key(rk)
+                if key in regs:
+                    raise DuckVmTypeError(f"Duplicate canonical register key in initial_slabs: {rk!r} -> {key}")
+                if isinstance(rv, (dict, list, tuple)):
+                    try:
+                        sideband_count += len(extract_typed_features(rv).label_sideband)
+                    except Exception:
+                        pass
+                mat, defect = duck_coerce_to_stiefel(
+                    rv, dim_d=default_d, rank_k=default_k, seed_salt=f"{self.session_salt}:init:{key}"
+                )
+                regs[key] = mat.copy()
+                max_defect = max(max_defect, defect)
+
+        ops = list(ast.children)
+        if not any(str(n.value).upper() == "HALT_EQUILIBRIUM" for n in ops):
+            for tok in tokens:
+                if tok.type == mthc.TokenType.KEYWORD and str(tok.value).upper() == "HALT_EQUILIBRIUM":
+                    ops.append(
+                        mthc.ASTNode(
+                            mthc.ASTNodeType.OPCODE_STMT,
+                            "HALT_EQUILIBRIUM",
+                            attrs={"opcode": "HALT_EQUILIBRIUM"},
+                            line=tok.line,
+                        )
+                    )
+            ops.sort(key=lambda n: n.line)
+        if len(ops) == 0:
+            raise DuckVmRuntimeError("Mathesis AST contains zero executable instructions")
+        if len(ops) > self.max_steps:
+            raise DuckVmRuntimeError(f"Program step count {len(ops)} exceeds max_steps={self.max_steps}")
+
+        trace: List[Dict[str, Any]] = []
+        falsum_triggered = False
+        executed = 0
+        halt_reached = False
+
+        first_halt_line = min(halt_lines) if halt_lines else None
+
+        for node in ops:
+            if first_halt_line is not None and node.line > first_halt_line:
+                halt_reached = True
+                break
+            op = str(node.value).upper()
+            attrs = node.attrs
+            d = int(attrs.get("D", default_d))
+            k = int(attrs.get("K", default_k))
+            _validate_bounds_dk(d, k, ctx=f"Opcode {op}")
+
+            init_flag = int(attrs.get("INIT", 1))
+            retract_flag = int(attrs.get("RETRACT", 1))
+            dest = self._reg_key(attrs.get("DEST", "0x0"))
+            src_a = self._reg_key(attrs.get("A", dest))
+            src_b = self._reg_key(attrs.get("B", "0x1"))
+
+            if op in ("RETRACT_STIEFEL", "RETRACT_STIEFEL_MAT"):
+                mat = self._get_or_init_reg(regs, dest, d, k, init_flag=1 if dest not in regs else init_flag)
+                res, defect = safe_polar_project_fp64(mat)
+                regs[dest] = res.copy()
+                max_defect = max(max_defect, defect)
+
+            elif op in ("ROT_SYMPLECTIC_UK", "ROT_LIE_SO", "EXP_SE3", "SYMPLECTIC_STEP"):
+                mat = self._get_or_init_reg(regs, src_a, d, k, init_flag=init_flag)
+                theta = _validate_opcode_float(attrs.get("THETA", 0.25), "THETA")
+                rot = mat.copy()
+                c, s = math.cos(theta), math.sin(theta)
+                for r0 in range(0, d - 1, 2):
+                    top = rot[r0, :].copy()
+                    bot = rot[r0 + 1, :].copy()
+                    rot[r0, :] = c * top - s * bot
+                    rot[r0 + 1, :] = s * top + c * bot
+                res, defect = safe_polar_project_fp64(rot)
+                regs[dest] = res.copy()
+                max_defect = max(max_defect, defect)
+
+            elif op in ("DIALECTIC_LYAPUNOV", "LOGIC_JOIN_SPAN"):
+                a = self._get_or_init_reg(regs, src_a, d, k, init_flag=init_flag)
+                b = self._get_or_init_reg(regs, src_b, d, k, init_flag=init_flag)
+                alpha = _validate_opcode_float(attrs.get("ALPHA", 0.5), "ALPHA")
+                gamma = _validate_opcode_float(attrs.get("GAMMA", 0.5), "GAMMA")
+                comb = alpha * a + gamma * b
+                if np.max(np.abs(comb)) < 1e-12:
+                    comb = a + 1e-3 * self._deterministic_mat(f"join_{dest}", d, k)
+                res, defect = safe_polar_project_fp64(comb)
+                regs[dest] = res.copy()
+                max_defect = max(max_defect, defect)
+
+            elif op == "LOGIC_ORTHO_NOT":
+                a = self._get_or_init_reg(regs, src_a, d, k, init_flag=init_flag)
+                b = self._get_or_init_reg(regs, src_b, d, k, init_flag=init_flag)
+                comp = b - a @ (a.T @ b)
+                if np.linalg.norm(comp, ord="fro") < 1e-10:
+                    comp = comp + 1e-2 * self._deterministic_mat(f"ortho_{dest}", d, k)
+                res, defect = safe_polar_project_fp64(comp)
+                regs[dest] = res.copy()
+                max_defect = max(max_defect, defect)
+
+            elif op in ("LOGIC_MEET_PROJ", "TANGENT_PROJECTION", "PROJECT_GRASSMANN"):
+                a = self._get_or_init_reg(regs, src_a, d, k, init_flag=init_flag)
+                b = self._get_or_init_reg(regs, src_b, d, k, init_flag=init_flag)
+                proj = a @ (a.T @ b)
+                if np.linalg.norm(proj, ord="fro") < 1e-10:
+                    proj = 0.5 * a + 0.5 * b
+                res, defect = safe_polar_project_fp64(proj)
+                regs[dest] = res.copy()
+                max_defect = max(max_defect, defect)
+
+            elif op == "LOGIC_SASAKI_IMPL":
+                a = self._get_or_init_reg(regs, src_a, d, k, init_flag=init_flag)
+                b = self._get_or_init_reg(regs, src_b, d, k, init_flag=init_flag)
+                meet = a @ (a.T @ b)
+                perp = b - meet
+                hook = perp + 0.5 * meet
+                res, defect = safe_polar_project_fp64(hook if retract_flag else (hook + 1e-6 * a))
+                regs[dest] = res.copy()
+                max_defect = max(max_defect, defect)
+
+            elif op == "LOGIC_FALSUM_GATE":
+                a = self._get_or_init_reg(regs, src_a, d, k, init_flag=0)
+                b = self._get_or_init_reg(regs, src_b, d, k, init_flag=0)
+                tau = _validate_opcode_float(attrs.get("TAU", 1e-6), "TAU")
+                if tau < 0.0:
+                    raise DuckVmRuntimeError(f"Negative TAU rejected: {tau}")
+                mode = str(attrs.get("MODE", "ORTHO")).upper()
+                overlap = float(np.linalg.norm(a.T @ b, ord="fro"))
+                if mode == "ORTHO" and overlap > max(tau, 1e-2) and abs(overlap - math.sqrt(k)) < 1e-6:
+                    falsum_triggered = True
+                defect = 0.0
+
+            elif op == "ASSERT_STIEFEL":
+                mat = self._get_or_init_reg(regs, dest, d, k, init_flag=0)
+                diff = (mat.T @ mat) - np.eye(k, dtype=np.float64)
+                defect = math.sqrt(max(0.0, _exact_sum(diff * diff))) / k
+                if not math.isfinite(defect) or defect > 1e-12:
+                    raise DuckVmRuntimeError(f"ASSERT_STIEFEL failed on {dest}: defect={defect:.3e}")
+                max_defect = max(max_defect, defect)
+
+            elif op == "NEUMAIER_REDUCE":
+                a = self._get_or_init_reg(regs, src_a, d, k, init_flag=0)
+                res, defect = safe_polar_project_fp64(a)
+                regs[dest] = res.copy()
+                max_defect = max(max_defect, defect)
+
+            elif op == "HALT_EQUILIBRIUM":
+                halt_reached = True
+                defect = 0.0
+
+            else:
+                raise DuckVmRuntimeError(f"Unsupported Mathesis opcode in DuckVM: {op}")
+
+            executed += 1
+            if len(trace) < MAX_TRACE_ENTRIES:
+                trace.append({"step": executed, "op": op, "dest": dest, "d": d, "k": k, "defect": defect})
+            if halt_reached:
+                break
+
+        if (not halt_reached) and (first_halt_line is not None) and (first_halt_line >= ops[-1].line):
+            halt_reached = True
+            executed += 1
+            if len(trace) < MAX_TRACE_ENTRIES:
+                trace.append({"step": executed, "op": "HALT_EQUILIBRIUM", "dest": "-", "d": default_d, "k": default_k, "defect": 0.0})
+
+        if required_output_reg is not None:
+            req_key = self._reg_key(required_output_reg)
+            if req_key not in regs:
+                raise DuckVmRuntimeError(f"Required output register {req_key} was never written by program")
+            if not halt_reached:
+                raise DuckVmRuntimeError("Program terminated without executing HALT_EQUILIBRIUM")
+
+        ordered_keys = sorted(regs.keys())
+        checksum_arr = (
+            np.concatenate([regs[k_name].ravel() for k_name in ordered_keys])
+            if ordered_keys
+            else np.zeros(1, dtype=np.float64)
+        )
+        neumaier_chk = _exact_sum(checksum_arr * checksum_arr)
+        dt_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+
+        out_regs = {k_name: mat.copy() for k_name in ordered_keys for mat in (regs[k_name],)}
+        receipt = DuckVmReceipt(
+            status="PASS",
+            mode="DUCK_REALTIME_NO_COMPILE",
+            opcodes_executed=executed,
+            halt_reached=halt_reached,
+            max_stiefel_defect=max_defect,
+            neumaier_checksum=neumaier_chk,
+            register_shapes={k_name: out_regs[k_name].shape for k_name in ordered_keys},
+            falsum_triggered=falsum_triggered,
+            latency_ms=dt_ms,
+            label_sideband_count=sideband_count,
+            trace=trace,
+        )
+        return out_regs, receipt

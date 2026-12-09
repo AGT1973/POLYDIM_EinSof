@@ -18,6 +18,7 @@ inter-agente sobre St(k, D) y su cociente de Grassmann Gr(k, D) = St(k, D)/O(k):
 """
 
 from dataclasses import dataclass
+import math
 from typing import Optional
 import numpy as np
 
@@ -60,6 +61,8 @@ class PmtpAdmissibilityGate:
         U_arr = np.asarray(U, dtype=np.float64).copy()
         if U_arr.ndim == 1:
             U_arr = U_arr[:, None]
+        if U_arr.ndim != 2 or U_arr.size == 0 or not bool(np.all(np.isfinite(U_arr))):
+            raise ValueError("canonical_gauge_fix requires finite 1D/2D non-empty array")
         for j in range(U_arr.shape[1]):
             idx = int(np.argmax(np.abs(U_arr[:, j])))
             if U_arr[idx, j] < 0.0:
@@ -105,17 +108,42 @@ class PmtpAdmissibilityGate:
                 reason="REJECTED_GATE1_COMPILABILITY_OR_SHAPE",
             )
 
-        # Gate 2: Validez geométrica en St(k, D)
+        # Gate 2: Validez geométrica en St(k, D) (fail-closed ante overflow/NaN en Gram)
         k = X_arr.shape[1]
-        gram = np.dot(X_arr.T, X_arr)
-        stiefel_defect = float(np.max(np.abs(gram - np.eye(k, dtype=np.float64))))
-        if stiefel_defect > self.stiefel_tol:
+        max_abs = float(np.max(np.abs(X_arr)))
+        if not math.isfinite(max_abs) or max_abs > 1e150:
             return AdmissibilityVerdict(
                 admitted=False,
                 gate1_compilable=True,
                 gate2_stiefel_valid=False,
                 gate3_semantic_aligned=False,
-                stiefel_defect=stiefel_defect,
+                stiefel_defect=float("inf"),
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE2_OVERFLOW_OR_NAN",
+            )
+        gram = np.dot(X_arr.T, X_arr)
+        if not bool(np.all(np.isfinite(gram))):
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=False,
+                gate3_semantic_aligned=False,
+                stiefel_defect=float("inf"),
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE2_OVERFLOW_OR_NAN",
+            )
+        stiefel_defect = float(np.max(np.abs(gram - np.eye(k, dtype=np.float64))))
+        if not math.isfinite(stiefel_defect) or not (stiefel_defect <= self.stiefel_tol):
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=False,
+                gate3_semantic_aligned=False,
+                stiefel_defect=stiefel_defect if math.isfinite(stiefel_defect) else float("inf"),
                 grassmann_distance=float("inf"),
                 basis_cosine=0.0,
                 mode=mode,

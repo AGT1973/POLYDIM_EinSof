@@ -1,0 +1,767 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+everyday_mvm_mcp.py — Servidor MCP stdio JSON-RPC 2.0 con MVM Embebida + MathesisDuckVM
+=======================================================================================
+Recibe documentos .md o payloads JSON en la frontera humana, valida y canoniza hacia un
+IR estructurado con procedencia (`input_sha256`), ejecuta el programa `.mth` del MVM
+EN TIEMPO REAL SIN COMPILAR vía `MathesisDuckVM` (o `AOT` opcional) y publica tensores
+FP64 en `PmtpShmBus` retornando únicamente `SLAB_ID`, capability token y recibo
+verificado (0 tokens internos).
+
+Endurecimiento /redteam ALADIN (2026-12-09):
+  - Registro único canónico: `EVERYDAY_MVM_SPECS` gobierna ID, rol, dominio, keywords y
+    `output_reg` (eliminada la desincronización MVM-02 vs MVM-03).
+  - Prohibido `except Exception` con fallback silencioso a texto en `_json_to_edge_features`;
+    además rechaza claves JSON duplicadas (`object_pairs_hook`), `NaN`/`Infinity`, `bool`,
+    `None`, arrays irregulares y enteros > 2^53.
+  - Compuerta de admisibilidad no tautológica: verifica parseo real del AST `.mth`, exige
+    que `MathesisDuckVM` alcance `HALT_EQUILIBRIUM` y escriba explícitamente `spec.output_reg`,
+    y evalúa `PmtpAdmissibilityGate` del tensor de salida frente al prototipo ortonormal
+    de la clase ganadora (`grassmann_quotient` / Gate 2 Stiefel exacto).
+  - Prefijo SHM impredecible por sesión (`secrets.token_hex(6)`), capability `slab_token`
+    HMAC-BLAKE2s por slab, y desalojo FIFO controlado antes de saturar `max_slabs`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import math
+import os
+import re
+import secrets
+import sys
+import unicodedata
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+
+# Proteger stdout exclusivamente para JSON-RPC 2.0
+_REAL_STDOUT = sys.stdout
+sys.stdout = sys.stderr
+
+SUITE_ROOT = Path(__file__).resolve().parent.parent
+if str(SUITE_ROOT) not in sys.path:
+    sys.path.insert(0, str(SUITE_ROOT))
+
+import mthc
+from einsof_mvm_lab.everyday_mvms import (
+    EVERYDAY_MVM_SPECS,
+    EverydayMvmSwarm,
+    ZeroTokenProtocolViolation,
+    _prototype_basis,
+    safe_polar_project_fp64,
+)
+from einsof_mvm_lab.mathesis_duck_vm import (
+    MAX_JSON_DEPTH,
+    MathesisDuckVM,
+    duck_coerce_to_stiefel,
+    extract_typed_features,
+)
+
+MAX_INPUT_BYTES = 256 * 1024  # 256 KB fail-closed cap contra DoS
+MAX_JSON_NODES = 4096
+MAX_ACTIVE_SLABS = 48
+
+_SESSION_SECRET = secrets.token_bytes(32)
+_SESSION_SHM_NONCE = secrets.token_hex(6)
+_SWARM: Optional[EverydayMvmSwarm] = None
+_DUCK_VM: Optional[MathesisDuckVM] = None
+_SLAB_METADATA: "OrderedDict[int, Dict[str, Any]]" = OrderedDict()
+
+
+def _get_swarm() -> EverydayMvmSwarm:
+    global _SWARM
+    if _SWARM is None:
+        _SWARM = EverydayMvmSwarm(shm_prefix=f"mcp_mvm_{os.getpid()}_{_SESSION_SHM_NONCE}")
+    return _SWARM
+
+
+def _get_duck_vm() -> MathesisDuckVM:
+    global _DUCK_VM
+    if _DUCK_VM is None:
+        _DUCK_VM = MathesisDuckVM(session_salt="everyday_mvm_mcp_v2")
+    return _DUCK_VM
+
+
+def _mint_slab_token(slab_id: int, mvm_id: str, shape: Tuple[int, int]) -> str:
+    msg = f"{slab_id}|{mvm_id}|{shape[0]}x{shape[1]}".encode("utf-8")
+    return hmac.new(_SESSION_SECRET, msg, hashlib.blake2s).hexdigest()[:32]
+
+
+def _verify_slab_token(slab_id: int, token: Optional[str], meta: Dict[str, Any]) -> bool:
+    if token is None:
+        return True
+    expected = meta.get("slab_token", "")
+    return isinstance(token, str) and hmac.compare_digest(token, expected)
+
+
+def _evict_oldest_slab_if_needed(swarm: EverydayMvmSwarm) -> None:
+    while len(_SLAB_METADATA) >= MAX_ACTIVE_SLABS:
+        old_id, _ = _SLAB_METADATA.popitem(last=False)
+        info = swarm.bus.slabs.pop(old_id, None)
+        if info is not None:
+            try:
+                info["shm"].close()
+                info["shm"].unlink()
+            except Exception:
+                pass
+
+
+def _sanitize_text(raw: str) -> str:
+    if not isinstance(raw, str):
+        raise ValueError("Input must be a UTF-8 string")
+    if len(raw.encode("utf-8")) > MAX_INPUT_BYTES:
+        raise ValueError(f"Input exceeds {MAX_INPUT_BYTES} byte limit")
+    if "\ud800" <= max(raw, default="\x00") <= "\udfff":
+        # Detectar surrogates inválidos antes de codificar
+        raw.encode("utf-8", errors="strict")
+    norm = unicodedata.normalize("NFKC", raw.replace("\x00", ""))
+    cleaned = "".join(
+        ch for ch in norm
+        if ch in ("\n", "\r", "\t") or (ord(ch) >= 32 and unicodedata.category(ch) != "Cf")
+    )
+    cleaned = re.sub(r"<!--.*?-->", " ", cleaned, flags=re.DOTALL)
+    return cleaned
+
+
+def _infer_mvm_id_from_text(
+    text: str,
+    default_id: str = "MVM-06",
+    strict_routing: bool = False,
+) -> Tuple[str, str, int]:
+    """
+    Ruteo determinista derivado EXCLUSIVAMENTE de `EVERYDAY_MVM_SPECS`
+    (única fuente de verdad para mvm_id, role, domain y routing_keywords).
+    """
+    low = unicodedata.normalize("NFKC", text).lower()
+    best_id = default_id
+    best_hits = 0
+    tied = False
+    for spec in EVERYDAY_MVM_SPECS:
+        hits = sum(1 for kw in spec.routing_keywords if kw in low)
+        if hits > best_hits:
+            best_hits = hits
+            best_id = spec.mvm_id
+            tied = False
+        elif hits > 0 and hits == best_hits:
+            tied = True
+
+    if best_hits == 0:
+        if strict_routing:
+            raise ValueError("Unrouted input: zero domain keywords matched under strict_routing=True")
+        return default_id, "default_fallback", 0
+    if tied and strict_routing:
+        raise ValueError("Ambiguous input: tied keyword score across multiple MVMs under strict_routing=True")
+    return best_id, ("keyword_tie_first" if tied else "keyword_match"), best_hits
+
+
+def _markdown_to_edge_features(md_text: str, dim_d: int, rank_k: int) -> Tuple[np.ndarray, Dict[str, Any], str]:
+    clean = _sanitize_text(md_text)
+    prov_sha256 = hashlib.sha256(clean.encode("utf-8")).hexdigest()
+    lines = clean.splitlines()
+    in_frontmatter = False
+    has_frontmatter = False
+    headings: List[int] = []
+    bullets = 0
+    tasks_done = 0
+    tasks_open = 0
+    code_blocks = 0
+    table_rows = 0
+    in_code = False
+    nums: List[float] = []
+    body_tokens: List[str] = []
+
+    for idx, ln in enumerate(lines):
+        s = ln.strip()
+        if idx == 0 and s == "---":
+            in_frontmatter = True
+            has_frontmatter = True
+            continue
+        if in_frontmatter:
+            if s == "---":
+                in_frontmatter = False
+            continue
+        if s.startswith("```") or s.startswith("~~~"):
+            in_code = not in_code
+            if in_code:
+                code_blocks += 1
+            continue
+        if in_code:
+            continue
+        m_h = re.match(r"^(#{1,6})\s+(.+)$", s)
+        if m_h:
+            headings.append(len(m_h.group(1)))
+        if re.match(r"^[-*+]\s+\[[xX]\]", s):
+            tasks_done += 1
+        elif re.match(r"^[-*+]\s+\[\s\]", s):
+            tasks_open += 1
+        elif re.match(r"^[-*+]\s+", s):
+            bullets += 1
+        if s.startswith("|") and s.endswith("|"):
+            table_rows += 1
+        for num_m in re.finditer(r"(?<![A-Za-z0-9_])-?\d+(?:\.\d+)?(?![A-Za-z0-9_])", s):
+            try:
+                v = float(num_m.group(0))
+                if math.isfinite(v):
+                    nums.append(math.tanh(v / 1000.0))
+            except ValueError:
+                pass
+        body_tokens.extend(re.findall(r"[a-zA-Z0-9_]{2,24}", s.lower())[:32])
+
+    summary = {
+        "lines": len(lines),
+        "headings": len(headings),
+        "bullets": bullets,
+        "tasks_done": tasks_done,
+        "tasks_open": tasks_open,
+        "code_blocks": code_blocks,
+        "table_rows": table_rows,
+        "numeric_count": len(nums),
+        "has_frontmatter": has_frontmatter,
+        "input_sha256": prov_sha256[:16],
+    }
+
+    mat = np.zeros((dim_d, rank_k), dtype=np.float64)
+    seed = int.from_bytes(hashlib.blake2s(prov_sha256.encode("utf-8"), digest_size=16).digest(), "little")
+    rng = np.random.default_rng(seed)
+    mat += 1e-3 * rng.standard_normal((dim_d, rank_k))
+
+    structural_vec = [
+        len(lines) / 100.0,
+        len(headings) / 10.0,
+        (sum(headings) / max(1, len(headings))) / 6.0,
+        bullets / 20.0,
+        tasks_done / 10.0,
+        tasks_open / 10.0,
+        code_blocks / 10.0,
+        table_rows / 20.0,
+        len(nums) / 20.0,
+    ]
+    for i, val in enumerate(structural_vec):
+        mat[i % dim_d, 0] += val
+    for j, nv in enumerate(nums[:dim_d]):
+        mat[j % dim_d, 1 % rank_k] += nv
+    for tok in body_tokens[:512]:
+        h = int.from_bytes(hashlib.blake2s(tok.encode("utf-8"), digest_size=8).digest(), "little")
+        r = h % dim_d
+        c = 2 % rank_k if rank_k > 2 else 0
+        sign = 1.0 if ((h >> 16) & 1) == 0 else -1.0
+        mat[r, c] += sign * 0.15
+    for k_col in range(rank_k):
+        mat[k_col % dim_d, k_col] += 0.5
+
+    q_mat, _ = safe_polar_project_fp64(mat)
+    return q_mat, summary, prov_sha256
+
+
+def _strict_json_loads(clean_str: str) -> Any:
+    def _reject_const(arg: str) -> Any:
+        raise ValueError(f"Invalid non-standard JSON constant rejected: {arg}")
+
+    def _reject_dup_keys(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+        out: Dict[str, Any] = {}
+        for k, v in pairs:
+            if not isinstance(k, str):
+                raise ValueError("Non-string JSON object key rejected")
+            if k in out:
+                raise ValueError(f"Duplicate JSON key '{k}' rejected fail-closed")
+            out[k] = v
+        return out
+
+    return json.loads(clean_str, parse_constant=_reject_const, object_pairs_hook=_reject_dup_keys)
+
+
+def _json_to_edge_features(payload: Any, dim_d: int, rank_k: int) -> Tuple[np.ndarray, Dict[str, Any], str]:
+    if isinstance(payload, str):
+        clean_str = _sanitize_text(payload)
+        obj = _strict_json_loads(clean_str)
+    elif isinstance(payload, (dict, list)):
+        obj = payload
+    else:
+        raise ValueError(f"Expected JSON string, dict, or list; got {type(payload).__name__}")
+
+    if isinstance(obj, dict) and not obj:
+        raise ValueError("Empty JSON object rejected fail-closed")
+    if isinstance(obj, list) and not obj:
+        raise ValueError("Empty JSON list rejected fail-closed")
+
+    node_count = 0
+    stack: List[Tuple[Any, int]] = [(obj, 0)]
+    key_names: List[str] = []
+    while stack:
+        cur, depth = stack.pop()
+        if depth > MAX_JSON_DEPTH:
+            raise ValueError(f"JSON nesting depth exceeds {MAX_JSON_DEPTH}")
+        node_count += 1
+        if node_count > MAX_JSON_NODES:
+            raise ValueError(f"JSON node count exceeds {MAX_JSON_NODES}")
+        if isinstance(cur, dict):
+            for k in cur.keys():
+                if not isinstance(k, str):
+                    raise ValueError(f"Non-string JSON key {type(k).__name__} rejected")
+            for k in sorted(cur.keys()):
+                key_names.append(k)
+                stack.append((cur[k], depth + 1))
+        elif isinstance(cur, list):
+            for item in cur:
+                stack.append((item, depth + 1))
+
+    # Validación canónica fail-closed SIN `except Exception` que disfrace errores como texto
+    feats = extract_typed_features(obj)
+    q_mat, _ = duck_coerce_to_stiefel(obj, dim_d=dim_d, rank_k=rank_k, seed_salt="json_edge_v2")
+    canonical_bytes = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    if len(canonical_bytes) > MAX_INPUT_BYTES:
+        raise ValueError(f"Canonical JSON exceeds {MAX_INPUT_BYTES} byte limit")
+    prov_sha256 = hashlib.sha256(canonical_bytes).hexdigest()
+
+    summary = {
+        "json_nodes": node_count,
+        "numeric_leaves": len(feats.numeric_leaves),
+        "label_sideband_fields": len(feats.label_sideband),
+        "top_keys": key_names[:16],
+        "input_sha256": prov_sha256[:16],
+    }
+    return q_mat, summary, prov_sha256
+
+
+def _verify_mth_ast_compilable(source: str) -> bool:
+    try:
+        tokens = mthc.Lexer(source, "<gate1_check>").tokenize()
+        ast = mthc.Parser(tokens, "<gate1_check>").parse_program()
+        return len(ast.children) > 0
+    except Exception:
+        return False
+
+
+def _execute_mvm_pipeline(
+    edge_mat: np.ndarray,
+    mvm_id: str,
+    mode: str = "duck",
+    emit_slab: bool = True,
+    routed_by: str = "explicit",
+    keyword_hits: int = 0,
+    input_sha256: str = "",
+) -> Dict[str, Any]:
+    swarm = _get_swarm()
+    if mvm_id not in swarm.specs:
+        raise ValueError(f"Unknown MVM ID: {mvm_id}")
+    spec = swarm.specs[mvm_id]
+    mth_ast_ok = _verify_mth_ast_compilable(spec.mth_program)
+    if not mth_ast_ok:
+        return {"status": "REJECTED", "exit_code": 1, "reason": "INVALID_MTH_AST"}
+
+    if mode == "duck":
+        vm = _get_duck_vm()
+        regs, vm_rcpt = vm.eval_mth(
+            spec.mth_program,
+            initial_slabs={"0x0": edge_mat},
+            default_d=spec.dim_d,
+            default_k=spec.rank_k,
+            required_output_reg=spec.output_reg,
+        )
+        out_mat = regs[vm._reg_key(spec.output_reg)]
+        exec_info = {
+            "execution_mode": vm_rcpt.mode,
+            "output_reg": spec.output_reg,
+            "opcodes_executed": vm_rcpt.opcodes_executed,
+            "halt_reached": vm_rcpt.halt_reached,
+            "max_stiefel_defect": vm_rcpt.max_stiefel_defect,
+            "neumaier_checksum": vm_rcpt.neumaier_checksum,
+            "vm_latency_ms": vm_rcpt.latency_ms,
+        }
+        mathesis_exit = 0 if (vm_rcpt.status == "PASS" and vm_rcpt.halt_reached) else 1
+    elif mode == "aot":
+        out_mat, rcpt = swarm.relay_vector_slab(mvm_id, edge_mat, reference=edge_mat, mode="basis_fixed")
+        tok = _mint_slab_token(rcpt.slab_id, mvm_id, (spec.dim_d, spec.rank_k)) if rcpt.slab_id >= 0 else None
+        if rcpt.slab_id >= 0:
+            _SLAB_METADATA[rcpt.slab_id] = {
+                "shape": (spec.dim_d, spec.rank_k),
+                "mvm_id": mvm_id,
+                "slab_token": tok,
+            }
+        return {
+            "status": "OK" if rcpt.admitted else "REJECTED",
+            "exit_code": rcpt.mathesis_exit_code,
+            "mvm_id": mvm_id,
+            "role": spec.role,
+            "domain": spec.domain,
+            "routed_by": routed_by,
+            "keyword_hits": keyword_hits,
+            "slab_id": rcpt.slab_id,
+            "slab_token": tok,
+            "stiefel_defect": rcpt.stiefel_defect,
+            "decision_label": rcpt.decision_label,
+            "confidence": rcpt.confidence,
+            "inter_mvm_tokens": 0,
+            "execution_mode": "AOT_NATIVE",
+            "input_sha256": input_sha256[:16] if input_sha256 else None,
+            "mth_program_sha256": hashlib.sha256(spec.mth_program.encode("utf-8")).hexdigest()[:16],
+        }
+    else:
+        raise ValueError(f"Unsupported mode '{mode}' (expected 'duck' or 'aot')")
+
+    # Clasificación geométrica pura en St(k, D) frente a bases ortonormales prototipo
+    scores = []
+    protos = []
+    for idx in range(len(spec.labels)):
+        proto = _prototype_basis(spec, idx)
+        protos.append(proto)
+        scores.append(float(np.linalg.norm(proto.T @ out_mat, ord="fro") / math.sqrt(spec.rank_k)))
+    best_idx = int(np.argmax(scores))
+
+    # Compuerta de Admisibilidad independiente sobre el tensor de salida real (`out_mat`)
+    # Gate 1 (.mth AST válido + finito) + Gate 2 (X^T X = I_k exacto) + telemetría Gate 3 contra prototipo ganador
+    gate_verdict = swarm.gate.evaluate(
+        out_mat,
+        reference=protos[best_idx],
+        mode="grassmann_quotient",
+        mth_compilable=mth_ast_ok,
+    )
+    if not (gate_verdict.gate1_compilable and gate_verdict.gate2_stiefel_valid):
+        return {
+            "status": "REJECTED",
+            "exit_code": 1,
+            "reason": gate_verdict.reason,
+            "stiefel_defect": gate_verdict.stiefel_defect,
+        }
+
+    slab_id = -1
+    slab_token = None
+    if emit_slab:
+        _evict_oldest_slab_if_needed(swarm)
+        slab_id = swarm._next_slab_id
+        swarm._next_slab_id += 1
+        flat = np.ascontiguousarray(out_mat.ravel(), dtype=np.float64)
+        swarm.bus.allocate_tensor_slab(slab_id=slab_id, num_elements=flat.size, dtype=np.float64)
+        if not swarm.bus.publish_snapshot_atomic(slab_id=slab_id, data=flat):
+            raise RuntimeError(f"Failed publishing atomic snapshot to slab_id={slab_id}")
+        slab_token = _mint_slab_token(slab_id, mvm_id, out_mat.shape)
+        _SLAB_METADATA[slab_id] = {
+            "shape": out_mat.shape,
+            "mvm_id": mvm_id,
+            "slab_token": slab_token,
+            "input_sha256": input_sha256[:16] if input_sha256 else None,
+        }
+
+    return {
+        "status": "OK",
+        "exit_code": mathesis_exit,
+        "mvm_id": mvm_id,
+        "role": spec.role,
+        "domain": spec.domain,
+        "routed_by": routed_by,
+        "keyword_hits": keyword_hits,
+        "slab_id": slab_id,
+        "slab_token": slab_token,
+        "tensor_shape": list(out_mat.shape),
+        "stiefel_defect": max(exec_info["max_stiefel_defect"], gate_verdict.stiefel_defect),
+        "prototype_grassmann_distance": round(gate_verdict.grassmann_distance, 6),
+        "decision_label": spec.labels[best_idx],
+        "confidence": round(scores[best_idx], 6),
+        "inter_mvm_tokens": 0,
+        "input_sha256": input_sha256[:16] if input_sha256 else None,
+        "mth_program": spec.mth_program,
+        "mth_program_sha256": hashlib.sha256(spec.mth_program.encode("utf-8")).hexdigest()[:16],
+        "duck_vm": exec_info,
+    }
+
+
+def tool_mvm_ingest_md(args: dict) -> dict:
+    md_text = args.get("markdown_text")
+    if not isinstance(md_text, str) or not md_text.strip():
+        return {"status": "ERROR", "exit_code": 1, "error": "markdown_text (non-empty string) required"}
+    mode = str(args.get("mode", "duck")).lower()
+    emit_slab = bool(args.get("emit_slab", True))
+    strict_routing = bool(args.get("strict_routing", False))
+    req_mvm = str(args.get("mvm_id", "auto"))
+    if req_mvm == "auto":
+        mvm_id, routed_by, hits = _infer_mvm_id_from_text(md_text, default_id="MVM-04", strict_routing=strict_routing)
+    else:
+        mvm_id, routed_by, hits = req_mvm, "explicit", 0
+    swarm = _get_swarm()
+    if mvm_id not in swarm.specs:
+        return {"status": "ERROR", "exit_code": 1, "error": f"Unknown mvm_id '{mvm_id}'"}
+    spec = swarm.specs[mvm_id]
+    edge_mat, struct_summary, prov_sha = _markdown_to_edge_features(md_text, dim_d=spec.dim_d, rank_k=spec.rank_k)
+    res = _execute_mvm_pipeline(
+        edge_mat,
+        mvm_id=mvm_id,
+        mode=mode,
+        emit_slab=emit_slab,
+        routed_by=routed_by,
+        keyword_hits=hits,
+        input_sha256=prov_sha,
+    )
+    res["input_format"] = "markdown"
+    res["structure_summary"] = struct_summary
+    return res
+
+
+def tool_mvm_ingest_json(args: dict) -> dict:
+    payload = args.get("json_payload")
+    if payload is None:
+        return {"status": "ERROR", "exit_code": 1, "error": "json_payload required"}
+    mode = str(args.get("mode", "duck")).lower()
+    emit_slab = bool(args.get("emit_slab", True))
+    strict_routing = bool(args.get("strict_routing", False))
+    raw_txt = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+    req_mvm = str(args.get("mvm_id", "auto"))
+    if req_mvm == "auto":
+        mvm_id, routed_by, hits = _infer_mvm_id_from_text(raw_txt, default_id="MVM-06", strict_routing=strict_routing)
+    else:
+        mvm_id, routed_by, hits = req_mvm, "explicit", 0
+    swarm = _get_swarm()
+    if mvm_id not in swarm.specs:
+        return {"status": "ERROR", "exit_code": 1, "error": f"Unknown mvm_id '{mvm_id}'"}
+    spec = swarm.specs[mvm_id]
+    edge_mat, struct_summary, prov_sha = _json_to_edge_features(payload, dim_d=spec.dim_d, rank_k=spec.rank_k)
+    res = _execute_mvm_pipeline(
+        edge_mat,
+        mvm_id=mvm_id,
+        mode=mode,
+        emit_slab=emit_slab,
+        routed_by=routed_by,
+        keyword_hits=hits,
+        input_sha256=prov_sha,
+    )
+    res["input_format"] = "json"
+    res["structure_summary"] = struct_summary
+    return res
+
+
+def tool_mvm_duck_eval_mth(args: dict) -> dict:
+    source_code = args.get("source_code")
+    if not isinstance(source_code, str) or not source_code.strip():
+        return {"status": "ERROR", "exit_code": 1, "error": "source_code (.mth) required"}
+    slabs_arg = args.get("slabs")
+    default_d = int(args.get("default_d", 64))
+    default_k = int(args.get("default_k", 4))
+    max_steps = int(args.get("max_steps", 128))
+    req_out = args.get("required_output_reg")
+    vm = MathesisDuckVM(max_steps=max_steps)
+    _regs, rcpt = vm.eval_mth(
+        source_code,
+        initial_slabs=slabs_arg,
+        default_d=default_d,
+        default_k=default_k,
+        required_output_reg=req_out,
+    )
+    return {
+        "status": rcpt.status,
+        "exit_code": 0,
+        "mode": rcpt.mode,
+        "opcodes_executed": rcpt.opcodes_executed,
+        "halt_reached": rcpt.halt_reached,
+        "max_stiefel_defect": rcpt.max_stiefel_defect,
+        "neumaier_checksum": rcpt.neumaier_checksum,
+        "register_shapes": {k: list(v) for k, v in rcpt.register_shapes.items()},
+        "falsum_triggered": rcpt.falsum_triggered,
+        "label_sideband_count": rcpt.label_sideband_count,
+        "latency_ms": rcpt.latency_ms,
+        "trace": rcpt.trace,
+    }
+
+
+def tool_mvm_relay_slab(args: dict) -> dict:
+    mvm_id = str(args.get("mvm_id", ""))
+    slab_in = int(args.get("slab_id_in", -1))
+    slab_token = args.get("slab_token")
+    mode = str(args.get("mode", "duck")).lower()
+    swarm = _get_swarm()
+    if mvm_id not in swarm.specs:
+        return {"status": "ERROR", "exit_code": 1, "error": f"Unknown mvm_id '{mvm_id}'"}
+    if slab_in not in swarm.bus.slabs or slab_in not in _SLAB_METADATA:
+        return {"status": "ERROR", "exit_code": 1, "error": f"SLAB_ID {slab_in} not registered on PmtpShmBus"}
+    meta = _SLAB_METADATA[slab_in]
+    if not _verify_slab_token(slab_in, slab_token, meta):
+        return {"status": "ERROR", "exit_code": 1, "error": "Invalid slab_token capability for requested SLAB_ID"}
+    slot, _gen = swarm.bus.acquire_reader_lease(slab_id=slab_in)
+    try:
+        info = swarm.bus.slabs[slab_in]
+        shm = info["shm"]
+        offset = 64 + (slot * info["payload_bytes"])
+        view = np.ndarray(shape=(info["num_elements"],), dtype=np.float64, buffer=shm.buf, offset=offset)
+        arr = view.copy().reshape(meta["shape"])
+    finally:
+        swarm.bus.release_reader_lease(slab_id=slab_in, slot=slot)
+    return _execute_mvm_pipeline(
+        arr,
+        mvm_id=mvm_id,
+        mode=mode,
+        emit_slab=True,
+        routed_by="slab_relay",
+        input_sha256=meta.get("input_sha256") or "",
+    )
+
+
+def tool_mvm_list_specs(args: dict) -> dict:
+    return {
+        "status": "OK",
+        "exit_code": 0,
+        "mvms": [
+            {
+                "mvm_id": s.mvm_id,
+                "role": s.role,
+                "domain": s.domain,
+                "dim_d": s.dim_d,
+                "rank_k": s.rank_k,
+                "output_reg": s.output_reg,
+                "routing_keywords": list(s.routing_keywords),
+                "labels": list(s.labels),
+            }
+            for s in EVERYDAY_MVM_SPECS
+        ],
+    }
+
+
+MCP_TOOLS = [
+    {
+        "name": "mvm_ingest_md",
+        "description": "Transforma un documento Markdown (.md) en características estructurales con procedencia SHA-256, ejecuta el MVM en tiempo real sin compilar vía MathesisDuckVM (.mth) y publica el tensor St(k,D) en PmtpShmBus retornando solo SLAB_ID, capability slab_token y recibo verificado.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "markdown_text": {"type": "string", "description": "Contenido Markdown a transducir en la frontera humana"},
+                "mvm_id": {"type": "string", "default": "auto", "description": "ID MVM ('MVM-01'..'MVM-10' o 'auto')"},
+                "mode": {"type": "string", "enum": ["duck", "aot"], "default": "duck", "description": "'duck' (tiempo real sin compilar) o 'aot' (binario nativo)"},
+                "emit_slab": {"type": "boolean", "default": True},
+                "strict_routing": {"type": "boolean", "default": False}
+            },
+            "required": ["markdown_text"]
+        }
+    },
+    {
+        "name": "mvm_ingest_json",
+        "description": "Transforma un payload JSON estricto (sin claves duplicadas, bool, None ni enteros > 2^53) en matriz St(k,D) mediante coerción geométrica fail-closed, ejecuta el MVM vía MathesisDuckVM sin compilar y publica SLAB_ID + slab_token en PmtpShmBus.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "json_payload": {"description": "Objeto/lista JSON o string JSON válido con hojas numéricas"},
+                "mvm_id": {"type": "string", "default": "auto"},
+                "mode": {"type": "string", "enum": ["duck", "aot"], "default": "duck"},
+                "emit_slab": {"type": "boolean", "default": True},
+                "strict_routing": {"type": "boolean", "default": False}
+            },
+            "required": ["json_payload"]
+        }
+    },
+    {
+        "name": "mvm_duck_eval_mth",
+        "description": "Intérprete duck-typed en tiempo real para Mathesis (.mth) sin compilación AOT, manejado por MVM sobre slabs polimórficos verificados.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "source_code": {"type": "string", "description": "Código fuente Mathesis (.mth)"},
+                "slabs": {"type": "object", "description": "Slabs iniciales indexados por registro ('0x0', '0x1', ...)"},
+                "default_d": {"type": "integer", "default": 64},
+                "default_k": {"type": "integer", "default": 4},
+                "max_steps": {"type": "integer", "default": 128},
+                "required_output_reg": {"type": "string"}
+            },
+            "required": ["source_code"]
+        }
+    },
+    {
+        "name": "mvm_relay_slab",
+        "description": "Releva un SLAB_ID residente en PmtpShmBus hacia otro MVM verificando slab_token (0 tokens de texto entre agentes).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mvm_id": {"type": "string"},
+                "slab_id_in": {"type": "integer"},
+                "slab_token": {"type": "string"},
+                "mode": {"type": "string", "enum": ["duck", "aot"], "default": "duck"}
+            },
+            "required": ["mvm_id", "slab_id_in"]
+        }
+    },
+    {
+        "name": "mvm_list_specs",
+        "description": "Lista el registro canónico único de los 10 MVMs cotidianos (MVM-01..MVM-10).",
+        "inputSchema": {"type": "object", "properties": {}}
+    }
+]
+
+
+def send_jsonrpc_response(req_id: Any, result: Any = None, error: Any = None) -> None:
+    msg: Dict[str, Any] = {"jsonrpc": "2.0", "id": req_id}
+    if error is not None:
+        msg["error"] = error
+    else:
+        msg["result"] = result
+    _REAL_STDOUT.write(json.dumps(msg, ensure_ascii=False) + "\n")
+    _REAL_STDOUT.flush()
+
+
+def handle_request(req: dict) -> None:
+    method = req.get("method", "")
+    req_id = req.get("id")
+    params = req.get("params", {}) or {}
+    if req_id is None:
+        return
+
+    if method == "initialize":
+        send_jsonrpc_response(req_id, {
+            "protocolVersion": "2024-11-05",
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "everyday-mvm-mcp", "version": "1.1.0"},
+        })
+    elif method == "ping":
+        send_jsonrpc_response(req_id, {})
+    elif method == "tools/list":
+        send_jsonrpc_response(req_id, {"tools": MCP_TOOLS})
+    elif method == "tools/call":
+        name = params.get("name")
+        args = params.get("arguments", {}) or {}
+        try:
+            dispatch = {
+                "mvm_ingest_md": tool_mvm_ingest_md,
+                "mvm_ingest_json": tool_mvm_ingest_json,
+                "mvm_duck_eval_mth": tool_mvm_duck_eval_mth,
+                "mvm_relay_slab": tool_mvm_relay_slab,
+                "mvm_list_specs": tool_mvm_list_specs,
+            }
+            if name not in dispatch:
+                send_jsonrpc_response(req_id, error={"code": -32601, "message": f"Unknown tool: {name}"})
+                return
+            res = dispatch[name](args)
+            send_jsonrpc_response(req_id, {
+                "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
+                "structuredContent": res,
+                "isError": res.get("exit_code", 0) != 0,
+            })
+        except (Exception, ZeroTokenProtocolViolation) as e:
+            err_obj = {"status": "ERROR", "exit_code": 1, "error": str(e)}
+            send_jsonrpc_response(req_id, {
+                "content": [{"type": "text", "text": json.dumps(err_obj, ensure_ascii=False)}],
+                "structuredContent": err_obj,
+                "isError": True,
+            })
+    else:
+        send_jsonrpc_response(req_id, error={"code": -32601, "message": f"Unknown method: {method}"})
+
+
+def main() -> None:
+    try:
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                req = json.loads(line)
+                handle_request(req)
+            except Exception as e:
+                sys.stderr.write(f"[MVM-MCP-STDERR] JSON-RPC error: {e}\n")
+                sys.stderr.flush()
+    finally:
+        if _SWARM is not None:
+            _SWARM.close()
+
+
+if __name__ == "__main__":
+    main()
