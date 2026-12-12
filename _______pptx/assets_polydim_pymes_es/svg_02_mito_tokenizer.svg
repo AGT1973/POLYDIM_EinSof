@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="480" y="36" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Precisión técnica: El Tokenizer cuesta &lt;1% — el circuito 1D quema ~80%</text>
+<rect x="40" y="82" width="420" height="360" rx="14" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<rect x="52" y="94" width="396" height="42" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+<text x="250.0" y="115" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle" dominant-baseline="central">LO QUE DICEN MAL: &#x27;Cortar tokens&#x27;</text>
+<text x="250.0" y="160" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Dividir texto en sub-palabras</text>
+<text x="250.0" y="184" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">toma microsegundos en CPU.</text>
+<text x="250.0" y="208" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Un ingeniero te lo refuta</text>
+<text x="250.0" y="232" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">en 5 segundos si decís eso.</text>
+<text x="250.0" y="256" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="250.0" y="280" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Costo real del tokenizer: &lt; 1%</text>
+<rect x="500" y="82" width="420" height="360" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<rect x="512" y="94" width="396" height="42" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5"/>
+<text x="710.0" y="115" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">LA VERDAD IRREFUTABLE: Circuito 1D</text>
+<text x="710.0" y="160" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">1) Generar palabra por palabra (decode)</text>
+<text x="710.0" y="184" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">2) Re-leer todo el historial (prefill)</text>
+<text x="710.0" y="208" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">3) Traducir prosa ida y vuelta</text>
+<text x="710.0" y="232" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">entre módulos que ya sabían el dato.</text>
+<text x="710.0" y="256" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="710.0" y="280" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Peso en agentes largos: 70%–90%</text>
+<rect x="40" y="466" width="880" height="80" rx="14" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="480" y="506" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle" dominant-baseline="central">Misma conclusión económica para la PyME, formulada de manera 100% defendible ante un CTO.</text>
+</svg>

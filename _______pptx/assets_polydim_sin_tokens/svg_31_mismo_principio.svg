@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Misma logica en dos mundos distintos</text>
+<rect x="80" y="145" width="375" height="220" rx="16" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="267" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#0284C7" text-anchor="middle">En IA Clasica (PMTP)</text>
+<text x="267" y="260.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">No bajar de la memoria virtual</text>
+<text x="267" y="280.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">a texto/NLP entre agentes.</text>
+<rect x="505" y="145" width="375" height="220" rx="16" fill="#EDE9FE" stroke="#7C3AED" stroke-width="2"/>
+<text x="692" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#7C3AED" text-anchor="middle">En Cuantica (QPU)</text>
+<text x="692" y="260.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">No bajar del chip cuantico</text>
+<text x="692" y="280.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">a silicio/NLP a mitad del calculo.</text>
+<rect x="80" y="395" width="800" height="95" rx="14" fill="#D1FAE5" stroke="#059669" stroke-width="3"/>
+<text x="480" y="448.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#059669" text-anchor="middle">SECRETO COMPARTIDO: Mantener vivo el estado sin traducir hasta el final.</text>
+</svg>

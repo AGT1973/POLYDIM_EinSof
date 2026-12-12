@@ -1,0 +1,114 @@
+{
+  "bench_1_communication": {
+    "rounds": 50,
+    "dim_d": 64,
+    "rank_k": 4,
+    "warmup_ms": 23.387,
+    "json_1d_3hop": {
+      "p50_ms": 1.524,
+      "p95_ms": 3.493,
+      "avg_bytes_per_round": 17094,
+      "est_tokens_per_round": 4273
+    },
+    "pmtp_shm_mvm": {
+      "p50_ms": 14.42,
+      "p95_ms": 39.76,
+      "inter_mvm_tokens": 0,
+      "max_stiefel_defect": 4.441e-16
+    },
+    "mathesis_duck_vm_ram": {
+      "p50_ms": 0.512,
+      "p95_ms": 0.671,
+      "inter_mvm_tokens": 0,
+      "max_stiefel_defect": 4.441e-16
+    }
+  },
+  "bench_2_10_mvms_cpu_footprint": {
+    "mvm_count": 10,
+    "admitted_exit0": 10,
+    "total_suite_ms": 413.1,
+    "mean_mvm_ms": 38.12,
+    "peak_traced_ram_mb": 0.318,
+    "current_traced_ram_mb": 0.042
+  },
+  "bench_3_redteam_resilience": {
+    "shm_1d_attacks": 3,
+    "shm_1d_rejected": 3,
+    "duck_frontier_attacks": 5,
+    "duck_frontier_rejected": 5,
+    "fail_closed_rate": "100%"
+  },
+  "bench_4_ollama_aladin_baseline": {
+    "endpoint": "http://192.168.100.21:11434",
+    "tasks_per_model": 10,
+    "settings": {
+      "temperature": 0.0,
+      "num_predict": 32,
+      "num_ctx": 512,
+      "qwen3_think": false,
+      "warmup_excluded": true,
+      "runner_note": "ALADIN CPU Ollama"
+    },
+    "models": [
+      {
+        "model": "qwen3:1.7b",
+        "model_size_mb": 1296.32,
+        "tasks": 10,
+        "wall_total_ms": 16449.54,
+        "wall_p50_ms": 1384.63,
+        "wall_p95_ms": 2076.79,
+        "server_total_ms": 16423.94,
+        "server_p50_ms": 1381.63,
+        "prompt_tokens": 480,
+        "eval_tokens": 172,
+        "total_tokens": 652,
+        "ok_responses": 10
+      },
+      {
+        "model": "mathesis-quantum:1.5b",
+        "model_size_mb": 1570.29,
+        "tasks": 10,
+        "wall_total_ms": 17418.06,
+        "wall_p50_ms": 1502.64,
+        "wall_p95_ms": 3587.57,
+        "server_total_ms": 17385.91,
+        "server_p50_ms": 1499.42,
+        "prompt_tokens": 2310,
+        "eval_tokens": 136,
+        "total_tokens": 2446,
+        "ok_responses": 10
+      }
+    ]
+  },
+  "comparison_summary": {
+    "scope_note": "MVMs execute deterministic Stiefel manifold vector routing in local CPU RAM (0 internal tokens); Ollama baselines execute general autoregressive text/JSON generation on ALADIN after warmup.",
+    "vs_models": [
+      {
+        "baseline_model": "qwen3:1.7b",
+        "mvm_10_total_ms": 413.1,
+        "ollama_10_wall_ms": 16449.54,
+        "ollama_10_server_ms": 16423.94,
+        "speedup_vs_wall_x": 39.82,
+        "speedup_vs_server_x": 39.76,
+        "mvm_internal_tokens": 0,
+        "ollama_total_tokens": 652,
+        "mvm_peak_ram_mb": 0.318,
+        "ollama_model_size_mb": 1296.32,
+        "footprint_ratio_x": 4076.5
+      },
+      {
+        "baseline_model": "mathesis-quantum:1.5b",
+        "mvm_10_total_ms": 413.1,
+        "ollama_10_wall_ms": 17418.06,
+        "ollama_10_server_ms": 17385.91,
+        "speedup_vs_wall_x": 42.16,
+        "speedup_vs_server_x": 42.09,
+        "mvm_internal_tokens": 0,
+        "ollama_total_tokens": 2446,
+        "mvm_peak_ram_mb": 0.318,
+        "ollama_model_size_mb": 1570.29,
+        "footprint_ratio_x": 4938.0
+      }
+    ]
+  }
+}

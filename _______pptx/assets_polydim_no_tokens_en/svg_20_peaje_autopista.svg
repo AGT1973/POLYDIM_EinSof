@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Why do companies charge by tokens and not by vectors?</text>
+<rect x="80" y="145" width="375" height="335" rx="16" fill="#FFEDD5" stroke="#EA580C" stroke-width="2"/>
+<text x="267" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#EA580C" text-anchor="middle">1. Easy to put a turnstile</text>
+<text x="267" y="272.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Counting text chips coming in</text>
+<text x="267" y="291.4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">and out of the gate</text>
+<text x="267" y="310.6" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">is easy to meter and bill.</text>
+<text x="267" y="329.9" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="267" y="349.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">And the more agents re-read,</text>
+<text x="267" y="368.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">the more chips cross the gate.</text>
+<rect x="505" y="145" width="375" height="335" rx="16" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="692" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0284C7" text-anchor="middle">2. Memory skips their register</text>
+<text x="692" y="272.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Vectors live inside the</text>
+<text x="692" y="291.4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">computer&#x27;s working memory.</text>
+<text x="692" y="310.6" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="692" y="329.9" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">When AIs share memory directly</text>
+<text x="692" y="349.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">without exiting to text,</text>
+<text x="692" y="368.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">they pass no turnstile.</text>
+</svg>

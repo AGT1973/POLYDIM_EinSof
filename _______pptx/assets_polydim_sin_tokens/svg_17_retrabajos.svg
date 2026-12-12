@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">¿Por que hay retrabajos cuando los agentes hablan en texto?</text>
+<rect x="80" y="145" width="800" height="110" rx="14" fill="#FFEDD5" stroke="#EA580C" stroke-width="2"/>
+<text x="480" y="206.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#0F172A" text-anchor="middle">Agente A escribe: &quot;Pone la puerta roja junto a la ventana grande&quot;</text>
+<line x1="480" y1="258" x2="480" y2="305" stroke="#DC2626" stroke-width="4"/>
+<polygon points="480.0,305.0 475.2,295.1 484.8,295.1" fill="#DC2626"/>
+<rect x="80" y="310" width="380" height="180" rx="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="270" y="355.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#DC2626" text-anchor="middle">Duda del Agente B</text>
+<text x="270" y="406.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">&quot;Hay DOS ventanas grandes...</text>
+<text x="270" y="425.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">¿A la izquierda o derecha?&quot;</text>
+<text x="270" y="444.4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">-&gt; Vuelve a preguntar ($$$)</text>
+<rect x="500" y="310" width="380" height="180" rx="14" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="690" y="355.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#059669" text-anchor="middle">Si viera la maqueta viva</text>
+<text x="690" y="406.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Ve al instante donde falta</text>
+<text x="690" y="425.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">la puerta y la coloca.</text>
+<text x="690" y="444.4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">-&gt; Cero repreguntas (0 tok)</text>
+</svg>

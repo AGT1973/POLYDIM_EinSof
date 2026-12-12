@@ -23,6 +23,7 @@ Invariantes duras (/redteam ALADIN 2026-12-09):
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import sys
 import time
@@ -53,11 +54,36 @@ MAX_EXACT_FP64_INT = 1 << 53
 MAX_PARAM_ABS = 1e6
 
 
-class DuckVmTypeError(TypeError):
+class _StructuredDuckVmErrorMixin:
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str = "DUCKVM_ERROR",
+        line: Optional[int] = None,
+        opcode: Optional[str] = None,
+        expected_type: Optional[str] = None,
+        repair_hint: Optional[str] = None,
+    ) -> None:
+        super().__init__(message)
+        self.details: Dict[str, Any] = {
+            "code": code,
+            "message": str(message),
+            "line": line,
+            "opcode": opcode,
+            "expected_type": expected_type,
+            "repair_hint": repair_hint,
+        }
+
+    def to_json(self) -> str:
+        return json.dumps(self.details, ensure_ascii=False)
+
+
+class DuckVmTypeError(_StructuredDuckVmErrorMixin, TypeError):
     """Error de coerción estructural fail-closed en MathesisDuckVM."""
 
 
-class DuckVmRuntimeError(RuntimeError):
+class DuckVmRuntimeError(_StructuredDuckVmErrorMixin, RuntimeError):
     """Error de ejecución en tiempo real (límite de pasos, shape, rango o Stiefel)."""
 
 
@@ -352,7 +378,14 @@ class MathesisDuckVM:
         for idx_op, stmt in enumerate(ast.children):
             op_chk = str(stmt.attrs.get("opcode", stmt.value)).upper()
             if op_chk not in mthc.STIEFEL_ADMISSIBLE_OPCODES:
-                raise DuckVmRuntimeError(f"Unsupported Mathesis opcode in DuckVM: {op_chk}")
+                raise DuckVmRuntimeError(
+                    f"Unsupported Mathesis opcode in DuckVM: {op_chk}",
+                    code="UNSUPPORTED_OPCODE",
+                    line=getattr(stmt, "line", None),
+                    opcode=op_chk,
+                    expected_type="STIEFEL_ADMISSIBLE_OPCODE",
+                    repair_hint="Use an opcode listed in MATHESIS_ISA_CONFORMITY.md (e.g., RETRACT_STIEFEL, ROT_LIE_SO, SYMPLECTIC_COVARIANT_UK, HALT_EQUILIBRIUM).",
+                )
             for reg_attr in ("DEST", "A", "B"):
                 if reg_attr in stmt.attrs:
                     sid_chk = int(stmt.attrs[reg_attr])
@@ -436,6 +469,50 @@ class MathesisDuckVM:
             if op in ("RETRACT_STIEFEL", "RETRACT_STIEFEL_MAT"):
                 mat = self._get_or_init_reg(regs, dest, d, k, init_flag=1 if dest not in regs else init_flag)
                 res, defect = safe_polar_project_fp64(mat)
+                regs[dest] = res.copy()
+                max_defect = max(max_defect, defect)
+
+            elif op == "SYMPLECTIC_COVARIANT_UK":
+                if d % 2 != 0:
+                    raise DuckVmRuntimeError(
+                        f"SYMPLECTIC_COVARIANT_UK requires even D (got D={d})",
+                        code="PARITY_VIOLATION",
+                        line=node.line,
+                        opcode=op,
+                        expected_type="even integer D (D % 2 == 0)",
+                        repair_hint="Set D to an even integer such as 16, 64, or 2048.",
+                    )
+                mat = self._get_or_init_reg(regs, src_a, d, k, init_flag=init_flag)
+                theta = _validate_opcode_float(attrs.get("THETA", 0.05), "THETA")
+                half = d // 2
+                q_blk = mat[:half, :]
+                p_blk = mat[half:, :]
+                c, s = math.cos(theta), math.sin(theta)
+                symp = np.empty_like(mat)
+                symp[:half, :] = c * q_blk + s * p_blk
+                symp[half:, :] = -s * q_blk + c * p_blk
+                res, defect = safe_polar_project_fp64(symp)
+                if not math.isfinite(defect) or defect > 1e-12:
+                    raise DuckVmRuntimeError(
+                        f"SYMPLECTIC_COVARIANT_UK Stiefel defect exceeded 1e-12: {defect:.3e}",
+                        code="STIEFEL_DEFECT_EXCEEDED",
+                        line=node.line,
+                        opcode=op,
+                    )
+                regs[dest] = res.copy()
+                max_defect = max(max_defect, defect)
+
+            elif op in ("COLLAPSE_MMIO", "COLLAPSE_1D_MMIO"):
+                mat = self._get_or_init_reg(regs, src_a, d, k, init_flag=init_flag)
+                res, defect = safe_polar_project_fp64(mat)
+                _ = _exact_sum(res.ravel() * res.ravel())
+                if not math.isfinite(defect) or defect > 1e-12:
+                    raise DuckVmRuntimeError(
+                        f"{op} Stiefel defect exceeded 1e-12: {defect:.3e}",
+                        code="STIEFEL_DEFECT_EXCEEDED",
+                        line=node.line,
+                        opcode=op,
+                    )
                 regs[dest] = res.copy()
                 max_defect = max(max_defect, defect)
 
@@ -526,7 +603,14 @@ class MathesisDuckVM:
                 defect = 0.0
 
             else:
-                raise DuckVmRuntimeError(f"Unsupported Mathesis opcode in DuckVM: {op}")
+                raise DuckVmRuntimeError(
+                    f"Unsupported Mathesis opcode in DuckVM: {op}",
+                    code="UNSUPPORTED_OPCODE",
+                    line=node.line,
+                    opcode=op,
+                    expected_type="STIEFEL_ADMISSIBLE_OPCODE",
+                    repair_hint="Use an opcode listed in MATHESIS_ISA_CONFORMITY.md.",
+                )
 
             executed += 1
             if len(trace) < MAX_TRACE_ENTRIES:

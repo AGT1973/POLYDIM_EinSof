@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">¿Por que las empresas cobran por tokens y no por vectores?</text>
+<rect x="80" y="145" width="375" height="335" rx="16" fill="#FFEDD5" stroke="#EA580C" stroke-width="2"/>
+<text x="267" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#EA580C" text-anchor="middle">1. Es facil poner un molinete</text>
+<text x="267" y="272.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Contar fichitas de texto que</text>
+<text x="267" y="291.4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">entran y salen por la puerta</text>
+<text x="267" y="310.6" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">es simple de facturar.</text>
+<text x="267" y="329.9" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="267" y="349.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Y cuanto mas re-lee el agente,</text>
+<text x="267" y="368.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">mas fichas pasan por el molinete.</text>
+<rect x="505" y="145" width="375" height="335" rx="16" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="692" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0284C7" text-anchor="middle">2. Tu memoria no pasa por su caja</text>
+<text x="692" y="272.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Los vectores viven adentro de la</text>
+<text x="692" y="291.4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">memoria de la computadora.</text>
+<text x="692" y="310.6" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="692" y="329.9" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Si las IAs comparten memoria</text>
+<text x="692" y="349.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">directa sin salir a texto,</text>
+<text x="692" y="368.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">no pasan por ningun molinete.</text>
+</svg>

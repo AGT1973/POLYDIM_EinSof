@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">In Quantum Computing the exact same rule applies... x1000</text>
+<rect x="80" y="145" width="800" height="210" rx="18" fill="#111827" stroke="#7C3AED" stroke-width="3"/>
+<text x="480" y="202.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#DDD6FE" text-anchor="middle">The Photo Darkroom Analogy</text>
+<text x="480" y="260.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#FFFFFF" text-anchor="middle">A quantum chip (QPU) works like developing film in a darkroom:</text>
+<text x="480" y="280.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#FFFFFF" text-anchor="middle">if you open the door mid-way to peek or translate into text,</text>
+<text x="480" y="301.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#FFFFFF" text-anchor="middle">light floods in and ruins everything inside.</text>
+<rect x="80" y="385" width="800" height="105" rx="14" fill="#EDE9FE" stroke="#7C3AED" stroke-width="2"/>
+<text x="480" y="443.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#7C3AED" text-anchor="middle">Quantum golden rule: DO NOT open the door or download mid-run.</text>
+</svg>

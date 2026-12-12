@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="34" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">Deep NISQ Limit (20Q Dodecahedron, depth 298)</text>
+<rect x="700" y="20" width="274" height="28" rx="14" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="837.0" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0284C7" text-anchor="middle" dominant-baseline="central">MEASURED · dbtrmb9jbrss73a6tuf0</text>
+<rect x="40" y="94" width="880" height="86" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="60" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">Eagle QPU (depth 298, 4000 shots)</text>
+<text x="900" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#DC2626" text-anchor="end" dominant-baseline="central">5.00%</text>
+<rect x="60" y="142" width="840" height="22" rx="7" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="60" y="142" width="42" height="22" rx="7" fill="#DC2626" stroke="none"/>
+<rect x="40" y="192" width="880" height="86" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="60" y="216" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">Marrakesh QPU (depth 298)</text>
+<text x="900" y="216" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#D97706" text-anchor="end" dominant-baseline="central">29.73%</text>
+<rect x="60" y="240" width="840" height="22" rx="7" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="60" y="240" width="249" height="22" rx="7" fill="#D97706" stroke="none"/>
+<rect x="40" y="290" width="880" height="86" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="60" y="314" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">ibm_fez QPU (depth 298)</text>
+<text x="900" y="314" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0284C7" text-anchor="end" dominant-baseline="central">35.77%</text>
+<rect x="60" y="338" width="840" height="22" rx="7" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="60" y="338" width="300" height="22" rx="7" fill="#0284C7" stroke="none"/>
+<rect x="40" y="388" width="880" height="86" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="60" y="412" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">Continuous Stiefel Projection (Host)</text>
+<text x="900" y="412" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#059669" text-anchor="end" dominant-baseline="central">0.9999999999999996 (4.93e-16)</text>
+<rect x="60" y="436" width="840" height="22" rx="7" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="60" y="436" width="839" height="22" rx="7" fill="#059669" stroke="none"/>
+<text x="480" y="514" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#7C3AED" text-anchor="middle" dominant-baseline="central">Reshapes IBM, Google Quantum AI &amp; Microsoft roadmaps: fewer QPU rounds + exact geometry.</text>
+</svg>

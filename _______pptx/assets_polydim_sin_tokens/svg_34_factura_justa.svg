@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Factura justa vs. Factura inflada por retrabajo</text>
+<rect x="80" y="145" width="375" height="335" rx="16" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="267" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#DC2626" text-anchor="middle">Modelo Antiguo (Tokens)</text>
+<text x="267" y="274.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Si el agente se confunde y</text>
+<text x="267" y="294.9" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">dar 10 vueltas al pedo,</text>
+<text x="267" y="315.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">pagas 10 veces MAS.</text>
+<text x="267" y="335.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="267" y="356.3" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">La ineficiencia del sistema</text>
+<text x="267" y="376.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">la paga el usuario.</text>
+<rect x="505" y="145" width="375" height="335" rx="16" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="692" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#059669" text-anchor="middle">Modelo Nuevo (Sin tokens)</text>
+<text x="692" y="284.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">En tu PC: $0 USD por vuelta.</text>
+<text x="692" y="305.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="692" y="325.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">En la nube: pagas por tiempo</text>
+<text x="692" y="346.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">real de calculo o tarea hecha,</text>
+<text x="692" y="366.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">no por inflar textos repetidos.</text>
+</svg>

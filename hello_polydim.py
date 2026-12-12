@@ -14,7 +14,18 @@ What this library actually does (in plain systems & math terms):
      Zero model weights are modified. Zero root privileges. Zero network calls.
 """
 
-import numpy as np
+import sys
+
+_IS_FREE_THREADED = hasattr(sys, "_is_gil_enabled") and not sys._is_gil_enabled()
+try:
+    import numpy as np
+except ImportError as exc:
+    hint = (
+        "Detected free-threaded Python (e.g. 3.15t) without NumPy wheel; run with standard GIL Python (e.g. `py -3.15` or `python3`)."
+        if _IS_FREE_THREADED
+        else "Install NumPy in an isolated venv (`pip install numpy`)."
+    )
+    raise SystemExit(f"[ERROR] Failed to import numpy: {exc}. {hint}") from exc
 from pmtp import PmtpShmBus, PmtpChannel, PmtpStiefelAdapter
 
 

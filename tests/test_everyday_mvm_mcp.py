@@ -309,3 +309,59 @@ def test_redteam_control_x_and_aladin_overnight_findings():
     assert verdict.admitted is False
     assert verdict.gate2_stiefel_valid is False
     assert "OVERFLOW" in verdict.reason
+
+
+def test_mvm_ingest_md_nomic_semantic_fallback(monkeypatch):
+    mvm_mcp._SEMANTIC_CENTROID_CACHE.clear()
+
+    def fake_embed(prompt: str, timeout: float = 1.5):
+        v = np.zeros(10, dtype=np.float64)
+        low = prompt.lower()
+        if "search_document:" in low:
+            for idx, spec in enumerate(EVERYDAY_MVM_SPECS):
+                if spec.role.lower() in low:
+                    v[idx] = 1.0
+                    return v
+        if "comprobante de cobro" in low or "descuento" in low:
+            v[2] = 1.0  # MVM-03 InvoiceLedgerAuditMVM
+            return v
+        if "ruido_baja_confianza" in low:
+            v[:] = 1.0 / np.sqrt(10.0)  # < 0.52 threshold (1/sqrt(10) ~= 0.316)
+            return v
+        return None
+
+    monkeypatch.setattr(mvm_mcp, "_fetch_nomic_embedding", fake_embed)
+
+    try:
+        res_sem = mvm_mcp.tool_mvm_ingest_md({
+            "markdown_text": "El comprobante de cobro llego con un descuento distinto al acordado.",
+            "mvm_id": "auto",
+            "mode": "duck",
+            "semantic_fallback": True,
+        })
+        assert res_sem["status"] == "OK" and res_sem["exit_code"] == 0
+        assert res_sem["mvm_id"] == "MVM-03"
+        assert res_sem["routed_by"] == "aladin_nomic_embed"
+        assert res_sem["stiefel_defect"] <= 1e-12
+
+        res_low = mvm_mcp.tool_mvm_ingest_md({
+            "markdown_text": "ruido_baja_confianza completamente neutro",
+            "mvm_id": "auto",
+            "mode": "duck",
+            "semantic_fallback": True,
+        })
+        assert res_low["mvm_id"] == "MVM-04"
+        assert res_low["routed_by"] == "default_fallback"
+
+        with pytest.raises(ValueError):
+            mvm_mcp._infer_mvm_id_from_text(
+                "ruido_baja_confianza completamente neutro",
+                strict_routing=True,
+                semantic_fallback=True,
+            )
+    finally:
+        mvm_mcp._SEMANTIC_CENTROID_CACHE.clear()
+        if mvm_mcp._SWARM is not None:
+            mvm_mcp._SWARM.close()
+            mvm_mcp._SWARM = None
+            mvm_mcp._SLAB_METADATA.clear()

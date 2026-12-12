@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="89.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">The 3 characters in every AI system today</text>
+<rect x="75" y="130" width="250" height="350" rx="16" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="200" y="181.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#D97706" text-anchor="middle">1. THE HUMAN</text>
+<text x="200" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Speaks in words</text>
+<text x="200" y="300.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">(English, Spanish)</text>
+<text x="200" y="320.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="200" y="341.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Reads one word</text>
+<text x="200" y="361.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">after another.</text>
+<rect x="355" y="130" width="250" height="350" rx="16" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="480" y="181.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#DC2626" text-anchor="middle">2. THE TRANSLATOR</text>
+<text x="480" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Chops text into tokens</text>
+<text x="480" y="300.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">and rebuilds sentences.</text>
+<text x="480" y="320.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="480" y="341.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Charges a toll on</text>
+<text x="480" y="361.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">every crossing.</text>
+<rect x="635" y="130" width="250" height="350" rx="16" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="760" y="181.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#059669" text-anchor="middle">3. THE REAL AI</text>
+<text x="760" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Thinks with maps of</text>
+<text x="760" y="300.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">numbers (vectors).</text>
+<text x="760" y="320.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="760" y="341.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">NEVER thinks in</text>
+<text x="760" y="361.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">letters or words.</text>
+<line x1="328" y1="305" x2="352" y2="305" stroke="#0F172A" stroke-width="3"/>
+<polygon points="352.0,305.0 342.1,309.8 342.1,300.2" fill="#0F172A"/>
+<line x1="608" y1="305" x2="632" y2="305" stroke="#0F172A" stroke-width="3"/>
+<polygon points="632.0,305.0 622.1,309.8 622.1,300.2" fill="#0F172A"/>
+</svg>

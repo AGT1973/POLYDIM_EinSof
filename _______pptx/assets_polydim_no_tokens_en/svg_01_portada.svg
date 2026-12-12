@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<rect x="70" y="75" width="390" height="210" rx="16" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="265" y="121.7" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#DC2626" text-anchor="middle">TODAY: WORD TOLL</text>
+<text x="265" y="170.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Text -&gt; Chips -&gt; AI -&gt;</text>
+<text x="265" y="190.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Back to Text -&gt; Re-read All</text>
+<text x="265" y="250.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#DC2626" text-anchor="middle">Billed on every round-trip</text>
+<rect x="500" y="75" width="390" height="210" rx="16" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="695" y="121.7" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#059669" text-anchor="middle">POLYDIM / PMTP: NO TOLL</text>
+<text x="695" y="170.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Continuous Virtual Memory</text>
+<text x="695" y="190.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">(Text only for humans)</text>
+<text x="695" y="250.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#059669" text-anchor="middle">80-90% fewer wasted trips</text>
+<rect x="70" y="320" width="820" height="185" rx="16" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="480" y="368.0" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">What if we stop tokenizing between machines...</text>
+<text x="480" y="398.8" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">how do they charge us?</text>
+<text x="480" y="460.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#D97706" text-anchor="middle">100% logic visual guide · Zero math · Zero jargon</text>
+</svg>

@@ -1,0 +1,48 @@
+# Formal GBNF Grammar for Mathesis (.mth) Programs (MathesisDuckVM Subset)
+# Suitable for constrained decoding in llama.cpp / Ollama / vLLM.
+
+root ::= ws (comment-line | stmt-line)* halt-line ws
+
+stmt-line ::= opcode ("|" attr)* comment? nl
+halt-line ::= "HALT_EQUILIBRIUM" ("|" attr)* comment? nl?
+comment-line ::= "#" [^\r\n]* nl
+
+opcode ::= "RETRACT_STIEFEL"
+         | "RETRACT_STIEFEL_MAT"
+         | "SYMPLECTIC_COVARIANT_UK"
+         | "ROT_SYMPLECTIC_UK"
+         | "ROT_LIE_SO"
+         | "EXP_SE3"
+         | "SYMPLECTIC_STEP"
+         | "COLLAPSE_MMIO"
+         | "COLLAPSE_1D_MMIO"
+         | "DIALECTIC_LYAPUNOV"
+         | "LOGIC_JOIN_SPAN"
+         | "LOGIC_ORTHO_NOT"
+         | "LOGIC_MEET_PROJ"
+         | "TANGENT_PROJECTION"
+         | "PROJECT_GRASSMANN"
+         | "LOGIC_SASAKI_IMPL"
+         | "LOGIC_FALSUM_GATE"
+         | "ASSERT_STIEFEL"
+         | "NEUMAIER_REDUCE"
+
+attr ::= reg-key "=" hex-reg
+       | int-key "=" uint
+       | float-key "=" float-num
+       | mode-key "=" ident
+       | sage-key "=" ident
+
+reg-key ::= "DEST" | "A" | "B"
+int-key ::= "D" | "K" | "INIT" | "RETRACT"
+float-key ::= "THETA" | "TAU" | "ALPHA" | "GAMMA"
+mode-key ::= "MODE"
+sage-key ::= "SAGES"
+
+hex-reg ::= "0x" [0-9A-Fa-f]+
+uint ::= [0-9]+
+float-num ::= "-"? [0-9]+ ("." [0-9]+)?
+ident ::= [A-Za-z_][A-Za-z0-9_]*
+comment ::= [ \t]* "#" [^\r\n]*
+nl ::= "\r"? "\n" ws
+ws ::= [ \t\r\n]*

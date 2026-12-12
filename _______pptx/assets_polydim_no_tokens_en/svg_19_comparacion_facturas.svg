@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Same 10-step task: where did your budget go?</text>
+<text x="90" y="170.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#DC2626" text-anchor="start">Traditional Agents (Text/NLP):</text>
+<rect x="90" y="195" width="760" height="68" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<rect x="90" y="195" width="650" height="68" rx="10" fill="#DC2626" stroke="#DC2626" stroke-width="2"/>
+<text x="415" y="234.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="middle">Round-trip text tolls &amp; re-reading</text>
+<text x="795" y="233.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle">Idea</text>
+<text x="90" y="320.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#059669" text-anchor="start">With POLYDIM / PMTP (Virtual Memory):</text>
+<rect x="90" y="345" width="175" height="68" rx="10" fill="#059669" stroke="#059669" stroke-width="2"/>
+<text x="177" y="383.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">Think + 1 reply</text>
+<rect x="285" y="345" width="565" height="68" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="567" y="384.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#059669" text-anchor="middle">SAVED: Zero text customs between the 10 steps</text>
+<text x="480" y="480.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">Same final result, removing repeated text transport.</text>
+</svg>

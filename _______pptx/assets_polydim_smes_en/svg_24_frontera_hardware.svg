@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="34" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">Honest CTO Caveat: Where 4x–5x Applies</text>
+<rect x="685" y="20" width="210" height="28" rx="14" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="790.0" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#D97706" text-anchor="middle" dominant-baseline="central">CONSENSUS /DEEP-COUNCIL</text>
+<rect x="44" y="96" width="872" height="132" rx="14" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="480" y="134" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Not hardware magic: it doesn&#x27;t add physical VRAM or speed up a 1-turn casual chat.</text>
+<text x="480" y="182" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="middle" dominant-baseline="central">It works when the datacenter bottleneck is re-reading long context &amp; translating prose between agents.</text>
+<rect x="44" y="256" width="420" height="240" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<rect x="56" y="268" width="396" height="42" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5"/>
+<text x="254.0" y="289" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">YES, multiplies fleet when:</text>
+<text x="254.0" y="334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Multi-agent flows (5–30 steps)</text>
+<text x="254.0" y="358" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Heavy history re-reads (prefill)</text>
+<text x="254.0" y="382" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Modules sharing local/cluster RAM</text>
+<rect x="496" y="256" width="420" height="240" rx="14" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<rect x="508" y="268" width="396" height="42" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+<text x="706.0" y="289" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle" dominant-baseline="central">NO fleet multiplier when:</text>
+<text x="706.0" y="334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• It&#x27;s 1 isolated human question</text>
+<text x="706.0" y="358" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Model doesn&#x27;t fit physical memory</text>
+<text x="706.0" y="382" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Unaligned cross-models w/o bridge</text>
+</svg>

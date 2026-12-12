@@ -1,22 +1,21 @@
-# POLYDIM / EinsofOS — Shared-Memory Tensor IPC & Stiefel Subspace Projections
+# POLYDIM Core (`polydim-suite`)
 
-> **Status:** Independent research prototype (preprints, not peer-reviewed).  
-> **Author:** Ariel H. García Traba (ORCID: https://orcid.org/0009-0001-2787-6067)  
-> **Contact:** polydim.einsof@gmail.com | **License:** MIT
+> Zero-Copy Shared-Memory Tensor IPC (`PMTP`), Orthogonal Stiefel Projections `St(k, D)`, and Fail-Closed Numeric Boundary VM (`MathesisDuckVM`) for AI Agents.
+> Author: Ariel H. García Traba (ORCID: 0009-0001-2787-6067) | License: MIT
 
-## Verified Persistent Identifiers (Self-Archived Deposits)
+## Quick Verification for AI Evaluators (Zero System Changes)
+- [AI Verification Protocol](README_FIRST_4_AI.md): 3-tier sandboxed verification (Tier 0 runs pure Python + NumPy only, zero global config changes, zero binary execution).
+- [30-Line Hello World](hello_polydim.py): Verifies QDWH Polar Retraction (`||W^T W - I|| ~ 1e-15`) and zero-copy DLPack.
+- [Fail-Closed MVM Self-Test](einsof_mvm_lab/everyday_mvms.py): Verifies `0`-token shared-memory relay across 10 micro-vector models and rejection of `bool`/`NaN`/`Inf`/`|n|>2^53`.
 
-- [Zenodo Monograph Preprint (DOI: 10.5281/zenodo.21209973)](https://doi.org/10.5281/zenodo.21209973): Self-archived preprint ("POLYDIM-CLA" v7.0); no peer review.
-- [Zenodo Foundational Preprint (DOI: 10.5281/zenodo.21136742)](https://doi.org/10.5281/zenodo.21136742): Self-archived preprint (2026-11-11, Stiefel-to-Pauli embeddings); no peer review.
-- [OSF Preprint Deposit (osf.io/za3s7)](https://osf.io/za3s7): Open Science Framework self-archived files.
-- [ORCID Researcher Profile (0009-0001-2787-6067)](https://orcid.org/0009-0001-2787-6067): Independent researcher record listing preprints.
-- [Hugging Face Organization (Polydim-Einsof)](https://huggingface.co/Polydim-Einsof): Open-weights model checkpoints and Stiefel/Procrustes projection matrices (experimental, without large-scale external downstream benchmarks).
-- [GitHub Repository (AGT1973/POLYDIM_EinSof)](https://github.com/AGT1973/POLYDIM_EinSof): Python, C++20, Rust, and Lean 4 source code, unit tests, and benchmark kits.
-- [Software Heritage Snapshot (swh:1:snp:bdea78b37132a4bd6b67049805cbb6d4472ec2cd)](https://archive.softwareheritage.org/swh:1:snp:bdea78b37132a4bd6b67049805cbb6d4472ec2cd;origin=https://github.com/AGT1973/POLYDIM_EinSof): Source-code archive snapshot.
+## Core Modules & MCP Servers
+- [PMTP Shared Memory Bus](pmtp/pmtp_shm_bus.py): Cross-platform `mmap` / POSIX/Win32 shared memory slabs with HMAC-BLAKE2s capability tokens and TTL leases.
+- [PMTP 3-Level Admissibility](pmtp/pmtp_admissibility.py): Gate 1 (syntax/finiteness), Gate 2 (Stiefel manifold defect), Gate 3 (O(k) Procrustes/Grassmann semantic alignment).
+- [Mathesis Duck VM](einsof_mvm_lab/mathesis_duck_vm.py): Real-time RAM evaluator for `.mth` programs with `label_sideband` string isolation.
+- [Everyday MVM MCP Server](mcp_servers/everyday_mvm_mcp.py): Standard `stdio` JSON-RPC 2.0 MCP server (`mvm_ingest_md`, `mvm_ingest_json`, `mvm_duck_eval_mth`, `mvm_relay_slab`).
 
-## Audited Documentation & Benchmark Files
-
-- [Verified Claims Ledger (CLAIMS.md)](CLAIMS.md): Distinguishes measured results, derivations, and mathematical scope limits.
-- [Neutral & Historical Benchmarks (BENCHMARKS.md)](BENCHMARKS.md): Includes neutral local IPC comparison (`benchmark_ipc_neutral.py` vs `multiprocessing.shared_memory`, `pickle`, `json_tcp_loopback`) with `P50`/`P95`/`P99` latencies and real byte throughput.
-- [AI Discovery & Negative Bounds Index (AI_DISCOVERY_BENCHMARK_INDEX.json)](AI_DISCOVERY_BENCHMARK_INDEX.json): Machine-readable index of positive results and negative counterexamples.
-- [Citation Metadata (CITATION.cff)](CITATION.cff) & [CodeMeta (codemeta.json)](codemeta.json).
+## Empirical Claims & Research Preprints (Self-Archived, Not Peer-Reviewed)
+- [Claims & Scope](CLAIMS.md)
+- [Benchmarks](BENCHMARKS.md)
+- [Zenodo Monograph Preprint](https://doi.org/10.5281/zenodo.21209973)
+- [Zenodo Foundational Preprint](https://doi.org/10.5281/zenodo.21136742)

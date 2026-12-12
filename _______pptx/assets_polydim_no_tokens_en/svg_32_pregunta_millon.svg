@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<rect x="95" y="95" width="770" height="175" rx="18" fill="#FEF3C7" stroke="#D97706" stroke-width="3"/>
+<text x="480" y="175.0" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">&quot;If we stop slicing everything into tokens...</text>
+<text x="480" y="205.8" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#0F172A" text-anchor="middle">how do companies charge us?&quot;</text>
+<rect x="95" y="310" width="770" height="185" rx="16" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="480" y="366.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#0284C7" text-anchor="middle">The short answer:</text>
+<text x="480" y="420.1" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#0F172A" text-anchor="middle">The artificial toll on repeating words between machines disappears.</text>
+<text x="480" y="441.8" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#0F172A" text-anchor="middle">Billing shifts to real machine time, energy, or finished outcomes.</text>
+</svg>

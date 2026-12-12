@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Like printing a 3D model onto a grocery receipt</text>
+<rect x="85" y="145" width="360" height="330" rx="16" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="265" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#059669" text-anchor="middle">The live model</text>
+<rect x="180" y="290" width="78" height="38" rx="6" fill="#0284C7" stroke="#0F172A" stroke-width="2"/>
+<rect x="194.84" y="284" width="14" height="7" rx="2" fill="#0284C7" stroke="#0F172A" stroke-width="1"/>
+<rect x="229.16" y="284" width="14" height="7" rx="2" fill="#0284C7" stroke="#0F172A" stroke-width="1"/>
+<text x="219.0" y="313.2" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">Base</text>
+<rect x="268" y="290" width="78" height="38" rx="6" fill="#059669" stroke="#0F172A" stroke-width="2"/>
+<rect x="282.84000000000003" y="284" width="14" height="7" rx="2" fill="#059669" stroke="#0F172A" stroke-width="1"/>
+<rect x="317.15999999999997" y="284" width="14" height="7" rx="2" fill="#059669" stroke="#0F172A" stroke-width="1"/>
+<text x="307.0" y="313.2" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">Wing</text>
+<rect x="224" y="246" width="78" height="38" rx="6" fill="#D97706" stroke="#0F172A" stroke-width="2"/>
+<rect x="238.84" y="240" width="14" height="7" rx="2" fill="#D97706" stroke="#0F172A" stroke-width="1"/>
+<rect x="273.15999999999997" y="240" width="14" height="7" rx="2" fill="#D97706" stroke="#0F172A" stroke-width="1"/>
+<text x="263.0" y="269.2" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">Roof</text>
+<text x="265" y="420.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Understood in 1 second at a glance.</text>
+<line x1="455" y1="310" x2="515" y2="310" stroke="#DC2626" stroke-width="4"/>
+<polygon points="515.0,310.0 505.1,314.8 505.1,305.2" fill="#DC2626"/>
+<rect x="525" y="145" width="350" height="330" rx="16" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="700" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#DC2626" text-anchor="middle">Flattening to 1D text</text>
+<rect x="575" y="225" width="250" height="210" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="700" y="290.1" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="middle">Line 1: blue brick 4x2...</text>
+<text x="700" y="308.0" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="middle">Line 2: place above...</text>
+<text x="700" y="325.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="middle">Line 3: rotate 90 deg...</text>
+<text x="700" y="343.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="middle">Line 4: check corner...</text>
+<text x="700" y="361.8" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="middle">...</text>
+<text x="700" y="379.7" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="middle">(500 lines of text)</text>
+</svg>

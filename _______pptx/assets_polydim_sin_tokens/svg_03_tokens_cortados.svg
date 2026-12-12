@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="99.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Tu frase no entra entera: la tijera la parte antes</text>
+<text x="480" y="145.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">Ejemplo real: 1 oracion comun se rompe en 8 a 12 pedacitos.</text>
+<rect x="90.0" y="200" width="113.33333333333333" height="165" rx="14" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="146.66666666666666" y="286.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle">&quot;Armame&quot;</text>
+<rect x="223.33333333333331" y="200" width="113.33333333333333" height="165" rx="14" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="280.0" y="286.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle">&quot;un&quot;</text>
+<rect x="356.66666666666663" y="200" width="113.33333333333333" height="165" rx="14" fill="#FFEDD5" stroke="#EA580C" stroke-width="2"/>
+<text x="413.3333333333333" y="286.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#EA580C" text-anchor="middle">&quot;presu&quot;</text>
+<rect x="489.99999999999994" y="200" width="113.33333333333333" height="165" rx="14" fill="#FFEDD5" stroke="#EA580C" stroke-width="2"/>
+<text x="546.6666666666666" y="286.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#EA580C" text-anchor="middle">&quot;puesto&quot;</text>
+<rect x="623.3333333333333" y="200" width="113.33333333333333" height="165" rx="14" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="679.9999999999999" y="286.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle">&quot;para&quot;</text>
+<rect x="756.6666666666665" y="200" width="113.33333333333333" height="165" rx="14" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="813.3333333333331" y="286.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle">&quot;3 aulas&quot;</text>
+<rect x="90" y="410" width="780" height="90" rx="14" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="460.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="middle">Cada cajita pasa por el contador antes de que la IA empiece a pensar.</text>
+</svg>

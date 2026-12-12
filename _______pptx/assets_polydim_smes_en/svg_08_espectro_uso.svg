@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="480" y="36" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">When POLYDIM Pays Off vs. When You Don&#x27;t Need It</text>
+<rect x="40" y="92" width="880" height="96" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="60" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">1-Turn Chat (Cake Recipe)</text>
+<text x="900" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#059669" text-anchor="end" dominant-baseline="central">0% saving — 100% human chat</text>
+<rect x="60" y="144" width="840" height="26" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="60" y="144" width="42" height="26" rx="8" fill="#059669" stroke="none"/>
+<rect x="40" y="204" width="880" height="96" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="60" y="230" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">Simple 2-Turn Assistant</text>
+<text x="900" y="230" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0284C7" text-anchor="end" dominant-baseline="central">Low saving (~15–25%)</text>
+<rect x="60" y="256" width="840" height="26" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="60" y="256" width="210" height="26" rx="8" fill="#0284C7" stroke="none"/>
+<rect x="40" y="316" width="880" height="96" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="60" y="342" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">SME 5–10 Steps (Stock/Invoice)</text>
+<text x="900" y="342" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#D97706" text-anchor="end" dominant-baseline="central">High saving (~65–80% handoffs)</text>
+<rect x="60" y="368" width="840" height="26" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="60" y="368" width="604" height="26" rx="8" fill="#D97706" stroke="none"/>
+<rect x="40" y="428" width="880" height="96" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="60" y="454" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">15–30 Agent Chain / Deep Audit</text>
+<text x="900" y="454" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#DC2626" text-anchor="end" dominant-baseline="central">Extreme saving (~80–90% measured)</text>
+<rect x="60" y="480" width="840" height="26" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="60" y="480" width="747" height="26" rx="8" fill="#DC2626" stroke="none"/>
+</svg>

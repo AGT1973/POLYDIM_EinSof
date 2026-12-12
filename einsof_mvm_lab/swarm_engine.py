@@ -5,9 +5,9 @@ EINSOF-II + MVM Swarm Engine (Ghost SHM + 3-Level Stiefel Gate + Mathesis)
 ==========================================================================
 Integrates:
   - Real ALADIN/Ollama EINSOF-II orchestrator & specialized MVMs ($0 USD)
-  - Real zero-copy shared memory bus (E:\SUITE\pmtp\pmtp_shm_bus.py)
-  - Real 3-Level Stiefel Admissibility Gate (E:\SUITE\pmtp\pmtp_admissibility.py)
-  - Real Mathesis native PE32+ compiler (E:\Polydim_2027_core\Mathesis\mthc.py)
+  - Real zero-copy shared memory bus (pmtp/pmtp_shm_bus.py)
+  - Real 3-Level Stiefel Admissibility Gate (pmtp/pmtp_admissibility.py)
+  - Real Mathesis native PE32+ compiler (mthc.py)
 """
 
 from __future__ import annotations

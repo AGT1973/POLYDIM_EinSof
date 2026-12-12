@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">La mesa giratoria de POLYDIM: la maqueta sigue armada</text>
+<circle cx="480" cy="315" r="165" fill="#D1FAE5" stroke="#059669" stroke-width="3"/>
+<rect x="400" y="305" width="75" height="36" rx="6" fill="#0284C7" stroke="#0F172A" stroke-width="2"/>
+<rect x="414.0" y="299" width="14" height="7" rx="2" fill="#0284C7" stroke="#0F172A" stroke-width="1"/>
+<rect x="447.0" y="299" width="14" height="7" rx="2" fill="#0284C7" stroke="#0F172A" stroke-width="1"/>
+<text x="437.5" y="327.2" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">Base</text>
+<rect x="485" y="305" width="75" height="36" rx="6" fill="#059669" stroke="#0F172A" stroke-width="2"/>
+<rect x="499.0" y="299" width="14" height="7" rx="2" fill="#059669" stroke="#0F172A" stroke-width="1"/>
+<rect x="532.0" y="299" width="14" height="7" rx="2" fill="#059669" stroke="#0F172A" stroke-width="1"/>
+<text x="522.5" y="327.2" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">Muro</text>
+<rect x="442" y="262" width="75" height="36" rx="6" fill="#D97706" stroke="#0F172A" stroke-width="2"/>
+<rect x="456.0" y="256" width="14" height="7" rx="2" fill="#D97706" stroke="#0F172A" stroke-width="1"/>
+<rect x="489.0" y="256" width="14" height="7" rx="2" fill="#D97706" stroke="#0F172A" stroke-width="1"/>
+<text x="479.5" y="284.2" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">Torre</text>
+<rect x="95" y="160" width="195" height="70" rx="12" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+<text x="192" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle">Agente 1</text>
+<text x="192" y="208.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle">Arma base</text>
+<rect x="670" y="160" width="195" height="70" rx="12" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2"/>
+<text x="767" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#7C3AED" text-anchor="middle">Agente 2</text>
+<text x="767" y="208.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#7C3AED" text-anchor="middle">Pone torre</text>
+<rect x="670" y="415" width="195" height="70" rx="12" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<text x="767" y="445.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle">Agente 3</text>
+<text x="767" y="463.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle">Verifica</text>
+<line x1="290" y1="210" x2="385" y2="270" stroke="#0284C7" stroke-width="3"/>
+<polygon points="385.0,270.0 374.1,268.8 379.2,260.7" fill="#0284C7"/>
+<line x1="670" y1="210" x2="560" y2="270" stroke="#7C3AED" stroke-width="3"/>
+<polygon points="560.0,270.0 566.4,261.1 571.0,269.5" fill="#7C3AED"/>
+<line x1="670" y1="435" x2="560" y2="355" stroke="#059669" stroke-width="3"/>
+<polygon points="560.0,355.0 570.8,357.0 565.2,364.7" fill="#059669"/>
+</svg>

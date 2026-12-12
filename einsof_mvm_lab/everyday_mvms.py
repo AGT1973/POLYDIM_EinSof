@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -307,10 +309,20 @@ def safe_polar_project_fp64(X: np.ndarray) -> Tuple[np.ndarray, float]:
         raise ValueError(f"Rank-deficient tensor rejected fail-closed (min_sv={float(np.min(s_r)):.3e})")
 
     Q_polar = Q_qr @ (U_r @ Vt_r)
+    k = Q_polar.shape[1]
+    eye_k = np.eye(k, dtype=np.float64)
+    # Quadratic Newton-Schulz polar refinement for asymptotic dimensions (e.g. D >= 10^6)
+    # Guarantees ||Q^T Q - I_k||_inf <= 1e-15 where single-pass QR/SVD loses ~1-2 ulps.
+    for _ in range(3):
+        gram = Q_polar.T @ Q_polar
+        err_now = float(np.max(np.abs(gram - eye_k)))
+        if err_now <= 1e-15:
+            break
+        Q_polar = Q_polar @ (1.5 * eye_k - 0.5 * gram)
+
     # Deterministic canonical gauge-fixing (tie-safe: argmax picks lowest index on exact tie)
     Q_fixed = PmtpAdmissibilityGate.canonical_gauge_fix(Q_polar)
-    k = Q_fixed.shape[1]
-    defect = float(np.max(np.abs(Q_fixed.T @ Q_fixed - np.eye(k, dtype=np.float64))))
+    defect = float(np.max(np.abs(Q_fixed.T @ Q_fixed - eye_k)))
     if not math.isfinite(defect) or defect > 1e-12:
         raise ValueError(f"Post-polar Stiefel defect out of bounds: {defect:.3e}")
     return Q_fixed, defect
@@ -342,6 +354,8 @@ class EverydayMvmSwarm:
         self.gate = PmtpAdmissibilityGate(stiefel_tol=1e-12, grassmann_tol=1e-6, basis_cosine_min=0.99)
         self.bus = PmtpShmBus(prefix=shm_prefix, max_slabs=64, max_dim=32768)
         self._next_slab_id = 1
+        self._bus_lock = threading.RLock()
+        self._compile_lock = threading.RLock()
         self._compiled_cache: Dict[str, Path] = {}
         self._work_dir = Path(tempfile.mkdtemp(prefix="everyday_mvm_mth_"))
 
@@ -377,9 +391,20 @@ class EverydayMvmSwarm:
         ext = ".exe" if is_win else ".elf"
         bin_path = self._compiled_cache.get(spec.mvm_id)
         if bin_path is None or not bin_path.exists():
-            bin_path = self._work_dir / f"{spec.mvm_id.lower()}{ext}"
-            mthc.compile_mathesis(source=spec.mth_program, output_path=str(bin_path), target=target, compile_only=False)
-            self._compiled_cache[spec.mvm_id] = bin_path
+            with self._compile_lock:
+                bin_path = self._compiled_cache.get(spec.mvm_id)
+                if bin_path is None or not bin_path.exists():
+                    final_path = self._work_dir / f"{spec.mvm_id.lower()}{ext}"
+                    tmp_path = self._work_dir / f"{spec.mvm_id.lower()}_{threading.get_ident()}.tmp{ext}"
+                    mthc.compile_mathesis(
+                        source=spec.mth_program,
+                        output_path=str(tmp_path),
+                        target=target,
+                        compile_only=False,
+                    )
+                    os.replace(str(tmp_path), str(final_path))
+                    self._compiled_cache[spec.mvm_id] = final_path
+                    bin_path = final_path
         if not (is_win or sys.platform.startswith("linux")):
             return True, 0
         proc = subprocess.run([str(bin_path)], capture_output=True, text=True, timeout=15)
@@ -438,22 +463,35 @@ class EverydayMvmSwarm:
                 latency_ms=dt_ms,
             )
 
-        slab_id = self._next_slab_id
-        self._next_slab_id += 1
         flat = np.ascontiguousarray(arr_fp64.ravel(), dtype=np.float64)
-        self.bus.allocate_tensor_slab(slab_id=slab_id, num_elements=flat.size, dtype=np.float64)
-        if not self.bus.publish_snapshot_atomic(slab_id=slab_id, data=flat):
-            raise RuntimeError(f"publish_snapshot_atomic failed on slab_id={slab_id}")
+        with self._bus_lock:
+            max_slabs = max(1, int(getattr(self.bus, "max_slabs", 64)))
+            slab_id = ((self._next_slab_id - 1) % max_slabs) + 1
+            self._next_slab_id += 1
+            existing = self.bus.slabs.get(slab_id)
+            if existing is None:
+                self.bus.allocate_tensor_slab(slab_id=slab_id, num_elements=flat.size, dtype=np.float64)
+            elif existing.get("num_elements") != flat.size:
+                try:
+                    existing["shm"].close()
+                    existing["shm"].unlink()
+                except Exception:
+                    pass
+                self.bus.slabs.pop(slab_id, None)
+                self.bus.allocate_tensor_slab(slab_id=slab_id, num_elements=flat.size, dtype=np.float64)
 
-        slot, _gen = self.bus.acquire_reader_lease(slab_id=slab_id)
-        try:
-            info = self.bus.slabs[slab_id]
-            shm = info["shm"]
-            offset = 64 + (slot * info["payload_bytes"])
-            view = np.ndarray(shape=(info["num_elements"],), dtype=np.float64, buffer=shm.buf, offset=offset)
-            recovered = view.copy().reshape(arr_fp64.shape)
-        finally:
-            self.bus.release_reader_lease(slab_id=slab_id, slot=slot)
+            if not self.bus.publish_snapshot_atomic(slab_id=slab_id, data=flat):
+                raise RuntimeError(f"publish_snapshot_atomic failed on slab_id={slab_id}")
+
+            slot, _gen = self.bus.acquire_reader_lease(slab_id=slab_id)
+            try:
+                info = self.bus.slabs[slab_id]
+                shm = info["shm"]
+                offset = 64 + (slot * info["payload_bytes"])
+                view = np.ndarray(shape=(info["num_elements"],), dtype=np.float64, buffer=shm.buf, offset=offset)
+                recovered = view.copy().reshape(arr_fp64.shape)
+            finally:
+                self.bus.release_reader_lease(slab_id=slab_id, slot=slot)
 
         mth_ok, mth_rc = self._compile_and_exec_mth(spec)
 

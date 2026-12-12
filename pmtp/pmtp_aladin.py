@@ -140,7 +140,7 @@ def _hmac_compare(a: bytes, b: bytes) -> bool:
 
 class AladinTelepathyClient:
     """
-    Cliente TCP hacia el nodo ALADIN (192.168.100.21:9999).
+    Cliente TCP hacia el nodo ALADIN (configurable via ALADIN_HOST / ALADIN_PORT).
 
     Ghost Protocol:
     - Solo SLAB_ID (int64) + metadata (dict JSON ≤512B) viajan por el socket.
@@ -152,7 +152,7 @@ class AladinTelepathyClient:
     Thread-safe: lock interno para nonce y socket.
     """
 
-    def __init__(self, host: str = "192.168.100.21", port: int = 9999,
+    def __init__(self, host: Optional[str] = None, port: int = 9999,
                  auth_key: bytes = b""):
         if len(auth_key) < 1:
             env_key = os.environ.get("PMTP_ALADIN_KEY", "")
@@ -163,7 +163,7 @@ class AladinTelepathyClient:
                 log.warning("PMTP_ALADIN_KEY no configurada; usando clave efímera aleatoria de 32B")
         if len(auth_key) > 32:
             raise ValueError("auth_key debe tener ≤32 bytes para BLAKE2s")
-        self.host = host
+        self.host = host if host is not None else os.environ.get("ALADIN_HOST", "127.0.0.1")
         self.port = port
         self._auth_key: bytes = auth_key
         self._nonce: int = 0

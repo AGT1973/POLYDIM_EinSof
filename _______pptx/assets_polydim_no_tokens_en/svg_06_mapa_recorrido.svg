@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="89.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Today&#x27;s map: classic round-trip vs. smart shortcut</text>
+<rect x="65" y="165" width="118" height="86" rx="12" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="124" y="213.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#D97706" text-anchor="middle">1. Text</text>
+<line x1="185" y1="208" x2="205" y2="208" stroke="#475569" stroke-width="2"/>
+<polygon points="205.0,208.0 197.8,211.5 197.8,204.5" fill="#475569"/>
+<rect x="207" y="165" width="118" height="86" rx="12" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="266" y="213.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#DC2626" text-anchor="middle">2. Tokens</text>
+<line x1="327" y1="208" x2="347" y2="208" stroke="#475569" stroke-width="2"/>
+<polygon points="347.0,208.0 339.8,211.5 339.8,204.5" fill="#475569"/>
+<rect x="349" y="165" width="118" height="86" rx="12" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="408" y="213.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0284C7" text-anchor="middle">3. Vector</text>
+<line x1="469" y1="208" x2="489" y2="208" stroke="#475569" stroke-width="2"/>
+<polygon points="489.0,208.0 481.8,211.5 481.8,204.5" fill="#475569"/>
+<rect x="491" y="165" width="118" height="86" rx="12" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="550" y="213.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#059669" text-anchor="middle">4. AI Thinks</text>
+<line x1="611" y1="208" x2="631" y2="208" stroke="#475569" stroke-width="2"/>
+<polygon points="631.0,208.0 623.8,211.5 623.8,204.5" fill="#475569"/>
+<rect x="633" y="165" width="118" height="86" rx="12" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="692" y="213.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#DC2626" text-anchor="middle">5. NLP</text>
+<line x1="753" y1="208" x2="773" y2="208" stroke="#475569" stroke-width="2"/>
+<polygon points="773.0,208.0 765.8,211.5 765.8,204.5" fill="#475569"/>
+<rect x="775" y="165" width="118" height="86" rx="12" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="834" y="213.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#D97706" text-anchor="middle">6. Text</text>
+<rect x="90" y="325" width="780" height="165" rx="16" fill="#D1FAE5" stroke="#059669" stroke-width="3"/>
+<text x="480" y="375.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#059669" text-anchor="middle">POLYDIM / PMTP SHORTCUT</text>
+<text x="480" y="423.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Machines work directly in steps 3 &amp; 4 (Vectors in Memory)</text>
+<text x="480" y="443.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">and skip steps 2 &amp; 5 until a human speaks.</text>
+</svg>

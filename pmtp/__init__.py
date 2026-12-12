@@ -52,6 +52,15 @@ from .pmtp_residual_splice import (
 from .pmtp_kv_cache_bridge import (
     PmtpSharedKVCacheBridge,
 )
+from .pmtp_latent_dynamics import (
+    LatentGeometryReport,
+    EquilibriumStopVerdict,
+    LinearEquilibriumProbe,
+    LayerInfluenceVerdict,
+    MvmSoulReport,
+    MvmSoulPruner,
+    measure_radial_excess_and_collapse,
+)
 from .symplectic_minkowski import (
     neumaier_norm,
     neumaier_minkowski_inner_product,
@@ -113,6 +122,13 @@ __all__ = [
     "StiefelImpedanceProjector",
     "AttentionSummaryPooling",
     "PmtpSharedKVCacheBridge",
+    "LatentGeometryReport",
+    "EquilibriumStopVerdict",
+    "LinearEquilibriumProbe",
+    "LayerInfluenceVerdict",
+    "MvmSoulReport",
+    "MvmSoulPruner",
+    "measure_radial_excess_and_collapse",
     "stiefel_polar_retraction_order4",
     "orthogonal_procrustes_alignment",
     "neumaier_sum",

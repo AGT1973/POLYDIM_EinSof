@@ -18,6 +18,13 @@ En arquitecturas multiagente basadas en Transformers (Vaswani et al., 2017; Radf
 - **Adaptación Paramétrica Eficiente (PEFT):** LoRA (Hu et al., 2022) y QLoRA (Dettmers et al., 2023) operan en espacio euclídeo no restringido; OFT (Qiu et al., 2023) y BOFT (Liu et al., 2024) introducen restricciones ortogonales. Sin embargo, aplicar *weight decay* de AdamW (Loshchilov & Hutter, 2019) directamente sobre $Q \in \mathrm{St}(r,D)$ introduce deriva normal al espacio tangente que es cancelada por la retracción.
 - **Integridad Numérica y Criptográfica en IPC:** Acumulación compensada de Neumaier (1974), análisis de estabilidad de Higham (2002), autenticación MAC en memoria compartida con SipHash-2-4 (Aumasson & Bernstein, 2012) y carga segura de pesos estándar (`trust_remote_code=False`, Wolf et al., 2020).
 
+### 1.3 Validación SOTA Multipolar (ALADIN / Gandalf, 05–12 Dic 2026)
+La auditoría semanal multipolar (`549` entradas en `polydim_active_db.sota_intelligence_feed`, `05–12 Dic 2026`) refuerza los ejes centrales de POLYDIM, PMTP y MVM en cuatro frentes convergentes:
+- **Razonamiento Latente Continuo y Estabilidad Geométrica:** *Wander, Don't Drift* (`arXiv:2612.10208v1`) identifica el exceso radial como causa de deriva en razonamiento implícito; *When Continuous Latent Reasoning Fails* (`arXiv:2612.06444v1`) documenta el colapso de rango representacional; *LiTe* (`arXiv:2612.12575v1`) prueba que una sonda lineal basta para detener el cómputo al estabilizarse la respuesta; y *Look Ahead, Speak Once* (`arXiv:2612.15943v1`) destila razonamiento latente en agentes de largo horizonte. En `pmtp_latent_dynamics.py`, la retracción polar orden 4 sobre $\mathrm{St}(k,D)$ anula simultáneamente el exceso radial ($\approx 1.11\times 10^{-15}$) y el colapso espectral (`collapse_ratio = 1.0`), habilitando parada temprana determinista con `LinearEquilibriumProbe`.
+- **Álgebras de Clifford, Grassmannianos y Optimización Riemanniana:** La extensión de SVD y descomposición polar en álgebras de Clifford reales y complejas (`Semantic Scholar 464a0fe7`), las leyes extremales $L_4/L_1$ en Plücker-Grassmann (`doi:10.5281/zenodo.25001285`) y la optimización Riemanniana online descentralizada (`arXiv:2612.16122v1`) convergen con el cociente $\mathrm{Gr}(k,D)=\mathrm{St}(k,D)/O(k)$ de `PmtpAdmissibilityGate`.
+- **Arquitectura MVM («Alma Sola» vs. SSD Streaming):** La ejecución reportada de Qwen 3 235B-A22B a 4 bits (`133 GB` en SSD, `32 GB` RAM sin GPU) alcanza apenas `0.38 tok/s` (`>=1 h` por `~500` palabras, Noticias3D `#101731`), motivando la poda offline de *Block Influence*, expertos MoE dormidos y cabezales 1D para retener únicamente el núcleo ortonormalizado $\mathrm{St}(r,D)$ en `MvmSoulPruner`.
+- **Hardware Cuántico Heavy-Hex y Mitigación:** El aprendizaje de ruido mediante redes tensoriales en capas CZ sin twirling sobre IBM heavy-hex (`arXiv:2612.14600v1`) y la reducción de sobrecarga muestral en PEC por propagación de errores de Pauli (`CORE 671513921`) complementan la inversión dual client-side Pauli-Lindblad + TREX (Regla 19.3).
+
 ---
 
 ## 2. Ejemplos y Contraejemplos Paso a Paso
@@ -58,13 +65,14 @@ Con $Q_0 = \begin{bmatrix} I_2 \\ 0 \end{bmatrix}$, gradiente tangente $G = \beg
 | **Positiva** | Trigger FP32 entrenado (Tesla T4) | Precisión matemática $16.7\% \to 46.7\%$ ($+30.0\text{ pts}$), formato válido $96.7\%$ |
 | **Positiva** | Bucle nativo `REPEAT=5000` (x86\_64 CPU) | Binario $<16\text{ KB}$ ($O(1)$), 5,000 retracciones Stiefel con `Exit Code 0` |
 | **Positiva** | Ablación 4 brazos con Gate 1--3 | Mismo modelo pasa en zero-copy; par heterogéneo cae a texto sin pérdida ($0\text{ pts}$) |
+| **Positiva** | `pmtp_latent_dynamics.py` ($D=4096, k=16$, CPU FP64) | `stiefel_defect=2.220e-15`, exceso radial `1.110e-15`, `effective_rank=16.0`, compresión MVM `8.0x` (`99.99977%` energía, `Exit Code 0`) |
 | **Negativa** | Inyección BF16 C2C heterogénea sin alinear (T4) | $36.7\%$ vs. receptor solo $55.0\%$ vs. texto $78.3\%$ ($-41.7\text{ pts}$) |
 | **Negativa** | Hook Stiefel sin entrenar / Trigger FP16 (T4) | Sin ganancia ($83\% = 83\%$) / divergencia de gradiente ($0\%$) |
 | **Negativa** | Stiefel-LoRA / OFT acoplado (200 pasos, T4) | $12\%$ / $2\%$ vs. QLoRA estándar $24\%$ por conflicto de *weight decay* |
 
 ---
 
-## 5. Bibliografía Vasta y Verificada (26 Referencias Primarias)
+## 5. Bibliografía Vasta y Verificada (36 Referencias Primarias)
 
 1. Shannon, C. E. (1948). *A Mathematical Theory of Communication*. Bell System Technical Journal, 27(3), 379–423.
 2. Cover, T. M., & Thomas, J. A. (2006). *Elements of Information Theory* (2nd ed.). Wiley-Interscience.
@@ -92,3 +100,13 @@ Con $Q_0 = \begin{bmatrix} I_2 \\ 0 \end{bmatrix}$, gradiente tangente $G = \beg
 24. Aumasson, J.-P., & Bernstein, D. J. (2012). *SipHash: A Fast Short-Input PRF*. INDOCRYPT 2012, LNCS 7668, 489–508.
 25. Wolf, T., et al. (2020). *Transformers: State-of-the-Art Natural Language Processing*. EMNLP System Demonstrations, 38–45.
 26. García Traba, A. H. (2026). *Dimension Is All You Need: Eliminating the 1D Serialization Bottleneck via Native Manifold Computing*. Zenodo, DOI: 10.5281/zenodo.21209973.
+27. *When Continuous Latent Reasoning Fails: A Controlled Study of Representation Collapse*. (2026). arXiv:2612.06444v1.
+28. *Wander, Don't Drift: Controlling Radial Excess in Latent Reasoning*. (2026). arXiv:2612.10208v1.
+29. *LiTe: A Linear Probe Is Enough to Stop Latent Reasoning*. (2026). arXiv:2612.12575v1.
+30. *Look Ahead, Speak Once: Latent Reasoning Distilled from Privileged Solver Plans for Long-Horizon Visual Puzzles*. (2026). arXiv:2612.15943v1.
+31. *On SVD and Polar Decomposition in Real and Complexified Clifford Algebras*. (2026). Semantic Scholar ID: 464a0fe73c67826d74939e5cbe7e2e3fe7ca9599.
+32. *Exact Plücker-Grassmannian L4 and L1 Extremal Laws, Universal Lambda^2(O(m)) Non-Hadamard Ceilings, Hierarchy Inversion on Ad(SU(4)) = Lambda^2(SO(6)), and Lie-Algebraic Realizability Barriers for Two-Qubit Gate Magic*. (2026). Zenodo, DOI: 10.5281/zenodo.25001285.
+33. *Nearly Optimal Regret for Decentralized Online Riemannian Optimization*. (2026). arXiv:2612.16122v1.
+34. *Tensor-network noise learning of untwirled CZ layers on an IBM heavy-hex processor*. (2026). arXiv:2612.14600v1.
+35. *Reduced Sampling Overhead for Probabilistic Error Cancellation by Pauli Error Propagation*. (2026). CORE Open Access ID: 671513921.
+36. Noticias3D #101731. (2026). *Logran ejecutar Qwen 3 235B en un PC con 32 GB de RAM y sin aceleración por GPU* (`0.38 tok/s`, 4-bit `133 GB` SSD streaming). https://www.noticias3d.com/noticia/101731/qwen-3-235b-pc-32-gb-ram-sin-aceleracion-gpu.html

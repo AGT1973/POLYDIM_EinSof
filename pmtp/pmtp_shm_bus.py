@@ -280,7 +280,8 @@ class PmtpShmBus:
     @staticmethod
     def _open_lock_fd(shm_name: str) -> Tuple[int, str]:
         """Abre/crea el archivo lock dedicado (1 byte) para exclusión mutua cross-process."""
-        lock_dir = os.path.join(tempfile.gettempdir(), "pmtp_shm_locks")
+        uid_tag = f"_{os.getuid()}" if hasattr(os, "getuid") else ""
+        lock_dir = os.path.join(tempfile.gettempdir(), f"pmtp_shm_locks{uid_tag}")
         os.makedirs(lock_dir, exist_ok=True)
         safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in shm_name)[:120]
         lock_path = os.path.join(lock_dir, f"{safe_name}.lock")
@@ -788,27 +789,40 @@ class PmtpShmBus:
                 self.slabs[slab_id]["last_activity_at"] = time.monotonic()
                 self.slabs[slab_id]["last_activity_ns"] = time.time_ns()
 
-    def read_snapshot_leased(self, slab_id: int, verify_mac: bool = True) -> Tuple[np.ndarray, int]:
-        """Lectura snapshot libre de torn-reads y autenticada por MAC SipHash-2-4 (64-bit) ANTES de devolver."""
+    def read_snapshot_private_verified(self, slab_id: int, verify_mac: bool = True) -> Tuple[np.ndarray, int]:
+        """Copy-then-verify immutable private snapshot (anti-TOCTOU post-mapping + seqlock generation guard)."""
         info = self.slabs[slab_id]
         shm = info["shm"]
+        payload_bytes_len = info["payload_bytes"]
         slot, gen = self.acquire_reader_lease(slab_id)
         try:
-            hdr = self.read_header(slab_id)
-            if hdr.generation != gen or hdr.active_slot != slot:
+            hdr_pre = self.read_header(slab_id)
+            if hdr_pre.generation != gen or hdr_pre.active_slot != slot:
                 raise RuntimeError(f"Concurrent slot/generation change detected on slab {slab_id}")
+            slot_offset = HEADER_COMPACT_SIZE + (slot * payload_bytes_len)
+            # Atomic snapshot into private immutable bytes BEFORE MAC verification (closes post-mmap TOCTOU)
+            meta_48 = bytes(shm.buf[:self.IMMUTABLE_META_BYTES])
+            raw_payload = bytes(shm.buf[slot_offset:slot_offset + payload_bytes_len])
+            hdr_post = self.read_header(slab_id)
+            if hdr_post.generation != gen or hdr_post.active_slot != slot:
+                raise RuntimeError(f"TOCTOU slot/generation mutation detected on slab {slab_id}")
             if verify_mac:
-                self._verify_mac(shm, hdr, slot, info["payload_bytes"])
-            slot_offset = HEADER_COMPACT_SIZE + (slot * info["payload_bytes"])
-            view = np.ndarray(
-                shape=(info["num_elements"],),
-                dtype=info["dtype"],
-                buffer=shm.buf,
-                offset=slot_offset
-            )
-            return view.copy(), gen
+                expected_mac = self._compute_mac64(meta_48, raw_payload)
+                ok = hmac.compare_digest(expected_mac, hdr_post.reserved)
+                self._metrics._record_mac_event(ok)
+                if not ok:
+                    raise PermissionError(
+                        f"PMTP MAC authentication failure on slab {hex(hdr_post.slab_id)} slot {slot}: "
+                        "posible inyección o corrupción TOCTOU."
+                    )
+            arr = np.frombuffer(raw_payload, dtype=info["dtype"]).copy()
+            return arr, gen
         finally:
             self.release_reader_lease(slab_id, slot)
+
+    def read_snapshot_leased(self, slab_id: int, verify_mac: bool = True) -> Tuple[np.ndarray, int]:
+        """Lectura snapshot libre de torn-reads y autenticada sobre copia privada inmutable."""
+        return self.read_snapshot_private_verified(slab_id, verify_mac=verify_mac)
 
     @staticmethod
     def _release_lease_from_state(bus_ref, slab_id: int, slot: int, lease_state: Dict[str, bool]) -> None:
@@ -954,6 +968,22 @@ class PmtpShmBus:
         shm_name = self.slabs[sid]["name"]
         return f"PMTP://{shm_name}/{sid}/{gen}"
 
+    @staticmethod
+    def _open_shm_readonly_attached(shm_name: str) -> shared_memory.SharedMemory:
+        """Opens existing SHM without registering for unlink in Python resource_tracker (reader-safe)."""
+        try:
+            return shared_memory.SharedMemory(name=shm_name, create=False, track=False)
+        except TypeError:
+            shm = self._open_shm_readonly_attached(shm_name)
+            if os.name == "posix":
+                try:
+                    from multiprocessing import resource_tracker
+                    rname = getattr(shm, "_name", f"/{shm_name.lstrip('/')}")
+                    resource_tracker.unregister(rname, "shared_memory")
+                except Exception:
+                    pass
+            return shm
+
     def attach_slab(
         self,
         shm_name: str,
@@ -971,7 +1001,7 @@ class PmtpShmBus:
         np_dt = np.dtype(dtype)
         payload_bytes = int(num_elements) * int(np_dt.itemsize)
         expected_total = HEADER_COMPACT_SIZE + (2 * payload_bytes)
-        shm = shared_memory.SharedMemory(name=shm_name, create=False)
+        shm = self._open_shm_readonly_attached(shm_name)
         if len(shm.buf) < expected_total:
             shm.close()
             raise ValueError(f"Fail-closed: segmento SHM truncado ({len(shm.buf)} < {expected_total})")
@@ -1019,7 +1049,7 @@ class PmtpShmBus:
             expected_gen = int(gen_s)
             if sid not in self.slabs:
                 if expected_elements is None:
-                    shm_probe = shared_memory.SharedMemory(name=shm_name, create=False)
+                    shm_probe = self._open_shm_readonly_attached(shm_name)
                     try:
                         hdr_probe = PmtpCompactHeader.unpack(bytes(shm_probe.buf[:HEADER_COMPACT_SIZE]), validate=True)
                         expected_elements = hdr_probe.num_elements
@@ -1033,7 +1063,7 @@ class PmtpShmBus:
 
         if sid not in self.slabs or self.slabs[sid].get("released", False):
             raise RuntimeError(f"Stale or released slab descriptor rejected: {slab_descriptor}")
-        arr, gen = self.read_snapshot_leased(sid, verify_mac=verify_mac)
+        arr, gen = self.read_snapshot_private_verified(sid, verify_mac=verify_mac)
         if expected_gen is not None and gen != expected_gen:
             raise RuntimeError(f"ABA generation mismatch on slab {sid}: expected {expected_gen}, got {gen}")
         if verify_stiefel:
@@ -1103,9 +1133,61 @@ class PmtpShmBus:
                 reaped += 1
         return reaped
 
+    def reap_orphan_posix_slabs(self, prefix: Optional[str] = None, ttl_seconds: Optional[float] = None) -> int:
+        """Reaps expired POSIX /dev/shm slabs left behind after abrupt writer termination (e.g. SIGKILL)."""
+        if os.name != "posix" or not os.path.isdir("/dev/shm"):
+            return 0
+        pfx = prefix if prefix is not None else self.prefix
+        short_tag = hashlib.blake2s(pfx.encode("utf-8"), digest_size=5).hexdigest()
+        name_prefixes = (f"{pfx}_", f"p_{short_tag}_")
+        ttl_ns = int((ttl_seconds if ttl_seconds is not None else (self.lease_timeout_ms / 1000.0)) * 1_000_000_000)
+        now_ns = time.time_ns()
+        uid = os.getuid() if hasattr(os, "getuid") else None
+        reaped = 0
+        for fname in os.listdir("/dev/shm"):
+            if not fname.startswith(name_prefixes):
+                continue
+            fpath = os.path.join("/dev/shm", fname)
+            try:
+                st = os.stat(fpath)
+                if uid is not None and st.st_uid != uid:
+                    continue
+                if (now_ns - st.st_mtime_ns) < ttl_ns:
+                    continue
+                shm = self._open_shm_readonly_attached(fname)
+                try:
+                    if len(shm.buf) >= HEADER_COMPACT_SIZE:
+                        hdr = PmtpCompactHeader.unpack(bytes(shm.buf[:HEADER_COMPACT_SIZE]), validate=False)
+                        r0 = hdr.state_and_readers & 0xFFFFFFFF
+                        r1 = (hdr.state_and_readers >> 32) & 0x7FFFFFFF
+                        if hdr.magic == PMTP_MAGIC_NUMBER and (r0 > 0 or r1 > 0):
+                            continue
+                        if hdr.magic == PMTP_MAGIC_NUMBER:
+                            ts_age = now_ns - int(hdr.timestamp_ns)
+                            if ts_age < ttl_ns:
+                                continue
+                    self._zeroize_shm(shm)
+                finally:
+                    shm.close()
+                try:
+                    os.unlink(fpath)
+                except FileNotFoundError:
+                    pass
+                uid_tag = f"_{uid}" if uid is not None else ""
+                lock_p = os.path.join(tempfile.gettempdir(), f"pmtp_shm_locks{uid_tag}", f"{fname}.lock")
+                if os.path.exists(lock_p):
+                    try:
+                        os.unlink(lock_p)
+                    except OSError:
+                        pass
+                reaped += 1
+            except OSError:
+                continue
+        return reaped
+
     def clean_orphan_leases(self) -> int:
         """Public alias for reap_expired_leases(): collects, zeroizes, and unlinks expired SHM slabs."""
-        return self.reap_expired_leases()
+        return self.reap_expired_leases() + self.reap_orphan_posix_slabs()
 
     def publish_chunked_tensor(self, vec: np.ndarray, chunk_size: Optional[int] = None) -> list:
         """

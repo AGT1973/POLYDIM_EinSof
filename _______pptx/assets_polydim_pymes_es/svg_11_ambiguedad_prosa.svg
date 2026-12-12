@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="480" y="36" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Por qué el texto genera dudas, reintentos y errores de cobro</text>
+<rect x="40" y="92" width="420" height="370" rx="14" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<rect x="52" y="104" width="396" height="42" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+<text x="250.0" y="125" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle" dominant-baseline="central">PROSA HUMANA ENTRE MÓDULOS</text>
+<text x="250.0" y="170" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">&#x27;Aplicar descuento habitual si</text>
+<text x="250.0" y="194" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">lleva varias cajas y es VIP.&#x27;</text>
+<text x="250.0" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="250.0" y="242" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">¿Qué es &#x27;habitual&#x27;? ¿10% o 15%?</text>
+<text x="250.0" y="266" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">¿Cuántas son &#x27;varias&#x27;? ¿3 o 5?</text>
+<text x="250.0" y="290" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">El agente duda -&gt; repregunta -&gt;</text>
+<text x="250.0" y="314" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">gasta más tokens y puede errar.</text>
+<rect x="500" y="92" width="420" height="370" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<rect x="512" y="104" width="396" height="42" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5"/>
+<text x="710.0" y="125" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">REGLA MATHESIS + VECTOR</text>
+<text x="710.0" y="170" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">tier == VIP &amp;&amp; qty &gt;= 5</text>
+<text x="710.0" y="194" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">=&gt; rate = 0.15; SLAB #A4</text>
+<text x="710.0" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="710.0" y="242" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Cero interpretaciones libres.</text>
+<text x="710.0" y="266" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Determinista, auditable y</text>
+<text x="710.0" y="290" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">compacto en pocos bytes.</text>
+<text x="710.0" y="314" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Listo en 1 solo paso.</text>
+<text x="480" y="512" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">Menos dudas = menos repreguntas = menos fallos frente al cliente final.</text>
+</svg>

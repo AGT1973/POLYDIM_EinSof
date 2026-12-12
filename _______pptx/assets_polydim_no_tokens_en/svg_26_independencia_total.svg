@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Independent work: machines collaborate while you do other things</text>
+<rect x="90" y="155" width="470" height="320" rx="16" fill="#E0F2FE" stroke="#0284C7" stroke-width="3"/>
+<text x="325" y="200.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0284C7" text-anchor="middle">AUTONOMOUS WORLD (In Memory)</text>
+<rect x="130" y="240" width="185" height="76" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+<text x="222" y="283.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="middle">Finds data</text>
+<rect x="335" y="240" width="185" height="76" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+<text x="427" y="283.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="middle">Cross-checks</text>
+<rect x="130" y="345" width="185" height="76" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+<text x="222" y="388.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="middle">Fixes errors</text>
+<rect x="335" y="345" width="185" height="76" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+<text x="427" y="388.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="middle">Preps options</text>
+<line x1="565" y1="315" x2="625" y2="315" stroke="#D97706" stroke-width="5"/>
+<polygon points="625.0,315.0 615.1,319.8 615.1,310.2" fill="#D97706"/>
+<rect x="635" y="215" width="245" height="200" rx="16" fill="#FEF3C7" stroke="#D97706" stroke-width="3"/>
+<text x="757" y="265.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#D97706" text-anchor="middle">HUMAN COWORK</text>
+<text x="757" y="326.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Appears only when</text>
+<text x="757" y="345.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">a human decision</text>
+<text x="757" y="364.4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">or approval is needed.</text>
+</svg>

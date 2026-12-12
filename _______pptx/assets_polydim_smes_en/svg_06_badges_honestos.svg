@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="480" y="36" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Transparency Rule in This Deck (/deep-council Audited)</text>
+<rect x="40" y="96" width="276" height="360" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<rect x="52" y="108" width="252" height="42" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5"/>
+<text x="178.0" y="129" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">MEASURED</text>
+<text x="178.0" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Real numbers on silicon,</text>
+<text x="178.0" y="198" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Colab or IBM 156Q with</text>
+<text x="178.0" y="222" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">public script &amp; job ID.</text>
+<text x="178.0" y="246" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="178.0" y="270" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Ex: 55.7x IPC, 567 tok,</text>
+<text x="178.0" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">ibm_kingston / ibm_fez.</text>
+<rect x="342" y="96" width="276" height="360" rx="14" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+<rect x="354" y="108" width="252" height="42" rx="10" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+<text x="480.0" y="129" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#D97706" text-anchor="middle" dominant-baseline="central">ESTIMATED</text>
+<text x="480.0" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Economic scenarios</text>
+<text x="480.0" y="198" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">with explicit assumptions</text>
+<text x="480.0" y="222" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">(e.g. 80/20 SME load).</text>
+<text x="480.0" y="246" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="480.0" y="270" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Varies by how much</text>
+<text x="480.0" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">context is repeated.</text>
+<rect x="644" y="96" width="276" height="360" rx="14" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2"/>
+<rect x="656" y="108" width="252" height="42" rx="10" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.5"/>
+<text x="782.0" y="129" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#7C3AED" text-anchor="middle" dominant-baseline="central">HYPOTHESIS</text>
+<text x="782.0" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Fleet-wide projections</text>
+<text x="782.0" y="198" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">to validate in each</text>
+<text x="782.0" y="222" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">company&#x27;s real pilot.</text>
+<text x="782.0" y="246" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="782.0" y="270" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Zero magic promises</text>
+<text x="782.0" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">or universal laws.</text>
+<rect x="40" y="480" width="880" height="68" rx="12" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="480" y="514" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle" dominant-baseline="central">No serious engineer attacks your pitch when you cleanly separate measured facts from scenarios.</text>
+</svg>

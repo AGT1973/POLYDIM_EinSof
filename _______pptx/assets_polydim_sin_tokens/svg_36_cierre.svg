@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="89.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">3 ideas simples para recordar POLYDIM toda la vida</text>
+<rect x="75" y="135" width="810" height="102" rx="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<circle cx="130" cy="186" r="28" fill="#DC2626" stroke="none"/>
+<text x="130" y="193.7" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="185" y="175.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#DC2626" text-anchor="start">El gasto esta en el vaiven</text>
+<text x="185" y="207.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">80-90% del costo en agentes es traducir a tokens/NLP y releer todo en cada turno.</text>
+<rect x="75" y="260" width="810" height="102" rx="14" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<circle cx="130" cy="311" r="28" fill="#059669" stroke="none"/>
+<text x="130" y="318.7" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="185" y="300.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#059669" text-anchor="start">No desarmes el LEGO</text>
+<text x="185" y="332.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">PMTP deja la idea armada en memoria virtual y solo escribe texto para el Cowork humano.</text>
+<rect x="75" y="385" width="810" height="102" rx="14" fill="#EDE9FE" stroke="#7C3AED" stroke-width="2"/>
+<circle cx="130" cy="436" r="28" fill="#7C3AED" stroke="none"/>
+<text x="130" y="443.7" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="185" y="425.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#7C3AED" text-anchor="start">Cerrar la puerta hasta el final</text>
+<text x="185" y="457.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="start">Tanto en memoria virtual como en la QPU cuantica, no se traduce ni se descarga a mitad de viaje.</text>
+</svg>

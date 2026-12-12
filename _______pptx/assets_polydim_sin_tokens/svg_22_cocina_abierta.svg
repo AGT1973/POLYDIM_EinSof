@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="99.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Entrar directo a la cocina en vez de hablar por ventanilla</text>
+<text x="480" y="145.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">PMTP conecta a los especialistas adentro, sin mandar papelitos por afuera.</text>
+<rect x="90.0" y="200" width="246.66666666666666" height="165" rx="14" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="213.33333333333331" y="287.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#059669" text-anchor="middle">Sin ventanilla de texto</text>
+<line x1="338.66666666666663" y1="282" x2="354.66666666666663" y2="282" stroke="#475569" stroke-width="2"/>
+<polygon points="354.7,282.0 347.5,285.5 347.5,278.5" fill="#475569"/>
+<rect x="356.66666666666663" y="200" width="246.66666666666666" height="165" rx="14" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="479.99999999999994" y="287.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#0284C7" text-anchor="middle">Pizarra compartida en RAM</text>
+<line x1="605.3333333333333" y1="282" x2="621.3333333333333" y2="282" stroke="#475569" stroke-width="2"/>
+<polygon points="621.3,282.0 614.1,285.5 614.1,278.5" fill="#475569"/>
+<rect x="623.3333333333333" y="200" width="246.66666666666666" height="165" rx="14" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="746.6666666666666" y="287.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#059669" text-anchor="middle">Cero tokens internos</text>
+<rect x="90" y="410" width="780" height="90" rx="14" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="460.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="middle">Solo se abre la ventanilla cuando entra o sale el cliente humano.</text>
+</svg>

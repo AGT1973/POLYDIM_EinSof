@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="99.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">En cada turno hay que releer todo el cuaderno desde la hoja 1</text>
+<text x="480" y="145.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">La IA tradicional no recuerda el estado armado: necesita recibir todo el texto otra vez.</text>
+<rect x="90.0" y="200" width="180.0" height="165" rx="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="180.0" y="287.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#DC2626" text-anchor="middle">Hoja 1</text>
+<line x1="272.0" y1="282" x2="288.0" y2="282" stroke="#475569" stroke-width="2"/>
+<polygon points="288.0,282.0 280.8,285.5 280.8,278.5" fill="#475569"/>
+<rect x="290.0" y="200" width="180.0" height="165" rx="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="380.0" y="287.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#DC2626" text-anchor="middle">Hojas 1+2</text>
+<line x1="472.0" y1="282" x2="488.0" y2="282" stroke="#475569" stroke-width="2"/>
+<polygon points="488.0,282.0 480.8,285.5 480.8,278.5" fill="#475569"/>
+<rect x="490.0" y="200" width="180.0" height="165" rx="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="580.0" y="287.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#DC2626" text-anchor="middle">Hojas 1+2+3</text>
+<line x1="672.0" y1="282" x2="688.0" y2="282" stroke="#475569" stroke-width="2"/>
+<polygon points="688.0,282.0 680.8,285.5 680.8,278.5" fill="#475569"/>
+<rect x="690.0" y="200" width="180.0" height="165" rx="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="780.0" y="287.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#DC2626" text-anchor="middle">Hojas 1..10</text>
+<rect x="90" y="410" width="780" height="90" rx="14" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="460.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="middle">Pagas una y otra vez por releer lo mismo que ya estaba resuelto.</text>
+</svg>

@@ -3,7 +3,7 @@
 """
 Deterministic Ollama Client for EINSOF-II + MVM Swarm Lab
 =========================================================
-Zero-dependency HTTP client targeting ALADIN (192.168.100.21:11434) with
+Zero-dependency HTTP client targeting configurable OLLAMA_HOST with
 automatic fallback to local Ollama (127.0.0.1:11434).
 Records exact prompt/completion token counts and wall-clock latency.
 """
@@ -22,7 +22,7 @@ import numpy as np
 
 
 DEFAULT_ENDPOINTS = (
-    "http://192.168.100.21:11434",
+    os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434"),
     "http://127.0.0.1:11434",
 )
 

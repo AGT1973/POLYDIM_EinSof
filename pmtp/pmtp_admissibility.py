@@ -19,7 +19,7 @@ inter-agente sobre St(k, D) y su cociente de Grassmann Gr(k, D) = St(k, D)/O(k):
 
 from dataclasses import dataclass
 import math
-from typing import Optional
+from typing import Dict, Optional, Tuple
 import numpy as np
 
 from .pmtp_procrustes import PmtpOrthogonalProcrustes
@@ -46,10 +46,41 @@ class PmtpAdmissibilityGate:
         stiefel_tol: float = 1e-12,
         grassmann_tol: float = 1e-6,
         basis_cosine_min: float = 0.99,
+        min_sv_gap: float = 1e-4,
+        max_cond: float = 1e6,
     ) -> None:
         self.stiefel_tol = stiefel_tol
         self.grassmann_tol = grassmann_tol
         self.basis_cosine_min = basis_cosine_min
+        self.min_sv_gap = float(min_sv_gap)
+        self.max_cond = float(max_cond)
+
+    def validate_anchor_spectrum(
+        self,
+        anchor_matrix: np.ndarray,
+        require_distinct_sv: bool = True,
+    ) -> Tuple[bool, Dict[str, float], str]:
+        """
+        Fail-closed spectral conditioning check for Procrustes anchors/operators.
+        Rejects rank-deficient, ill-conditioned (cond > max_cond), or degenerate
+        singular-value clusters (min_gap < min_sv_gap when require_distinct_sv=True).
+        """
+        A = np.asarray(anchor_matrix, dtype=np.float64)
+        if A.ndim != 2 or A.size == 0 or not bool(np.all(np.isfinite(A))):
+            return False, {"cond": float("inf"), "min_sv": 0.0, "min_sv_gap": 0.0}, "REJECTED_GATE3_DEGENERATE_SPECTRUM(NON_FINITE)"
+        s = np.linalg.svd(A, compute_uv=False)
+        min_sv = float(s[-1])
+        max_sv = float(s[0])
+        if min_sv <= 1e-12 or not math.isfinite(min_sv):
+            return False, {"cond": float("inf"), "min_sv": min_sv, "min_sv_gap": 0.0}, "REJECTED_GATE3_DEGENERATE_SPECTRUM(RANK_DEFICIENT)"
+        cond = max_sv / min_sv
+        min_gap = float(np.min(np.abs(np.diff(s)))) if s.size >= 2 else float("inf")
+        metrics = {"cond": cond, "min_sv": min_sv, "min_sv_gap": min_gap}
+        if cond > self.max_cond:
+            return False, metrics, f"REJECTED_GATE3_DEGENERATE_SPECTRUM(cond={cond:.2e}>{self.max_cond:.2e})"
+        if require_distinct_sv and s.size >= 2 and min_gap < self.min_sv_gap:
+            return False, metrics, f"REJECTED_GATE3_DEGENERATE_SPECTRUM(sv_gap={min_gap:.2e}<{self.min_sv_gap:.2e})"
+        return True, metrics, "ANCHOR_SPECTRUM_OK"
 
     @staticmethod
     def canonical_gauge_fix(U: np.ndarray) -> np.ndarray:
@@ -75,6 +106,7 @@ class PmtpAdmissibilityGate:
         reference: Optional[np.ndarray] = None,
         mode: str = "basis_fixed",
         mth_compilable: bool = True,
+        anchor_operator: Optional[np.ndarray] = None,
     ) -> AdmissibilityVerdict:
         """
         Evalúa las 3 compuertas de admisibilidad sobre X in R^{D x k}.
@@ -209,6 +241,21 @@ class PmtpAdmissibilityGate:
                 reason="REJECTED_GATE3_INVALID_REFERENCE_ANCHOR",
             )
         basis_cos = float(np.sum(X_arr * ref_arr) / max(1, k))
+
+        if anchor_operator is not None:
+            spec_ok, _, spec_reason = self.validate_anchor_spectrum(anchor_operator, require_distinct_sv=True)
+            if not spec_ok:
+                return AdmissibilityVerdict(
+                    admitted=False,
+                    gate1_compilable=True,
+                    gate2_stiefel_valid=True,
+                    gate3_semantic_aligned=False,
+                    stiefel_defect=stiefel_defect,
+                    grassmann_distance=grass_dist,
+                    basis_cosine=basis_cos,
+                    mode=mode,
+                    reason=spec_reason,
+                )
 
         if mode == "grassmann_quotient":
             aligned = grass_dist <= self.grassmann_tol

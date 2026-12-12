@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="89.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Inside the AI brain there are NO English words</text>
+<rect x="75" y="135" width="380" height="360" rx="16" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+<text x="265" y="177.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#DC2626" text-anchor="middle">What people imagine (Myth)</text>
+<rect x="115" y="220" width="300" height="180" rx="12" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<text x="265" y="294.2" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#475569" text-anchor="middle">&quot;I am thinking of an</text>
+<text x="265" y="315.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#475569" text-anchor="middle">English sentence</text>
+<text x="265" y="337.7" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#475569" text-anchor="middle">inside my chip&quot;</text>
+<text x="265" y="449.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle">FALSE: no text dictionary runs inside</text>
+<rect x="505" y="135" width="380" height="360" rx="16" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="695" y="177.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#059669" text-anchor="middle">What actually happens</text>
+<circle cx="695" cy="300" r="95" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<line x1="695" y1="300" x2="760" y2="245" stroke="#0284C7" stroke-width="4"/>
+<polygon points="760.0,245.0 755.5,255.1 749.3,247.7" fill="#0284C7"/>
+<line x1="695" y1="300" x2="635" y2="250" stroke="#7C3AED" stroke-width="4"/>
+<polygon points="635.0,250.0 645.7,252.7 639.5,260.0" fill="#7C3AED"/>
+<line x1="695" y1="300" x2="745" y2="360" stroke="#059669" stroke-width="4"/>
+<polygon points="745.0,360.0 735.0,355.5 742.3,349.3" fill="#059669"/>
+<text x="695" y="449.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle">Thousands of meaning arrows at once</text>
+</svg>

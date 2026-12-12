@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">1 standalone question doesn&#x27;t hurt... AGENTS explode the cost</text>
+<rect x="80" y="145" width="370" height="335" rx="16" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="265" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0284C7" text-anchor="middle">Simple chat (1 round-trip)</text>
+<rect x="130" y="240" width="270" height="60" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1"/>
+<text x="265" y="275.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0F172A" text-anchor="middle">Human &lt;-&gt; Translator &lt;-&gt; AI</text>
+<text x="265" y="380.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">2 translations total.</text>
+<text x="265" y="400.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">Barely noticeable.</text>
+<rect x="510" y="145" width="370" height="335" rx="16" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="695" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#DC2626" text-anchor="middle">Agent team (10 steps)</text>
+<rect x="555" y="240" width="280" height="95" rx="10" fill="#FFFFFF" stroke="#DC2626" stroke-width="1"/>
+<text x="695" y="282.6" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#DC2626" text-anchor="middle">A -&gt; Text -&gt; B -&gt; Text -&gt;</text>
+<text x="695" y="301.8" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#DC2626" text-anchor="middle">C -&gt; Text -&gt; D -&gt; Text...</text>
+<text x="695" y="390.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="middle">20+ translations + re-reads.</text>
+<text x="695" y="410.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="middle">That&#x27;s where 80-90% burns.</text>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Why can it iterate indefinitely without losing the thread?</text>
+<rect x="75" y="145" width="380" height="335" rx="16" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="265" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#DC2626" text-anchor="middle">Photocopying text 100 times</text>
+<text x="265" y="281.9" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Original idea -&gt; Summary -&gt;</text>
+<text x="265" y="301.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Summary of summary -&gt;</text>
+<text x="265" y="320.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">By step 20 key details</text>
+<text x="265" y="339.5" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">have faded away.</text>
+<text x="265" y="358.7" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">(Broken telephone)</text>
+<rect x="505" y="145" width="380" height="335" rx="16" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="695" y="190.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#059669" text-anchor="middle">Editing live in memory</text>
+<text x="695" y="272.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Same master file alive</text>
+<text x="695" y="291.4" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">in virtual memory.</text>
+<text x="695" y="310.6" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="695" y="329.9" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">Each cycle refines the exact</text>
+<text x="695" y="349.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">state without rewriting text</text>
+<text x="695" y="368.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#0F172A" text-anchor="middle">or rushed summaries.</text>
+</svg>

@@ -1,0 +1,17 @@
+{
+  "name": "polydim-vault-nas",
+  "version": "0.1.0",
+  "description": "Zero-cloud local vector vault and fail-closed MathesisDuckVM + PmtpShmBus admissibility skill for UGREEN AI NAS (UGOS).",
+  "author": "Ariel H. Garcia Traba (ORCID 0009-0001-2787-6067)",
+  "license": "Apache-2.0",
+  "runtime": "python3",
+  "entrypoint": "run_polydim_nas_vault.py",
+  "offline_only": true,
+  "trust_remote_code": false,
+  "capabilities": [
+    "local_document_indexing",
+    "fail_closed_json_to_stiefel_coercion",
+    "admissibility_gate_3level",
+    "utf8_deterministic_fallback"
+  ]
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="480" y="36" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Double Physical Gain: Faster Replies &amp; Lower Energy</text>
+<rect x="50" y="100" width="410" height="350" rx="14" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+<rect x="62" y="112" width="386" height="42" rx="10" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
+<text x="255.0" y="133" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle" dominant-baseline="central">SPEED (Latency)</text>
+<text x="255.0" y="178" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Fewer text-generation loops</text>
+<text x="255.0" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">back-to-back means</text>
+<text x="255.0" y="226" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">the customer gets their</text>
+<text x="255.0" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">answer in seconds,</text>
+<text x="255.0" y="274" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">not after 15 slow turns.</text>
+<rect x="500" y="100" width="410" height="350" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<rect x="512" y="112" width="386" height="42" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5"/>
+<text x="705.0" y="133" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">POWER &amp; COOLING (Datacenter)</text>
+<text x="705.0" y="178" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Every token you don&#x27;t</text>
+<text x="705.0" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">generate or re-read in loops</text>
+<text x="705.0" y="226" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">saves electricity &amp; cooling</text>
+<text x="705.0" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">that stays available</text>
+<text x="705.0" y="274" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">for useful compute.</text>
+<text x="480" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">Geometric efficiency translates directly into energy efficiency.</text>
+</svg>

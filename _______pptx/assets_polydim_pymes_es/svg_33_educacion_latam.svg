@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="480" y="36" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Impacto Real: Escuelas, PyMEs, Grandes Empresas y Ciencia</text>
+<rect x="50" y="100" width="410" height="350" rx="14" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<rect x="62" y="112" width="386" height="42" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+<text x="255.0" y="133" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle" dominant-baseline="central">EL MUNDO CON PEAJES DE PROSA 1D</text>
+<text x="255.0" y="178" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Hasta los gigantes queman</text>
+<text x="255.0" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">4 de cada 5 servidores en</text>
+<text x="255.0" y="226" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">cadenas de texto 1D.</text>
+<text x="255.0" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Y PyMEs/escuelas quedan fuera.</text>
+<rect x="500" y="100" width="410" height="350" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<rect x="512" y="112" width="386" height="42" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5"/>
+<text x="705.0" y="133" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">EL MUNDO CON EINSOF + PMTP</text>
+<text x="705.0" y="178" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Modelos chicos + memoria</text>
+<text x="705.0" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">rinden profesional en PyMEs,</text>
+<text x="705.0" y="226" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">y centros de US$ miles de M</text>
+<text x="705.0" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">entregan 4x más capacidad.</text>
+<text x="480" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle" dominant-baseline="central">Iniciativa independiente financiada con trabajo docente — código abierto para todos.</text>
+</svg>

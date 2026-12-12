@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="34" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">Verified Silicon Metrics (BENCHMARKS.md · Exit 0)</text>
+<rect x="700" y="20" width="218" height="28" rx="14" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="809.0" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">MEASURED · LOCAL SILICON</text>
+<rect x="34" y="78" width="892" height="44" rx="8" fill="#111827" stroke="none"/>
+<text x="155" y="100" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Reproducible Test</text>
+<text x="390" y="100" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Classic 1D</text>
+<text x="610" y="100" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">POLYDIM / PMTP</text>
+<text x="815" y="100" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Real Result</text>
+<rect x="34" y="128" width="892" height="66" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="155" y="161" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">IPC D=4096 (32 KB)</text>
+<text x="390" y="161" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#DC2626" text-anchor="middle" dominant-baseline="central">9,438 µs (JSON/TCP)</text>
+<text x="610" y="161" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0284C7" text-anchor="middle" dominant-baseline="central">169.3 µs (MAC+SHM)</text>
+<text x="815" y="161" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">55.7x faster (raw 650.9x)</text>
+<rect x="34" y="200" width="892" height="66" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<text x="155" y="233" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">IPC D=16384 (131 KB)</text>
+<text x="390" y="233" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#DC2626" text-anchor="middle" dominant-baseline="central">36,278 µs (JSON/TCP)</text>
+<text x="610" y="233" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0284C7" text-anchor="middle" dominant-baseline="central">572.8 µs (MAC+SHM)</text>
+<text x="815" y="233" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">63.3x faster (raw 765.4x)</text>
+<rect x="34" y="272" width="892" height="66" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="155" y="305" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">5-Hop Reasoning Chain</text>
+<text x="390" y="305" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#DC2626" text-anchor="middle" dominant-baseline="central">5,120 tokens</text>
+<text x="610" y="305" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0284C7" text-anchor="middle" dominant-baseline="central">567 tokens</text>
+<text x="815" y="305" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">-88.9% a -93.2% tokens</text>
+<rect x="34" y="344" width="892" height="66" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+<text x="155" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Code Pilot n=20 (CS-3)</text>
+<text x="390" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#DC2626" text-anchor="middle" dominant-baseline="central">65,903 tok (65%)</text>
+<text x="610" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0284C7" text-anchor="middle" dominant-baseline="central">17,382 tok (80%)</text>
+<text x="815" y="377" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">-73.6% tok (piloto exploratorio)</text>
+<rect x="34" y="416" width="892" height="66" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<text x="155" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Stiefel Stability 164x</text>
+<text x="390" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#DC2626" text-anchor="middle" dominant-baseline="central">8.27e3 (sin Stiefel)</text>
+<text x="610" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0284C7" text-anchor="middle" dominant-baseline="central">8.88e-16 (QDWH)</text>
+<text x="815" y="449" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">164/164 Exit Code 0</text>
+<text x="480" y="524" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#475569" text-anchor="middle" dominant-baseline="central">Note: JSON float64 is bit-exact; PMTP&#x27;s gain is zero UTF-8 parsing CPU, zero copies &amp; low latency.</text>
+</svg>

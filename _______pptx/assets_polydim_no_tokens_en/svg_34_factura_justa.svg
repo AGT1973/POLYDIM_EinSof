@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Fair billing vs. Rework-inflated billing</text>
+<rect x="80" y="145" width="375" height="335" rx="16" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="267" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#DC2626" text-anchor="middle">Old Model (Tokens)</text>
+<text x="267" y="274.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">If the agent gets confused and</text>
+<text x="267" y="294.9" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">loops 10 wasted times,</text>
+<text x="267" y="315.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">you pay 10x MORE.</text>
+<text x="267" y="335.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="267" y="356.3" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">The user pays for</text>
+<text x="267" y="376.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">the system&#x27;s inefficiency.</text>
+<rect x="505" y="145" width="375" height="335" rx="16" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="692" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#059669" text-anchor="middle">New Model (No tokens)</text>
+<text x="692" y="284.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">On your PC: $0 USD per loop.</text>
+<text x="692" y="305.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="692" y="325.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">In the cloud: pay for real</text>
+<text x="692" y="346.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">compute seconds or finished work,</text>
+<text x="692" y="366.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">not inflated repeated text.</text>
+</svg>

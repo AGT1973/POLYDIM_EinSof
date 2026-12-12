@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="480" y="36" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Nuevo Equilibrio Comercial: Pagar por Resolver, No por Dar Vueltas</text>
+<rect x="40" y="100" width="276" height="340" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<rect x="52" y="112" width="252" height="42" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5"/>
+<text x="178.0" y="133" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">1. Local en tu PC</text>
+<text x="178.0" y="178" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Costo por vuelta: $0.</text>
+<text x="178.0" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Ideal para PyMEs</text>
+<text x="178.0" y="226" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">con datos sensibles</text>
+<text x="178.0" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">y escuelas.</text>
+<rect x="342" y="100" width="276" height="340" rx="14" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+<rect x="354" y="112" width="252" height="42" rx="10" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
+<text x="480.0" y="133" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle" dominant-baseline="central">2. Cloud por Cómputo</text>
+<text x="480.0" y="178" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Pagás tiempo real</text>
+<text x="480.0" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">de GPU/RAM (4x más</text>
+<text x="480.0" y="226" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">trabajo por minuto</text>
+<text x="480.0" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">al quitar charla 1D).</text>
+<rect x="644" y="100" width="276" height="340" rx="14" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2"/>
+<rect x="656" y="112" width="252" height="42" rx="10" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.5"/>
+<text x="782.0" y="133" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#7C3AED" text-anchor="middle" dominant-baseline="central">3. Por Trámite Resuelto</text>
+<text x="782.0" y="178" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Si el sistema prueba</text>
+<text x="782.0" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">50 veces en memoria</text>
+<text x="782.0" y="226" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">para no equivocarse,</text>
+<text x="782.0" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">no te cobra de más.</text>
+<text x="480" y="500" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Se alinea el interés del proveedor y del cliente: ambos ganan cuando el sistema es eficiente.</text>
+</svg>

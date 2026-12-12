@@ -217,3 +217,10 @@ Para pruebas rápidas en contenedores descartables donde se desee evaluar el ren
 >    ```
 >    Guía técnica completa: [`docs/GUIA_VECTOR_HANDOFF_STIEFEL.md`](docs/GUIA_VECTOR_HANDOFF_STIEFEL.md)  
 >    Notebook de Kaggle listo para correr: [`notebooks/polydim_kaggle_stiefel_handoff.ipynb`](notebooks/polydim_kaggle_stiefel_handoff.ipynb)
+
+
+---
+
+## Nota de Compatibilidad: Python 3.15 vs 3.15t (Free-Threaded)
+- En Windows, si `py -3` invoca Python `3.15t` (sin GIL), algunos wheels de NumPy pueden fallar al cargar `numpy._core._multiarray_umath`.
+- Usa explícitamente Python estándar con GIL: `py -3.15 -m venv .venv` (o `python3` estándar en Linux/macOS).

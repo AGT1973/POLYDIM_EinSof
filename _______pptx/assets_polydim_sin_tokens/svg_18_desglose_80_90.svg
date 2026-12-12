@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">La logica del 80-90% de gasto en flujos tradicionales</text>
+<text x="480" y="150.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">De cada $100 o 100 segundos en agentes clasicos por texto:</text>
+<rect x="90" y="185" width="650" height="95" rx="12" fill="#DC2626" stroke="#0F172A" stroke-width="2"/>
+<text x="415" y="226.8" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="middle">80% - 90%: Traducir a tokens, volver a NLP,</text>
+<text x="415" y="249.8" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="middle">re-enviar y releer el historial entero</text>
+<rect x="748" y="185" width="122" height="95" rx="12" fill="#059669" stroke="#0F172A" stroke-width="2"/>
+<text x="809" y="218.1" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">10-20%</text>
+<text x="809" y="237.2" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Pensar</text>
+<text x="809" y="256.5" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">nuevo</text>
+<rect x="90" y="325" width="780" height="165" rx="14" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="480" y="375.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#D97706" text-anchor="middle">Precision honesta para el aula:</text>
+<text x="480" y="425.4" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Cortar palabras es barato; lo caro es obligar a las IAs a escribir,</text>
+<text x="480" y="445.8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">traducir al NLP y releer todo el expediente en cada turno.</text>
+</svg>

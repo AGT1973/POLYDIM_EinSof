@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="480" y="36" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Large Enterprises: Banking, Industry, Telcos, Logistics &amp; Healthcare</text>
+<rect x="44" y="92" width="420" height="356" rx="14" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<rect x="56" y="104" width="396" height="42" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+<text x="254.0" y="125" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle" dominant-baseline="central">TODAY IN LARGE ENTERPRISES</text>
+<text x="254.0" y="170" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Thousands of daily flows:</text>
+<text x="254.0" y="194" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Anti-fraud, KYC &amp; compliance</text>
+<text x="254.0" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Supply chain &amp; ERP routing</text>
+<text x="254.0" y="242" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Medical triage &amp; Telco ops</text>
+<text x="254.0" y="266" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="254.0" y="290" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">In 1D prose: high latency,</text>
+<text x="254.0" y="314" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">retries &amp; exploding bill.</text>
+<rect x="496" y="92" width="420" height="356" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<rect x="508" y="104" width="396" height="42" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5"/>
+<text x="706.0" y="125" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">WITH POLYDIM + MATHESIS</text>
+<text x="706.0" y="170" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Same corporate scale:</text>
+<text x="706.0" y="194" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• RAM/SHM relays (169 µs)</text>
+<text x="706.0" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Auditable rules in .mth</text>
+<text x="706.0" y="242" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">• Bounded drift &lt;= 1e-15</text>
+<text x="706.0" y="266" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="706.0" y="290" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Result: 4x more throughput</text>
+<text x="706.0" y="314" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">on the exact same servers.</text>
+<rect x="44" y="472" width="872" height="74" rx="12" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="480" y="509" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0284C7" text-anchor="middle" dominant-baseline="central">Not just for SMEs: makes million-transaction daily agentic pipelines economically viable.</text>
+</svg>

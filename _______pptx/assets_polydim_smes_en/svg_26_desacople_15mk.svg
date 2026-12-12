@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="34" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">Quantum: Thermodynamic Decoupling (15 mK vs 300 K)</text>
+<rect x="700" y="20" width="210" height="28" rx="14" fill="#EDE9FE" stroke="#7C3AED" stroke-width="2"/>
+<text x="805.0" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#7C3AED" text-anchor="middle" dominant-baseline="central">MEASURED · IBM HERON R2</text>
+<rect x="44" y="96" width="390" height="352" rx="16" fill="#1E1B4B" stroke="#7C3AED" stroke-width="3"/>
+<text x="239" y="138" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#C4B5FD" text-anchor="middle" dominant-baseline="central">CRYOGENIC QPU (15 mK)</text>
+<text x="239" y="254" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Full quantum evolution inside
+without halting for 1D text.
+
+• Zero intermediate exits
+• Protected coherence
+• Twirling + single final readout</text>
+<line x1="444" y1="272" x2="516" y2="272" stroke="#059669" stroke-width="4" stroke-linecap="round"/>
+<polygon points="516.0,272.0 505.2,277.2 505.2,266.8" fill="#059669"/>
+<rect x="526" y="96" width="390" height="352" rx="16" fill="#FFFFFF" stroke="#059669" stroke-width="3"/>
+<text x="721" y="138" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">CLASSICAL HOST (300 K)</text>
+<text x="721" y="254" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Dual deterministic inversion:
+
+• SPAM TREX + Pauli-Lindblad
+• Order-4 Stiefel retraction
+• Measured defect: 8.23e-16
+• Zero wasted QPU runtime</text>
+<text x="480" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#7C3AED" text-anchor="middle" dominant-baseline="central">Every QPU costs millions: decoupling cryogenics from host mitigation multiplies its yield.</text>
+</svg>

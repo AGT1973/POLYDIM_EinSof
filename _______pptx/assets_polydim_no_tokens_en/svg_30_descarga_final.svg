@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">Only at the end do we download from QPU to classical silicon</text>
+<rect x="75" y="165" width="360" height="290" rx="16" fill="#111827" stroke="#7C3AED" stroke-width="3"/>
+<text x="255" y="215.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#DDD6FE" text-anchor="middle">1. FULL RUN INSIDE QPU</text>
+<text x="255" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#FFFFFF" text-anchor="middle">Step 1 -&gt; Step 2 -&gt; Step 3 -&gt;</text>
+<text x="255" y="300.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#FFFFFF" text-anchor="middle">Step N...</text>
+<text x="255" y="320.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#FFFFFF" text-anchor="middle"></text>
+<text x="255" y="341.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#FFFFFF" text-anchor="middle">Zero mid-run downloads.</text>
+<text x="255" y="361.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#FFFFFF" text-anchor="middle">Zero text or NLP in between.</text>
+<line x1="445" y1="310" x2="515" y2="310" stroke="#059669" stroke-width="5"/>
+<polygon points="515.0,310.0 505.1,314.8 505.1,305.2" fill="#059669"/>
+<text x="480" y="270.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle">Only at</text>
+<text x="480" y="288.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle">the end</text>
+<rect x="525" y="165" width="360" height="290" rx="16" fill="#D1FAE5" stroke="#059669" stroke-width="3"/>
+<text x="705" y="215.9" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#059669" text-anchor="middle">2. SINGLE READOUT</text>
+<text x="705" y="279.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Measured once at the finish.</text>
+<text x="705" y="300.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="705" y="320.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">Classical silicon receives the</text>
+<text x="705" y="341.1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">raw readout and cleans noise</text>
+<text x="705" y="361.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#0F172A" text-anchor="middle">in a single pass.</text>
+</svg>

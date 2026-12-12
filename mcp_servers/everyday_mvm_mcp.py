@@ -34,6 +34,7 @@ import re
 import secrets
 import sys
 import unicodedata
+import urllib.request
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -73,12 +74,15 @@ from einsof_mvm_lab.mathesis_duck_vm import (
 MAX_INPUT_BYTES = 256 * 1024  # 256 KB fail-closed cap contra DoS
 MAX_JSON_NODES = 4096
 MAX_ACTIVE_SLABS = 48
+ALADIN_OLLAMA_EMBED_URL = os.environ.get("ALADIN_OLLAMA_EMBED_URL", "http://192.168.100.21:11434/api/embeddings")
+MVM_EMBED_MODEL = os.environ.get("MVM_EMBED_MODEL", "nomic-embed-text:latest")
 
 _SESSION_SECRET = secrets.token_bytes(32)
 _SESSION_SHM_NONCE = secrets.token_hex(3)
 _SWARM: Optional[EverydayMvmSwarm] = None
 _DUCK_VM: Optional[MathesisDuckVM] = None
 _SLAB_METADATA: "OrderedDict[int, Dict[str, Any]]" = OrderedDict()
+_SEMANTIC_CENTROID_CACHE: Dict[str, np.ndarray] = {}
 
 
 def _get_swarm() -> EverydayMvmSwarm:
@@ -147,14 +151,77 @@ def _sanitize_text(raw: str) -> str:
     return cleaned
 
 
+def _fetch_nomic_embedding(prompt: str, timeout: float = 1.5) -> Optional[np.ndarray]:
+    """Request normalized embedding from ALADIN Ollama nomic-embed-text; fail-safe None if unreachable."""
+    try:
+        req = urllib.request.Request(
+            ALADIN_OLLAMA_EMBED_URL,
+            data=json.dumps({"model": MVM_EMBED_MODEL, "prompt": prompt}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        emb = payload.get("embedding")
+        if not isinstance(emb, list) or not emb:
+            return None
+        vec = np.asarray(emb, dtype=np.float64)
+        norm = float(np.linalg.norm(vec))
+        if not math.isfinite(norm) or norm == 0.0:
+            return None
+        return vec / norm
+    except Exception:
+        return None
+
+
+def _infer_mvm_semantic_fallback(text: str, min_similarity: float = 0.52) -> Optional[Tuple[str, float]]:
+    """
+    Semantic embedding fallback via nomic-embed-text:latest (ALADIN, $0 USD)
+    when keyword routing yields 0 hits on natural prose.
+    """
+    if len(_SEMANTIC_CENTROID_CACHE) < len(EVERYDAY_MVM_SPECS):
+        for spec in EVERYDAY_MVM_SPECS:
+            if spec.mvm_id in _SEMANTIC_CENTROID_CACHE:
+                continue
+            desc = (
+                f"search_document: {spec.role} {spec.domain} "
+                f"{' '.join(spec.routing_keywords)} {' '.join(spec.labels)}"
+            )
+            cent = _fetch_nomic_embedding(desc, timeout=2.0)
+            if cent is None:
+                return None
+            _SEMANTIC_CENTROID_CACHE[spec.mvm_id] = cent
+
+    q_vec = _fetch_nomic_embedding(f"search_query: {text[:2000]}", timeout=1.5)
+    if q_vec is None:
+        return None
+
+    best_id: Optional[str] = None
+    best_sim = -1.0
+    for spec in EVERYDAY_MVM_SPECS:
+        cent = _SEMANTIC_CENTROID_CACHE.get(spec.mvm_id)
+        if cent is None or cent.shape != q_vec.shape:
+            continue
+        sim = float(np.dot(q_vec, cent))
+        if sim > best_sim:
+            best_sim = sim
+            best_id = spec.mvm_id
+
+    if best_id is not None and best_sim >= min_similarity:
+        return best_id, best_sim
+    return None
+
+
 def _infer_mvm_id_from_text(
     text: str,
     default_id: str = "MVM-06",
     strict_routing: bool = False,
+    semantic_fallback: Optional[bool] = None,
 ) -> Tuple[str, str, int]:
     """
     Ruteo determinista derivado EXCLUSIVAMENTE de `EVERYDAY_MVM_SPECS`
     (única fuente de verdad para mvm_id, role, domain y routing_keywords).
+    Con fallback semántico opt-in vía ALADIN `nomic-embed-text:latest` para prosa sin keywords.
     """
     low = unicodedata.normalize("NFKC", text).lower()
     best_id = default_id
@@ -170,6 +237,15 @@ def _infer_mvm_id_from_text(
             tied = True
 
     if best_hits == 0:
+        use_semantic = (
+            bool(semantic_fallback)
+            if semantic_fallback is not None
+            else (os.environ.get("MVM_SEMANTIC_FALLBACK", "0") == "1")
+        )
+        if use_semantic:
+            sem_hit = _infer_mvm_semantic_fallback(text)
+            if sem_hit is not None:
+                return sem_hit[0], "aladin_nomic_embed", 0
         if strict_routing:
             raise ValueError("Unrouted input: zero domain keywords matched under strict_routing=True")
         return default_id, "default_fallback", 0
@@ -495,9 +571,15 @@ def tool_mvm_ingest_md(args: dict) -> dict:
     mode = str(args.get("mode", "duck")).lower()
     emit_slab = bool(args.get("emit_slab", True))
     strict_routing = bool(args.get("strict_routing", False))
+    semantic_fallback = args.get("semantic_fallback")
     req_mvm = str(args.get("mvm_id", "auto"))
     if req_mvm == "auto":
-        mvm_id, routed_by, hits = _infer_mvm_id_from_text(md_text, default_id="MVM-04", strict_routing=strict_routing)
+        mvm_id, routed_by, hits = _infer_mvm_id_from_text(
+            md_text,
+            default_id="MVM-04",
+            strict_routing=strict_routing,
+            semantic_fallback=(bool(semantic_fallback) if semantic_fallback is not None else None),
+        )
     else:
         mvm_id, routed_by, hits = req_mvm, "explicit", 0
     swarm = _get_swarm()
@@ -647,7 +729,8 @@ MCP_TOOLS = [
                 "mvm_id": {"type": "string", "default": "auto", "description": "ID MVM ('MVM-01'..'MVM-10' o 'auto')"},
                 "mode": {"type": "string", "enum": ["duck", "aot"], "default": "duck", "description": "'duck' (tiempo real sin compilar) o 'aot' (binario nativo)"},
                 "emit_slab": {"type": "boolean", "default": True},
-                "strict_routing": {"type": "boolean", "default": False}
+                "strict_routing": {"type": "boolean", "default": False},
+                "semantic_fallback": {"type": "boolean", "default": False, "description": "Si es True y no hay keywords, usa nomic-embed-text:latest en ALADIN"}
             },
             "required": ["markdown_text"]
         }
@@ -662,7 +745,8 @@ MCP_TOOLS = [
                 "mvm_id": {"type": "string", "default": "auto"},
                 "mode": {"type": "string", "enum": ["duck", "aot"], "default": "duck"},
                 "emit_slab": {"type": "boolean", "default": True},
-                "strict_routing": {"type": "boolean", "default": False}
+                "strict_routing": {"type": "boolean", "default": False},
+                "semantic_fallback": {"type": "boolean", "default": False, "description": "Si es True y no hay keywords, usa nomic-embed-text:latest en ALADIN"}
             },
             "required": ["json_payload"]
         }

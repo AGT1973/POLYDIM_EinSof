@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<text x="34" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">Evitar el Colapso Cuántico: Barren Plateaus (4Q -&gt; 12Q)</text>
+<rect x="700" y="20" width="186" height="28" rx="14" fill="#D1FAE5" stroke="#059669" stroke-width="2"/>
+<text x="793.0" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">MEDIDO · EXIT CODE 0</text>
+<rect x="44" y="96" width="420" height="352" rx="14" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<rect x="56" y="108" width="396" height="42" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+<text x="254.0" y="129" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle" dominant-baseline="central">CIRCUITO ESTÁNDAR (HEA)</text>
+<text x="254.0" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Al pasar de 4 a 12 qubits</text>
+<text x="254.0" y="198" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">(espacio Hilbert 16 -&gt; 4,096):</text>
+<text x="254.0" y="222" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="254.0" y="246" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Varianza gradiente 4Q: 0.0519</text>
+<text x="254.0" y="270" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Varianza gradiente 12Q: 0.000166</text>
+<text x="254.0" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="254.0" y="318" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Colapso medido: 313.26x</text>
+<rect x="496" y="96" width="420" height="352" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<rect x="508" y="108" width="396" height="42" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5"/>
+<text x="706.0" y="129" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#059669" text-anchor="middle" dominant-baseline="central">KERNEL STIEFEL POLYDIM</text>
+<text x="706.0" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Al pasar de 4 a 12 qubits</text>
+<text x="706.0" y="198" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">sobre variedad ortonormal:</text>
+<text x="706.0" y="222" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="706.0" y="246" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Retención de señal: 41.93%</text>
+<text x="706.0" y="270" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Defecto máx. Stiefel: 9.92e-16</text>
+<text x="706.0" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central"></text>
+<text x="706.0" y="318" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Señal estable y entrenable.</text>
+<text x="480" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">Sin geometría Stiefel la señal desaparece exponencialmente al sumar qubits.</text>
+</svg>

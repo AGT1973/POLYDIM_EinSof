@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<rect x="0" y="0" width="960" height="580" fill="#F8FAFC"/>
+<rect x="40" y="40" width="880" height="500" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text x="480" y="92.0" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0F172A" text-anchor="middle">¿Por que la compu corta tu frase en pedacitos?</text>
+<rect x="80" y="145" width="350" height="330" rx="16" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="255" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#D97706" text-anchor="middle">El humano ve letras</text>
+<text x="255" y="263.3" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#0F172A" text-anchor="middle">&quot;Hola, ¿como estas?&quot;</text>
+<text x="255" y="285.1" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#0F172A" text-anchor="middle"></text>
+<text x="255" y="306.8" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#0F172A" text-anchor="middle">Para nosotros tiene sentido</text>
+<text x="255" y="328.6" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#0F172A" text-anchor="middle">de inmediato.</text>
+<line x1="440" y1="310" x2="515" y2="310" stroke="#0284C7" stroke-width="4"/>
+<polygon points="515.0,310.0 505.1,314.8 505.1,305.2" fill="#0284C7"/>
+<rect x="525" y="145" width="355" height="330" rx="16" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+<text x="702" y="191.3" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#0284C7" text-anchor="middle">La compu busca codigos</text>
+<rect x="555" y="225" width="295" height="42" rx="8" fill="#FFFFFF" stroke="#0284C7" stroke-width="1"/>
+<text x="702" y="250.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">&quot;Hola&quot;  -&gt;  Codigo #9906</text>
+<rect x="555" y="281" width="295" height="42" rx="8" fill="#FFFFFF" stroke="#0284C7" stroke-width="1"/>
+<text x="702" y="306.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">&quot;,&quot;     -&gt;  Codigo #11</text>
+<rect x="555" y="337" width="295" height="42" rx="8" fill="#FFFFFF" stroke="#0284C7" stroke-width="1"/>
+<text x="702" y="362.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">&quot;como&quot;  -&gt;  Codigo #3210</text>
+<rect x="555" y="393" width="295" height="42" rx="8" fill="#FFFFFF" stroke="#0284C7" stroke-width="1"/>
+<text x="702" y="418.9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">&quot;estas&quot; -&gt;  Codigo #4582</text>
+</svg>

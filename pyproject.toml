@@ -1,57 +1,18 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "polydim-einsof"
+name = "polydim-core"
 version = "1.0.0"
-description = "POLYDIM-EINSOF: High-Dimensional Stiefel Manifold Continuous Optimization & PMTP Core Engine"
+description = "Zero-copy shared-memory tensor IPC (PMTP), Stiefel/Grassmann admissibility, and fail-closed MathesisDuckVM."
 readme = "README.md"
-authors = [
-  { name = "Ariel H. Garcia Traba", email = "polydim.einsof@gmail.com" }
-]
-license = { text = "MIT" }
-classifiers = [
-    "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
-    "Topic :: Scientific/Engineering :: Mathematics"
-]
-requires-python = ">=3.9"
-dependencies = [
-    "numpy>=1.22.0",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=7.0",
-]
-server = [
-    "huggingface_hub>=0.20.0",
-    "safetensors>=0.4.0",
-]
-hf = [
-    "huggingface_hub>=0.20.0",
-    "safetensors>=0.4.0",
-    "transformers>=4.30.0",
-]
-full = [
-    "torch>=2.0.0",
-    "transformers>=4.30.0",
-    "safetensors>=0.4.0",
-    "huggingface_hub>=0.20.0",
-    "scipy>=1.9.0"
-]
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["numpy>=1.26"]
 
 [project.scripts]
-polydim = "polydim.cli:main"
-polydim-standard = "standard_harness.polydim_standard_cli:main"
-polydim-server = "polydim.miniserver:main"
+polydim-mcp = "mcp_servers.polydim_mcp_unified:main"
 
 [tool.setuptools.packages.find]
-where = ["."]
-include = ["pmtp*", "polydim*", "standard_harness*"]
-
-[tool.pytest.ini_options]
-pythonpath = ["."]
+include = ["pmtp*", "einsof_mvm_lab*", "mcp_servers*"]
