@@ -441,7 +441,7 @@ def write_portada_md(manifest: dict[str, Any], data: dict[str, Any]) -> None:
 - **GitHub (Repositorio oficial):** https://github.com/AGT1973/POLYDIM_EinSof
 - **Zenodo DOI:** https://doi.org/10.5281/zenodo.21209973
 - **Google Drive (Carpeta pública POLYDIM):** https://drive.google.com/drive/folders/1UwZz8s7isU4S30kQe1Ct8LtuKQFPmvMZ
-- **YouTube Video 1 (ES):** https://youtu.be/Occki2mjnUw | **Video 2 (ES):** https://youtu.be/QTAtBCAk28k
+- **YouTube Serie ES:** [Video 1](https://youtu.be/Occki2mjnUw) | [Video 2](https://youtu.be/QTAtBCAk28k) | **Video 3 (este video):** https://youtu.be/9BeO5oIr8mc | [Playlist ES](https://www.youtube.com/playlist?list=PLIeHeZFkwdKg)
 
 Autor: **Ariel García Traba** — *Independent Research / POLYDIM-EinsofOS Research Initiative*.
 
@@ -476,7 +476,7 @@ Why spin up a ~1.5 GB autoregressive LLM just to classify an email, check an inv
 - **GitHub (Official Repository):** https://github.com/AGT1973/POLYDIM_EinSof
 - **Zenodo DOI:** https://doi.org/10.5281/zenodo.21209973
 - **Google Drive (Public POLYDIM Folder):** https://drive.google.com/drive/folders/1UwZz8s7isU4S30kQe1Ct8LtuKQFPmvMZ
-- **YouTube Video 1 (EN):** https://youtu.be/Rn2igREFZ4k | **Video 2 (EN):** https://youtu.be/OJW6KAPg_J8
+- **YouTube EN Series:** [Video 1](https://youtu.be/Rn2igREFZ4k) | [Video 2](https://youtu.be/OJW6KAPg_J8) | **Video 3 (this video):** https://youtu.be/rdtxqnwGoKU | [EN Playlist](https://www.youtube.com/playlist?list=PLSBqsAlYqygc)
 
 Author: **Ariel García Traba** — *Independent Research / POLYDIM-EinsofOS Research Initiative*.
 
