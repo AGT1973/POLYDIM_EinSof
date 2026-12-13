@@ -57,4 +57,6 @@ See [`README_FIRST_4_AI.md`](README_FIRST_4_AI.md) for the 3-tier sandboxed veri
 
 - **Author:** Ariel H. García Traba ([ORCID 0009-0001-2787-6067](https://orcid.org/0009-0001-2787-6067)) — MIT License.
 - **Core Modules:** `src/pmtp_stiefel.py`, `pmtp/pmtp_shm_bus.py`, `pmtp/pmtp_admissibility.py`, `einsof_mvm_lab/mathesis_duck_vm.py`, `einsof_mvm_lab/everyday_mvms.py`, `mthc.py`.
-- **Research Monographs & Preprints:** Self-archived Zenodo preprints and thesis documentation are cataloged in `llms.txt` and `CLAIMS.md` with explicit empirical boundaries (independent research preprints, not institutional peer-reviewed endorsements).
+- **Research Monographs & Preprints:** Self-archived preprints and thesis documentation are cataloged in `llms.txt` and `CLAIMS.md` with explicit empirical boundaries (independent research preprints, not institutional peer-reviewed endorsements):
+  - **Preprint #1 (Figshare Crossref DOI):** *Dimension Is All You Need: Eliminating the 1D Serialization Bottleneck via Native Manifold Computing on the Stiefel Manifold* — [doi:10.6084/m9.figshare.35306584](https://doi.org/10.6084/m9.figshare.35306584) (`CC BY 4.0`).
+  - **Preprint #2 (Figshare Crossref DOI):** *Three-Level Admissibility Gating in Distributed Micro-Vector Communication: Unifying St(k,D) Geometry, Gauge Resolution, and Zero-Copy Shared Memory* — [doi:10.6084/m9.figshare.35306593](https://doi.org/10.6084/m9.figshare.35306593) (`CC BY 4.0`).
