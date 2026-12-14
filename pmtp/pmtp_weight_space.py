@@ -406,3 +406,132 @@ class SafetensorsWeightSpaceOps:
             "stiefel_defect": defect,
             "base_subspace_leak": leak,
         }
+
+    @classmethod
+    def consolidate_orthogonal_lora_adapters(
+        cls,
+        adapter_deltas: list,
+        energy_tol: float = 1e-7,
+    ) -> Dict[str, Any]:
+        """
+        Consolidación continua de subespacios LoRA ortogonales (COLORS arXiv:2612.17876v1 +
+        Joint Null-Space Projection arXiv:2611.17103v1 + Audit Before You Merge arXiv:2611.10684v2).
+
+        Dado un conjunto ordenado de actualizaciones [DeltaW_1, ..., DeltaW_m] en R^{D_out x D_in}
+        (o tuplas (B_i, A_i) con DeltaW_i = B_i @ A_i), construye bases ortonormales
+        U_i in St(r_i, D_out) mutuamente ortogonales (U_i^T U_j = 0 para i != j) proyectando cada
+        nuevo adaptador al espacio nulo izquierdo acumulado Pi_{ker(U_bank^T)} antes de retraer
+        con orden 4 en Stiefel. Garantiza interferencia cruzada nula al fusionar adaptadores.
+        """
+        if not adapter_deltas:
+            raise ValueError("Fail-closed: lista de adaptadores vacía.")
+
+        parsed_deltas = []
+        ref_shape = None
+        for idx, item in enumerate(adapter_deltas):
+            if isinstance(item, (tuple, list)) and len(item) == 2:
+                B = np.asarray(item[0], dtype=np.float64)
+                A = np.asarray(item[1], dtype=np.float64)
+                if B.ndim != 2 or A.ndim != 2 or B.shape[1] != A.shape[0]:
+                    raise ValueError(f"Dimensiones LoRA (B, A) incompatibles en índice {idx}: {B.shape}, {A.shape}")
+                dW = B @ A
+            else:
+                dW = np.asarray(item, dtype=np.float64)
+            if dW.ndim != 2 or not bool(np.all(np.isfinite(dW))):
+                raise ValueError(f"Fail-closed: DeltaW inválido o no finito en índice {idx}")
+            if ref_shape is None:
+                ref_shape = dW.shape
+            elif dW.shape != ref_shape:
+                raise ValueError(f"Formas heterogéneas entre adaptadores: {dW.shape} != {ref_shape}")
+            parsed_deltas.append(dW)
+
+        d_out, d_in = ref_shape
+        u_bank = np.zeros((d_out, 0), dtype=np.float64)
+        b_factors = []
+        a_factors = []
+        adapter_reports = []
+        max_stiefel_defect = 0.0
+
+        for idx, dW in enumerate(parsed_deltas):
+            raw_norm = float(np.linalg.norm(dW, ord="fro"))
+            if u_bank.shape[1] > 0:
+                # Proyección doble (Modified Gram-Schmidt en bloque) sobre ker(U_bank^T)
+                dW_proj = dW - u_bank @ (u_bank.T @ dW)
+                dW_proj = dW_proj - u_bank @ (u_bank.T @ dW_proj)
+            else:
+                dW_proj = dW.copy()
+
+            U, S, Vt = np.linalg.svd(dW_proj, full_matrices=False)
+            max_cap = d_out - u_bank.shape[1]
+            if S.size == 0 or max_cap <= 0 or float(S[0]) <= energy_tol:
+                adapter_reports.append({
+                    "adapter_index": idx,
+                    "kept_rank": 0,
+                    "retained_energy_ratio": 0.0,
+                    "stiefel_defect": 0.0,
+                })
+                continue
+
+            cutoff = max(float(energy_tol) * float(S[0]), float(np.finfo(np.float64).eps) * max(d_out, d_in) * float(S[0]))
+            r_keep = int(min(max_cap, int(np.sum(S > cutoff))))
+            if r_keep == 0:
+                adapter_reports.append({
+                    "adapter_index": idx,
+                    "kept_rank": 0,
+                    "retained_energy_ratio": 0.0,
+                    "stiefel_defect": 0.0,
+                })
+                continue
+
+            U_new, defect_i = cls._retract_with_rank_guard(U[:, :r_keep])
+            if u_bank.shape[1] > 0:
+                # Re-ortogonalizar contra banco acumulado y retraer polar orden 4
+                U_new = U_new - u_bank @ (u_bank.T @ U_new)
+                U_new, defect_i = cls._retract_with_rank_guard(U_new)
+
+            defect_i = float(np.max(np.abs(U_new.T @ U_new - np.eye(r_keep, dtype=np.float64))))
+            max_stiefel_defect = max(max_stiefel_defect, defect_i)
+
+            # Factor A_new absorbe la proyección exacta sobre U_new^T * dW_proj
+            A_new = U_new.T @ dW_proj
+            retained_norm = float(np.linalg.norm(U_new @ A_new, ord="fro"))
+            retained_ratio = (retained_norm * retained_norm) / max(raw_norm * raw_norm, 1e-30)
+
+            b_factors.append(U_new)
+            a_factors.append(A_new)
+            u_bank = np.hstack([u_bank, U_new])
+            adapter_reports.append({
+                "adapter_index": idx,
+                "kept_rank": r_keep,
+                "retained_energy_ratio": float(min(1.0, retained_ratio)),
+                "stiefel_defect": defect_i,
+            })
+
+        total_rank = int(u_bank.shape[1])
+        if total_rank > 0:
+            gram_global = u_bank.T @ u_bank
+            global_defect = float(np.max(np.abs(gram_global - np.eye(total_rank, dtype=np.float64))))
+            # Máxima interferencia cruzada entre bloques distintos
+            cross_mask = np.ones((total_rank, total_rank), dtype=bool)
+            offset = 0
+            for B_blk in b_factors:
+                r_b = B_blk.shape[1]
+                cross_mask[offset : offset + r_b, offset : offset + r_b] = False
+                offset += r_b
+            max_cross_interference = float(np.max(np.abs(gram_global[cross_mask]))) if np.any(cross_mask) else 0.0
+            merged_delta = sum((B_i @ A_i for B_i, A_i in zip(b_factors, a_factors)), np.zeros((d_out, d_in), dtype=np.float64))
+        else:
+            global_defect = 0.0
+            max_cross_interference = 0.0
+            merged_delta = np.zeros((d_out, d_in), dtype=np.float64)
+
+        return {
+            "total_consolidated_rank": total_rank,
+            "global_stiefel_defect": global_defect,
+            "max_cross_subspace_interference": max_cross_interference,
+            "max_block_stiefel_defect": max_stiefel_defect,
+            "orthogonal_b_factors": b_factors,
+            "projected_a_factors": a_factors,
+            "merged_delta": merged_delta,
+            "adapter_reports": adapter_reports,
+        }

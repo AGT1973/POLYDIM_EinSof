@@ -385,3 +385,111 @@ class PmtpUnlabeledPsdProcrustes:
             "stiefel_defect": ortho_defect,
             "status": "AEONIXI_PROCRUSTES_CERTIFIED" if ortho_defect <= 1e-14 else "AEONIXI_WARN",
         }
+
+
+def sketched_mttkrp_neumaier(
+    tensor_3d: np.ndarray,
+    factor_b: np.ndarray,
+    factor_c: np.ndarray,
+    sketch_samples: int,
+    seed: int = 2027,
+    retract_stiefel: bool = False,
+) -> Dict[str, Any]:
+    """
+    Actualización MTTKRP bosquejada por Leverage Scores con acumulación compensada
+    de Neumaier (ref. Sketched MTTKRP Updates for Canonical Polyadic Decomposition,
+    NumericalAnaSci #114384).
+
+    Sea X in R^{I x J x K}, B in R^{J x R}, C in R^{K x R}. El producto exacto
+    M = X_{(1)} (C odot B) in R^{I x R} cuesta O(I * J * K * R).
+    Esta rutina muestrea S pares (j_s, k_s) proporcionales al producto de probabilidades
+    de apalancamiento p_j propto ||B_{j,:}||_2^2 y q_k propto ||C_{k,:}||_2^2 sin
+    materializar C odot B (memoria O(J*R + K*R)), logrando un estimador insesgado
+    E[M_hat] = M con varianza acotada O(R^2 ||X||_F^2 / S) y suma de Neumaier por entrada.
+    """
+    X = np.asarray(tensor_3d, dtype=np.float64)
+    B = np.asarray(factor_b, dtype=np.float64)
+    C = np.asarray(factor_c, dtype=np.float64)
+    if X.ndim != 3 or B.ndim != 2 or C.ndim != 2:
+        raise ValueError("Fail-closed: X debe ser 3D (I,J,K) y B,C matrices 2D (J,R), (K,R).")
+    if not (bool(np.all(np.isfinite(X))) and bool(np.all(np.isfinite(B))) and bool(np.all(np.isfinite(C)))):
+        raise ValueError("Fail-closed: entrada no finita en sketched_mttkrp_neumaier.")
+    dim_i, dim_j, dim_k = X.shape
+    if B.shape[0] != dim_j or C.shape[0] != dim_k or B.shape[1] != C.shape[1]:
+        raise ValueError(f"Dimensiones MTTKRP incompatibles: X={X.shape}, B={B.shape}, C={C.shape}")
+    rank_r = B.shape[1]
+    S = int(sketch_samples)
+    if S < 1:
+        raise ValueError("Fail-closed: sketch_samples >= 1 requerido.")
+
+    # Distribución de leverage scores vía factorización QR reducida (con fallback a norma fila)
+    b_sq = np.sum(B * B, axis=1)
+    c_sq = np.sum(C * C, axis=1)
+    if float(np.sum(b_sq)) <= 0.0 or float(np.sum(c_sq)) <= 0.0:
+        raise ValueError("Fail-closed: factor B o C nulo en MTTKRP.")
+
+    def _leverage_probs(M: np.ndarray, row_sq: np.ndarray, dim: int) -> np.ndarray:
+        if M.shape[0] >= M.shape[1] and M.shape[1] > 0:
+            try:
+                q_mat, _ = np.linalg.qr(M, mode="reduced")
+                lev = np.sum(q_mat * q_mat, axis=1)
+                lev_sum = float(np.sum(lev))
+                if lev_sum > 0.0 and bool(np.all(np.isfinite(lev))):
+                    probs = 0.9 * (lev / lev_sum) + 0.1 / float(dim)
+                    return probs / float(np.sum(probs))
+            except np.linalg.LinAlgError:
+                pass
+        probs = 0.9 * (row_sq / float(np.sum(row_sq))) + 0.1 / float(dim)
+        return probs / float(np.sum(probs))
+
+    # Acumulador matricial compensado de Neumaier en R^{I x R}
+    acc = np.zeros((dim_i, rank_r), dtype=np.float64)
+    comp = np.zeros((dim_i, rank_r), dtype=np.float64)
+
+    def _neumaier_add(term: np.ndarray) -> None:
+        nonlocal acc, comp
+        t = acc + term
+        mask = np.abs(acc) >= np.abs(term)
+        comp = np.where(mask, comp + ((acc - t) + term), comp + ((term - t) + acc))
+        acc = t
+
+    total_pairs = dim_j * dim_k
+    if S >= total_pairs:
+        # Cobertura determinista sin reemplazo (varianza 0 cuando el presupuesto S >= J*K)
+        for j in range(dim_j):
+            b_row = B[j, :]
+            for k in range(dim_k):
+                kr_row = b_row * C[k, :]
+                _neumaier_add(np.outer(X[:, j, k], kr_row))
+    else:
+        p = _leverage_probs(B, b_sq, dim_j)
+        q = _leverage_probs(C, c_sq, dim_k)
+        rng = np.random.default_rng(int(seed))
+        j_idx = rng.choice(dim_j, size=S, replace=True, p=p)
+        k_idx = rng.choice(dim_k, size=S, replace=True, p=q)
+        inv_s = 1.0 / float(S)
+
+        for s_pos in range(S):
+            j = int(j_idx[s_pos])
+            k = int(k_idx[s_pos])
+            weight = inv_s / (float(p[j]) * float(q[k]))
+            kr_row = B[j, :] * C[k, :]  # (R,)
+            _neumaier_add(np.outer(X[:, j, k], weight * kr_row))  # (I, R)
+
+    M_sketch = acc + comp
+    stiefel_defect = None
+    M_stiefel = None
+    if retract_stiefel:
+        if dim_i < rank_r:
+            raise ValueError(f"Retracción Stiefel requiere I >= R, recibido ({dim_i}, {rank_r})")
+        M_stiefel = polar_retract_order4_np(M_sketch, steps=5)
+        stiefel_defect = float(np.max(np.abs(M_stiefel.T @ M_stiefel - np.eye(rank_r, dtype=np.float64))))
+
+    return {
+        "mttkrp_sketch": M_sketch,
+        "mttkrp_stiefel": M_stiefel,
+        "stiefel_defect": stiefel_defect,
+        "sketch_samples": S,
+        "full_contraction_size": int(dim_j * dim_k),
+        "compression_ratio": float((dim_j * dim_k) / max(1, S)),
+    }

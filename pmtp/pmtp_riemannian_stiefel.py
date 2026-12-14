@@ -5,10 +5,11 @@
 # Base Teórica: Edelman, Arias & Smith (1998), Absil et al. (2008), T-MP08 SOTA
 # ============================================================================
 
+import math
 import time
 import numpy as np
 import scipy.linalg
-from typing import Tuple
+from typing import Any, Dict, Tuple
 
 class PmtpRiemannianStiefel:
     """
@@ -278,3 +279,87 @@ class PmtpRiemannianStiefel:
         scale_next = scale * (1.0 - lr_scale * weight_decay_scale) - lr_scale * grad_scale
 
         return Q_next, scale_next, m_transported, solver_tag
+
+    @classmethod
+    def _polar_retract_order4_exact(cls, Y: np.ndarray, iters: int = 4) -> np.ndarray:
+        """Retracción polar de orden 4 hacia St(D, r) con guarda SVD fail-closed."""
+        X = np.asarray(Y, dtype=np.float64)
+        if X.ndim != 2 or X.shape[0] < X.shape[1] or not bool(np.all(np.isfinite(X))):
+            raise ValueError("Fail-closed: entrada inválida o no finita en retracción polar RK4.")
+        r = X.shape[1]
+        eye = np.eye(r, dtype=np.float64)
+        # Pre-normalización por SVD si está lejos de St(D, r)
+        G0 = X.T @ X
+        if float(np.max(np.abs(G0 - eye))) > 0.45:
+            U, S, Vt = np.linalg.svd(X, full_matrices=False)
+            if S.size == 0 or float(S[-1]) <= max(X.shape) * float(np.finfo(np.float64).eps) * float(S[0]):
+                raise ValueError("Fail-closed: colapso de rango durante integración RK4 Stiefel.")
+            X = U @ Vt
+        for _ in range(iters):
+            G = X.T @ X
+            E = G - eye
+            if float(np.max(np.abs(E))) <= 2.0 * float(np.finfo(np.float64).eps):
+                break
+            X = X @ (eye - 0.5 * E + 0.375 * (E @ E) - 0.3125 * (E @ E @ E))
+        return X
+
+    @classmethod
+    def projected_rk4_stiefel(
+        cls,
+        X0: np.ndarray,
+        vector_field_fn,
+        dt: float,
+        num_steps: int,
+        t0: float = 0.0,
+        project_stages: bool = False,
+    ) -> Dict[str, Any]:
+        """
+        Integrador Runge-Kutta Proyectado de Orden 4 (PRK4, Hairer-Lubich-Wanner IV.4) para
+        ecuaciones diferencial-algebraicas de índice 1 en la variedad de Stiefel St(D, r).
+
+        Evalúa las 4 etapas RK4 sin retraer etapas intermedias (evitando deriva O(dt^2) en
+        los coeficientes de Butcher) y ejecuta retracción polar de orden 4 al cierre de cada paso.
+        Complejidad de truncamiento local O(dt^5), error global O(dt^4) y deriva algebraica
+        ||X(T)^T X(T) - I_r||_inf <= c * eps_mach uniforme en T -> inf.
+        """
+        X = np.asarray(X0, dtype=np.float64)
+        if X.ndim != 2 or X.shape[0] < X.shape[1] or not bool(np.all(np.isfinite(X))):
+            raise ValueError("Fail-closed: condición inicial X0 inválida para projected_rk4_stiefel.")
+        if not math.isfinite(dt) or dt == 0.0 or int(num_steps) < 1:
+            raise ValueError("Fail-closed: dt finito no nulo y num_steps >= 1 requeridos.")
+
+        X = cls._polar_retract_order4_exact(X)
+        t = float(t0)
+        h = float(dt)
+        max_defect = cls.measure_defect(X)
+
+        for _ in range(int(num_steps)):
+            k1 = cls.project_tangent(X, np.asarray(vector_field_fn(t, X), dtype=np.float64))
+
+            X2 = X + 0.5 * h * k1
+            if project_stages:
+                X2 = cls._polar_retract_order4_exact(X2, iters=2)
+            k2 = cls.project_tangent(X2, np.asarray(vector_field_fn(t + 0.5 * h, X2), dtype=np.float64))
+
+            X3 = X + 0.5 * h * k2
+            if project_stages:
+                X3 = cls._polar_retract_order4_exact(X3, iters=2)
+            k3 = cls.project_tangent(X3, np.asarray(vector_field_fn(t + 0.5 * h, X3), dtype=np.float64))
+
+            X4 = X + h * k3
+            if project_stages:
+                X4 = cls._polar_retract_order4_exact(X4, iters=2)
+            k4 = cls.project_tangent(X4, np.asarray(vector_field_fn(t + h, X4), dtype=np.float64))
+
+            incr = (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+            X = cls._polar_retract_order4_exact(X + incr, iters=4)
+            t += h
+            max_defect = max(max_defect, cls.measure_defect(X))
+
+        return {
+            "X_final": X,
+            "t_final": t,
+            "num_steps": int(num_steps),
+            "final_stiefel_defect": cls.measure_defect(X),
+            "max_trajectory_stiefel_defect": max_defect,
+        }

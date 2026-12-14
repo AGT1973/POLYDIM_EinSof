@@ -98,7 +98,11 @@ class PmtpSharedKVCacheBridge:
             return tensor * scale
         return tensor
 
-    def export_kv_state(self, past_key_values: Any) -> Dict[str, Any]:
+    def export_kv_state(
+        self,
+        past_key_values: Any,
+        watermark_shield: Any = None,
+    ) -> Dict[str, Any]:
         """
         Exporta el KV Cache a un payload continuo optimizado para memoria compartida (PMTP SHM).
         """
@@ -124,8 +128,9 @@ class PmtpSharedKVCacheBridge:
 
         # Aplicar alineación de dinámica consciente
         processed_layers = []
+        watermark_seals = []
         all_keys_retracted = bool(self.enable_stiefel_keys) and len(exported_layers) > 0
-        for k_mat, v_mat in exported_layers:
+        for layer_idx, (k_mat, v_mat) in enumerate(exported_layers):
             if not (bool(np.all(np.isfinite(k_mat))) and bool(np.all(np.isfinite(v_mat)))):
                 raise ValueError("Fail-closed: KV Cache contiene valores NaN o Inf")
             if self.quantization_aware:
@@ -139,6 +144,9 @@ class PmtpSharedKVCacheBridge:
                 if flat_k.shape[0] >= flat_k.shape[1]:
                     retracted_k = stiefel_polar_retraction_order4(flat_k)
                     k_mat = retracted_k.reshape(orig_shape)
+                    if watermark_shield is not None:
+                        k_mat, seal_meta = watermark_shield.seal_layer(k_mat, v_mat, layer_idx)
+                        watermark_seals.append(seal_meta)
                 else:
                     all_keys_retracted = False
             else:
@@ -146,30 +154,50 @@ class PmtpSharedKVCacheBridge:
             
             processed_layers.append((k_mat, v_mat))
 
-        return {
+        out_payload: Dict[str, Any] = {
             "format": "PMTP_SHARED_KV_CACHE_V1",
             "num_layers": len(processed_layers),
             "layers": processed_layers,
-            "isometry_certified": all_keys_retracted
+            "isometry_certified": all_keys_retracted,
         }
+        if watermark_shield is not None:
+            if len(watermark_seals) != len(processed_layers):
+                raise ValueError("Fail-closed: todas las capas KV deben admitir retracción Stiefel para sellado watermark.")
+            out_payload["watermark_seals"] = watermark_seals
+        return out_payload
 
     def import_kv_state(
         self, 
         payload: Dict[str, Any], 
         device: str = "cpu", 
-        dtype: Any = None
+        dtype: Any = None,
+        watermark_shield: Any = None,
     ) -> Any:
         """
         Reconstituye el KV Cache para ser inyectado directamente en el receptor `past_key_values`.
+        Si `watermark_shield` está presente, verifica integridad criptográfico-espectral fail-closed.
         """
+        raw_layers = payload["layers"]
+        if watermark_shield is not None:
+            seals = payload.get("watermark_seals")
+            if not isinstance(seals, list) or len(seals) != len(raw_layers):
+                raise ValueError("Fail-closed: ABORT_KV_MISSING_WATERMARK_SEALS")
+            verified_layers = []
+            for idx, ((k_np, v_np), seal) in enumerate(zip(raw_layers, seals)):
+                k_rec, verdict = watermark_shield.unseal_and_verify_layer(k_np, v_np, seal, idx)
+                if not verdict.admitted:
+                    raise ValueError(f"Fail-closed: {verdict.reason}")
+                verified_layers.append((k_rec, v_np))
+            raw_layers = verified_layers
+
         if not _TORCH_AVAILABLE:
-            return payload["layers"]
+            return raw_layers
 
         if dtype is None:
             dtype = torch.float16 if torch.cuda.is_available() else torch.float32
 
         imported_layers = []
-        for k_np, v_np in payload["layers"]:
+        for k_np, v_np in raw_layers:
             k_tensor = torch.from_numpy(k_np).to(device=device, dtype=dtype)
             v_tensor = torch.from_numpy(v_np).to(device=device, dtype=dtype)
             imported_layers.append((k_tensor, v_tensor))

@@ -146,3 +146,86 @@ class PmtpMetricsCollector:
         """Registra escritura de bytes para throughput."""
         with self._lock:
             self._throughput_events.append((time.monotonic(), num_bytes))
+
+
+def measure_unembedding_orthogonal_energy(
+    hidden_states: "Any",
+    unembedding_matrix: "Any",
+    rank_tol: float = 1e-10,
+) -> dict:
+    """
+    Cuantifica la Energía Latente Ortogonal al Unembedding ('Steerable Before Decodable',
+    Zenodo #113290 + Composition Gap arXiv:2612.12575 / #94417).
+
+    Sea H in R^{N x D} una trayectoria latente y W_U in R^{V x D} la matriz de unembedding 1D.
+    Cuando dim(rowspan(W_U)) = r_U < D (o bajo cuello de botella efectivo de decodificación),
+    todo componente en H_perp = H (I_D - Q_U Q_U^T) es aniquilado irreversiblemente por
+    cualquier canal de tokens 1D (logits = H W_U^T), mientras que PMTP Ghost/Helena lo
+    transporte con pérdida cero.
+    """
+    import math
+    import numpy as np
+
+    H = np.asarray(hidden_states, dtype=np.float64)
+    W_U = np.asarray(unembedding_matrix, dtype=np.float64)
+    if H.ndim == 1:
+        H = H.reshape(1, -1)
+    if H.ndim != 2 or W_U.ndim != 2:
+        raise ValueError("Fail-closed: hidden_states y unembedding_matrix deben ser matrices 2D.")
+    if not (bool(np.all(np.isfinite(H))) and bool(np.all(np.isfinite(W_U)))):
+        raise ValueError("Fail-closed: NaN o Inf detectado en hidden_states o unembedding_matrix.")
+    if H.shape[1] != W_U.shape[1]:
+        raise ValueError(f"Dimensión latente incompatible: H={H.shape} vs W_U={W_U.shape}")
+
+    def _neumaier_sq(arr: np.ndarray) -> float:
+        s = 0.0
+        c = 0.0
+        for val in (arr * arr).ravel():
+            v = float(val)
+            t = s + v
+            if abs(s) >= abs(v):
+                c += (s - t) + v
+            else:
+                c += (v - t) + s
+            s = t
+        return max(0.0, float(s + c))
+
+    total_sq = _neumaier_sq(H)
+    if total_sq <= 0.0:
+        raise ValueError("Fail-closed: trayectoria latente H nula.")
+
+    # Base ortonormal Stiefel del subespacio decodificable rowspan(W_U) subset R^D
+    _, S, Vt = np.linalg.svd(W_U, full_matrices=False)
+    if S.size == 0 or float(S[0]) <= 0.0:
+        r_u = 0
+        Q_U = np.zeros((H.shape[1], 0), dtype=np.float64)
+    else:
+        cutoff = max(float(rank_tol) * float(S[0]), float(np.finfo(np.float64).eps) * max(W_U.shape) * float(S[0]))
+        r_u = int(np.sum(S > cutoff))
+        Q_U = Vt[:r_u, :].T  # (D, r_u) in St(r_u, D)
+
+    if r_u > 0:
+        stiefel_defect = float(np.max(np.abs(Q_U.T @ Q_U - np.eye(r_u, dtype=np.float64))))
+        H_decodable = (H @ Q_U) @ Q_U.T
+    else:
+        stiefel_defect = 0.0
+        H_decodable = np.zeros_like(H)
+
+    H_orthogonal = H - H_decodable
+    # Verificar que H_orthogonal anula exactamente los logits 1D: ||H_orthogonal @ W_U^T||_F
+    logit_leak = math.sqrt(_neumaier_sq(H_orthogonal @ W_U.T)) / max(math.sqrt(_neumaier_sq(W_U)), 1e-30)
+
+    dec_sq = _neumaier_sq(H_decodable)
+    orth_sq = _neumaier_sq(H_orthogonal)
+    parseval_rel_err = abs((dec_sq + orth_sq) - total_sq) / total_sq
+
+    return {
+        "latent_dim": int(H.shape[1]),
+        "unembed_effective_rank": r_u,
+        "orthogonal_dark_dim": int(H.shape[1] - r_u),
+        "decodable_energy_ratio": float(dec_sq / total_sq),
+        "orthogonal_dark_energy_ratio": float(orth_sq / total_sq),
+        "parseval_relative_error": float(parseval_rel_err),
+        "basis_stiefel_defect": stiefel_defect,
+        "orthogonal_1d_logit_leak": float(logit_leak),
+    }

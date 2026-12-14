@@ -52,6 +52,17 @@ from .pmtp_residual_splice import (
 from .pmtp_kv_cache_bridge import (
     PmtpSharedKVCacheBridge,
 )
+from .pmtp_kv_watermark_shield import (
+    FragileKVWatermarkVerdict,
+    PmtpFragileKVWatermarkShield,
+)
+from .pmtp_metrics import (
+    PmtpMetricsCollector,
+    measure_unembedding_orthogonal_energy,
+)
+from .pmtp_sota_operators import (
+    sketched_mttkrp_neumaier,
+)
 from .pmtp_latent_dynamics import (
     LatentGeometryReport,
     EquilibriumStopVerdict,

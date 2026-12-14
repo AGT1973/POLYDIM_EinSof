@@ -482,5 +482,141 @@ def main():
             log(f"Respetando Regla 18 (Cadencia IBMQ). Esperando {CADENCE_MINUTES} minutos antes del siguiente problema...")
             time.sleep(CADENCE_SECONDS)
 
+
+def check_finite_shot_operating_window(
+    gamma_dual: float,
+    n_shots: int,
+    unmitigated_bias: float,
+    observable_norm: float = 1.0,
+) -> dict:
+    """
+    Compuerta pre-despacho de Ventana Operativa de Shots Finitos para PEC / Inversión
+    Dual Lindblad-TREX (ref. arXiv:2606.21686 / PG16 #105205 + Regla 19.3).
+
+    Compara el MSE de la estimación invertida:
+        MSE_mit(N) = (gamma_dual^2 * ||O||_inf^2) / N
+    contra el MSE crudo sin mitigar:
+        MSE_raw(N) = bias_raw^2 + ||O||_inf^2 / N.
+    La mitigación reduce el error cuadrático medio si y solo si:
+        N > N_crit = ((gamma_dual^2 - 1) * ||O||_inf^2) / bias_raw^2.
+    """
+    import math
+
+    g = float(gamma_dual)
+    n = int(n_shots)
+    b = abs(float(unmitigated_bias))
+    obs = float(observable_norm)
+    if not (math.isfinite(g) and math.isfinite(b) and math.isfinite(obs)) or g < 1.0 or n < 1 or obs <= 0.0:
+        raise ValueError("Fail-closed: parámetros inválidos en check_finite_shot_operating_window.")
+
+    if g == 1.0:
+        n_crit = 1
+    elif b <= 1e-15:
+        n_crit = math.inf
+    else:
+        n_crit = math.ceil(((g * g - 1.0) * (obs * obs)) / (b * b))
+
+    mse_mit = (g * g * obs * obs) / float(n)
+    mse_raw = (b * b) + (obs * obs) / float(n)
+    admitted = bool(n > n_crit and mse_mit < mse_raw)
+    return {
+        "within_operating_window": admitted,
+        "gamma_dual": g,
+        "n_shots": n,
+        "n_crit_shots": n_crit,
+        "mse_mitigated": mse_mit,
+        "mse_unmitigated": mse_raw,
+        "mse_reduction_ratio": float(mse_raw / max(mse_mit, 1e-30)),
+        "verdict": "ADMIT_PEC_DUAL_INVERSION" if admitted else "FALLBACK_RAW_OR_INCREASE_SHOTS",
+    }
+
+
+def pseudo_twirl_non_clifford_rz(
+    theta_rad: float,
+    coherent_z_overrotation_rad: float,
+    rho_in: "np.ndarray",
+    apply_inverse_mitigation: bool = True,
+) -> dict:
+    """
+    Pseudo-Twirling simétrico en espacio de Hilbert para compuertas no-Clifford R_Z(theta)
+    (incluyendo compuerta T: theta = pi/4) sujetas a sobre-rotación coherente sistemática +delta
+    (ref. Pseudo Twirling Mitigation of Coherent Errors in non-Clifford Gates #113502 +
+    Symmetric Clifford Twirling #113308 + Regla 19/19.3).
+
+    - Rama 0 ejecuta R_Z(theta + delta).
+    - Rama 1 programa el ángulo invertido -theta con deriva física fija +delta -> R_Z(-theta + delta)
+      y conjuga con X ... X -> X R_Z(-theta + delta) X = R_Z(theta - delta).
+    - El promedio CPTP de ambas ramas cancela exactamente el error coherente O(delta)
+      convirtiéndolo en un canal diagonal estocástico de Pauli-Z con p_Z = sin^2(delta/2) = O(delta^2),
+      invertible analíticamente en post-proceso vía gamma_pseudo = 1 / cos(delta) para |delta| < pi/2.
+    """
+    import math
+
+    th = float(theta_rad)
+    delta = float(coherent_z_overrotation_rad)
+    rho = np.asarray(rho_in, dtype=np.complex128)
+    if not (math.isfinite(th) and math.isfinite(delta)) or rho.shape != (2, 2) or not bool(np.all(np.isfinite(rho))):
+        raise ValueError("Fail-closed: matriz densidad 2x2 o ángulos inválidos en pseudo_twirl_non_clifford_rz.")
+
+    def _rz(angle: float) -> np.ndarray:
+        c = math.cos(0.5 * angle)
+        s = math.sin(0.5 * angle)
+        return np.array([[c - 1j * s, 0.0], [0.0, c + 1j * s]], dtype=np.complex128)
+
+    X_pauli = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.complex128)
+    Z_pauli = np.array([[1.0, 0.0], [0.0, -1.0]], dtype=np.complex128)
+
+    U_ideal = _rz(th)
+    rho_ideal = U_ideal @ rho @ U_ideal.conj().T
+
+    # Canal coherente sin mitigar
+    U_noisy_0 = _rz(th + delta)
+    rho_unmitigated = U_noisy_0 @ rho @ U_noisy_0.conj().T
+
+    # Rama conjugada dihedral X R_Z(-theta + delta) X
+    U_branch_1 = X_pauli @ _rz(-th + delta) @ X_pauli
+    rho_branch_1 = U_branch_1 @ rho @ U_branch_1.conj().T
+
+    # Canal pseudo-twirleado CPTP
+    rho_twirled = 0.5 * (rho_unmitigated + rho_branch_1)
+
+    # Verificación exacta contra forma cerrada cos^2(delta/2) rho_id + sin^2(delta/2) Z rho_id Z
+    p_z = math.sin(0.5 * delta) ** 2
+    rho_pauli_exact = (1.0 - p_z) * rho_ideal + p_z * (Z_pauli @ rho_ideal @ Z_pauli)
+    channel_identity_err = float(np.linalg.norm(rho_twirled - rho_pauli_exact, ord="fro"))
+
+    err_unmit = float(np.linalg.norm(rho_unmitigated - rho_ideal, ord="fro"))
+    err_twirled = float(np.linalg.norm(rho_twirled - rho_ideal, ord="fro"))
+
+    rho_inverted = rho_twirled
+    gamma_pseudo = math.inf
+    err_inverted = err_twirled
+    if apply_inverse_mitigation:
+        cos_d = math.cos(delta)
+        if abs(cos_d) <= 1e-9:
+            raise ValueError("Fail-closed: singularidad de inversión Pauli-Z en cos(delta) -> 0.")
+        gamma_pseudo = 1.0 / abs(cos_d)
+        # Inversión lineal exacta del canal (1 - p_z) I + p_z Z(.)Z:
+        # E^{-1}(sigma) = ((1 + 1/cos(delta))/2) sigma + ((1 - 1/cos(delta))/2) Z sigma Z
+        c_id = 0.5 * (1.0 + 1.0 / cos_d)
+        c_z = 0.5 * (1.0 - 1.0 / cos_d)
+        rho_inverted = c_id * rho_twirled + c_z * (Z_pauli @ rho_twirled @ Z_pauli)
+        err_inverted = float(np.linalg.norm(rho_inverted - rho_ideal, ord="fro"))
+
+    return {
+        "rho_ideal": rho_ideal,
+        "rho_unmitigated": rho_unmitigated,
+        "rho_pseudo_twirled": rho_twirled,
+        "rho_inverted": rho_inverted,
+        "pauli_z_error_prob": p_z,
+        "gamma_pseudo": gamma_pseudo,
+        "unmitigated_frobenius_err": err_unmit,
+        "twirled_frobenius_err": err_twirled,
+        "inverted_frobenius_err": err_inverted,
+        "pauli_channel_identity_err": channel_identity_err,
+        "trace_preserved_err": float(abs(np.trace(rho_twirled) - np.trace(rho))),
+    }
+
+
 if __name__ == "__main__":
     main()
