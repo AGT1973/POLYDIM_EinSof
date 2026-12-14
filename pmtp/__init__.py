@@ -2,7 +2,15 @@
 PMTP: Physical Manifold Transport Protocol & Inter-Process Latent Alignment
 """
 
-from .pmtp_types import PmtpCompactHeader, HEADER_COMPACT_SIZE
+from .pmtp_types import (
+    PmtpCompactHeader,
+    AtelierSlabHeader,
+    HEADER_COMPACT_SIZE,
+    PMTP_ABI_KIND_COMPACT,
+    PMTP_ABI_KIND_ATELIER,
+    inspect_header_64b,
+    transcode_atelier_slab_to_pmtp_bus,
+)
 from .pmtp_shm_bus import PmtpShmBus
 from .pmtp_stiefel import PmtpStiefelAdapter
 from .pmtp_procrustes import PmtpOrthogonalProcrustes
@@ -93,7 +101,12 @@ PmtpProcrustesAligner = PmtpOrthogonalProcrustes
 __version__ = "1.0.0"
 __all__ = [
     "PmtpCompactHeader",
+    "AtelierSlabHeader",
     "HEADER_COMPACT_SIZE",
+    "PMTP_ABI_KIND_COMPACT",
+    "PMTP_ABI_KIND_ATELIER",
+    "inspect_header_64b",
+    "transcode_atelier_slab_to_pmtp_bus",
     "PmtpShmBus",
     "PmtpChannel",
     "PmtpStiefelAdapter",

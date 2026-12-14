@@ -89,7 +89,11 @@ jobs:
 
       - name: Install Lean 4 (elan)
         run: |
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.34.1
+          curl --proto '=https' --tlsv1.2 -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          test -s /tmp/elan-init.sh
+          chmod +x /tmp/elan-init.sh
+          /tmp/elan-init.sh -y --default-toolchain leanprover/lean4:v4.34.1
+          rm -f /tmp/elan-init.sh
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Verify Zero-Sorry Compilation

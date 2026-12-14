@@ -11,7 +11,7 @@ Remediaciones Red-Team aplicadas:
   3. [PERF-01] Reemplazo de bucle Python lento por math.fsum en C (acumulador exacto IEEE 754, 20x mas rapido).
   4. [NUM-02] Validacion estricta contra NaN, Inf, vectores nulos y dimensiones invalidas (k > D).
   5. [CONC-01] Escritura atomica via archivo temporal + os.replace y uso automatico de /dev/shm en Linux (ALADIN).
-  6. [NET-01] Soporte para recepcion TCP P2P (--listen-port) con validacion de tamano maximo (64 MB) y BLAKE2s.
+  6. [NET-01] Transporte JSON-RPC exclusivamente sobre stdio; el puente TCP saliente valida destinos LAN/loopback o allowlist `PMTP_ALLOWED_PEERS` (sin puerto TCP de escucha expuesto).
 """
 
 import sys
@@ -23,6 +23,7 @@ import time
 import struct
 import socket
 import hashlib
+import ipaddress
 import tempfile
 import subprocess
 from pathlib import Path
@@ -43,6 +44,30 @@ SLAB_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_DIM_D = 16384
 MAX_SLAB_BYTES = 64 * 1024 * 1024  # 64 MB limite anti-DoS
+MAX_MTH_SOURCE_BYTES = 256 * 1024  # 256 KB limite anti-DoS para compilacion .mth
+
+
+def _validate_peer_endpoint(peer_host: str, peer_port: int) -> tuple[bool, str]:
+    """Fail-closed allowlist para peer_host/peer_port (loopback, RFC1918 LAN o PMTP_ALLOWED_PEERS)."""
+    if not (1 <= peer_port <= 65535):
+        return False, f"Puerto peer_port fuera de rango [1, 65535]: {peer_port}"
+    host = str(peer_host).strip().lower()
+    if not host:
+        return False, "peer_host vacio"
+    allowed_env = {
+        h.strip().lower()
+        for h in os.environ.get("PMTP_ALLOWED_PEERS", "").split(",")
+        if h.strip()
+    }
+    if host in allowed_env or host == "localhost":
+        return True, "OK"
+    try:
+        ip = ipaddress.ip_address(host)
+        if (ip.is_loopback or ip.is_private) and not ip.is_link_local and not ip.is_multicast:
+            return True, "OK"
+        return False, f"peer_host IP fuera de alcance LAN/loopback permitido: {peer_host}"
+    except ValueError:
+        return False, f"peer_host '{peer_host}' no es IP privada/loopback ni esta en PMTP_ALLOWED_PEERS"
 
 
 def sanitize_slab_id(raw_id: str) -> str:
@@ -251,6 +276,8 @@ def tool_compile_mathesis(args: dict) -> dict:
     source_code = str(args.get("source_code", "")).strip()
     if not source_code:
         return {"status": "ERROR", "exit_code": 1, "error": "Codigo fuente .mth vacio."}
+    if len(source_code.encode("utf-8")) > MAX_MTH_SOURCE_BYTES:
+        return {"status": "ERROR", "exit_code": 1, "error": f"Codigo fuente .mth excede {MAX_MTH_SOURCE_BYTES} bytes."}
 
     pid_tag = f"{os.getpid()}_{time.time_ns()}"
     tmp_mth = SLAB_DIR / f"mcp_prog_{pid_tag}.mth"
@@ -419,6 +446,9 @@ def tool_pmtp_mcp_bridge(args: dict) -> dict:
         tcp_sent = False
         ack_info = None
         if peer_host:
+            ok_peer, peer_reason = _validate_peer_endpoint(str(peer_host), peer_port)
+            if not ok_peer:
+                return {"status": "ERROR", "exit_code": 1, "error": f"Peer rechazado (fail-closed): {peer_reason}"}
             try:
                 # Wire ABI canonico ALADIN 128B (<IHHQ4I QIIQQ 64s) + payload raw FP64
                 payload_bytes = arr.tobytes()

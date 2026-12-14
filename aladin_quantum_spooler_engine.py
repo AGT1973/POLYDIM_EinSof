@@ -17,17 +17,31 @@ Módulos y Responsabilidades:
 7. Persiste localmente en PostgreSQL 16 de ALADIN (polydim_active_db.active_vault y download_queue).
 """
 
+from __future__ import annotations
+
 import os
 import sys
 import time
 import json
 import numpy as np
 from datetime import datetime
-import psycopg2
-from qiskit import QuantumCircuit
-from qiskit.quantum_info import Statevector
-from qiskit.transpiler.preset_passmanagers import generate_preset_pass_manager
-from qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2
+
+try:
+    import psycopg2
+except ImportError:
+    psycopg2 = None  # type: ignore
+
+try:
+    from qiskit import QuantumCircuit
+    from qiskit.quantum_info import Statevector
+    from qiskit.transpiler.preset_passmanagers import generate_preset_pass_manager
+    from qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2
+except ImportError:
+    QuantumCircuit = None  # type: ignore
+    Statevector = None  # type: ignore
+    generate_preset_pass_manager = None  # type: ignore
+    QiskitRuntimeService = None  # type: ignore
+    SamplerV2 = None  # type: ignore
 
 # -----------------------------------------------------------------------------
 # Constantes y Rutas Soberanas en ALADIN
@@ -47,8 +61,6 @@ TOTAL_SHOTS = 4000
 
 BACKEND_PRIMARY = "ibm_marrakesh"
 BACKEND_SECONDARY = "ibm_fez"
-
-os.makedirs(ARCHIVE_DIR, exist_ok=True)
 
 def log(msg: str):
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -200,6 +212,7 @@ def run_local_stiefel_statevector_fallback(problem: dict, cycle_count: int):
 # Persistencia Local + Encolamiento Store-and-Forward para Gandalf
 # -----------------------------------------------------------------------------
 def persist_and_spool(problem_id: str, record_payload: dict):
+    os.makedirs(ARCHIVE_DIR, exist_ok=True)
     path = os.path.join(ARCHIVE_DIR, f"{problem_id}_{int(time.time())}.json")
     try:
         with open(path, "w", encoding="utf-8") as f:
@@ -207,6 +220,10 @@ def persist_and_spool(problem_id: str, record_payload: dict):
         log(f"[+] Archivo inmutable guardado: {path}")
     except Exception as e:
         log(f"[!] Error guardando archivo inmutable: {e}")
+
+    if psycopg2 is None:
+        log("[!] psycopg2 no disponible; se omite persistencia PG16.")
+        return
 
     try:
         conn = psycopg2.connect(

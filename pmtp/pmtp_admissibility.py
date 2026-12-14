@@ -58,12 +58,13 @@ class PmtpAdmissibilityGate:
     def validate_anchor_spectrum(
         self,
         anchor_matrix: np.ndarray,
-        require_distinct_sv: bool = True,
+        require_distinct_sv: bool = False,
     ) -> Tuple[bool, Dict[str, float], str]:
         """
         Fail-closed spectral conditioning check for Procrustes anchors/operators.
-        Rejects rank-deficient, ill-conditioned (cond > max_cond), or degenerate
-        singular-value clusters (min_gap < min_sv_gap when require_distinct_sv=True).
+        Full-rank conditioning (`min_sv > 1e-12` and `cond <= max_cond`) guarantees
+        polar-factor uniqueness (even for repeated singular values such as `A = I`).
+        Set `require_distinct_sv=True` only when strict singular-value separation is needed.
         """
         A = np.asarray(anchor_matrix, dtype=np.float64)
         if A.ndim != 2 or A.size == 0 or not bool(np.all(np.isfinite(A))):
@@ -243,7 +244,7 @@ class PmtpAdmissibilityGate:
         basis_cos = float(np.sum(X_arr * ref_arr) / max(1, k))
 
         if anchor_operator is not None:
-            spec_ok, _, spec_reason = self.validate_anchor_spectrum(anchor_operator, require_distinct_sv=True)
+            spec_ok, _, spec_reason = self.validate_anchor_spectrum(anchor_operator, require_distinct_sv=False)
             if not spec_ok:
                 return AdmissibilityVerdict(
                     admitted=False,

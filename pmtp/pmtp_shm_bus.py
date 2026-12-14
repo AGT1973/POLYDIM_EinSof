@@ -150,11 +150,27 @@ class _MemfdShmAdapter:
         return self.fd
 
 
+class _SlotLeaseBuffer:
+    """PEP 688 read-only shared-memory slice owner pinning the PMTP lease for DLPack consumers."""
+
+    def __init__(self, shm_buf: Any, offset: int, nbytes: int, on_release) -> None:
+        self._shm_buf = shm_buf
+        self._offset = offset
+        self._nbytes = nbytes
+        self._finalizer = weakref.finalize(self, on_release)
+
+    def __buffer__(self, flags: int) -> memoryview:
+        return memoryview(self._shm_buf)[self._offset : self._offset + self._nbytes].toreadonly()
+
+    def __release_buffer__(self, view: memoryview) -> None:
+        view.release()
+
+
 class PmtpLeasedArray(np.ndarray):
     """
     Subclase de ndarray con garantía de ciclo de vida de Lease Atómico y soporte nativo DLPack Zero-Copy.
     Exporta explícitamente `__dlpack__` y `__dlpack_device__` anclados a la memoria física compartida
-    sin realizar copias intermedias, y verifica integridad MAC al cerrar el contexto de lectura.
+    sin realizar copias intermedias, y verifica integridad MAC contra snapshot inmutable al cerrar.
     """
     def __enter__(self) -> "PmtpLeasedArray":
         return self
@@ -163,36 +179,82 @@ class PmtpLeasedArray(np.ndarray):
         self.release_and_verify()
 
     def release_and_verify(self) -> None:
-        """Verifica que el slot compartido no fue mutado durante el lease y libera el reader lease una sola vez."""
-        lease_state = getattr(self, "_lease_state", None)
-        if lease_state is not None:
-            if lease_state.get("released", False):
-                return
-            lease_state["released"] = True
-        fin = getattr(self, "_finalize_handle", None)
-        if fin is not None:
-            fin.detach()
-            self._finalize_handle = None
-
+        """Verifica integridad MAC del slot arrendado contra el snapshot adquirido y libera si no hay pins DLPack."""
         bus = getattr(self, "_bus_owner", None)
         shm = getattr(self, "_shm_owner", None)
         slab_id = getattr(self, "_slab_id", None)
         slot = getattr(self, "_leased_slot", None)
         payload_bytes = getattr(self, "_payload_bytes", None)
-        if getattr(self, "_lease_released", False) or bus is None or slab_id is None or slot is None:
+        lease_state = getattr(self, "_lease_state", None)
+
+        if lease_state is None:
+            if getattr(self, "_lease_released", False) or bus is None or slab_id is None or slot is None:
+                return
+            self._lease_released = True
+            fin = getattr(self, "_finalize_handle", None)
+            if fin is not None:
+                fin.detach()
+                self._finalize_handle = None
+            try:
+                if shm is not None and payload_bytes is not None:
+                    hdr = bus.read_header(slab_id)
+                    bus._verify_mac(shm, hdr, slot, payload_bytes)
+            finally:
+                bus.release_reader_lease(slab_id, slot)
             return
-        self._lease_released = True
-        try:
-            if shm is not None and payload_bytes is not None:
-                hdr = bus.read_header(slab_id)
-                bus._verify_mac(shm, hdr, slot, payload_bytes)
-        finally:
-            bus.release_reader_lease(slab_id, slot)
+
+        lock = lease_state["lock"]
+        verify_err = None
+        should_release_now = False
+        with lock:
+            if lease_state.get("release_requested", False):
+                return
+            lease_state["release_requested"] = True
+            fin = getattr(self, "_finalize_handle", None)
+            if fin is not None:
+                fin.detach()
+                self._finalize_handle = None
+            self._lease_released = True
+
+            if (
+                not lease_state.get("mac_verified_on_exit", False)
+                and bus is not None
+                and shm is not None
+                and payload_bytes is not None
+                and slab_id is not None
+                and slot is not None
+            ):
+                lease_state["mac_verified_on_exit"] = True
+                try:
+                    bus._verify_mac_snapshot(
+                        shm,
+                        lease_state["meta_48"],
+                        lease_state["mac_tag"],
+                        slot,
+                        payload_bytes,
+                        slab_id,
+                    )
+                except Exception as exc:
+                    verify_err = exc
+
+            if lease_state.get("active_pins", 0) == 0 and not lease_state.get("released", False):
+                lease_state["released"] = True
+                should_release_now = True
+
+        if should_release_now and bus is not None and slab_id is not None and slot is not None:
+            try:
+                bus.release_reader_lease(slab_id, slot)
+            except Exception:
+                if verify_err is None:
+                    raise
+        if verify_err is not None:
+            raise verify_err
 
     def __dlpack__(self, stream: Any = None, max_version: Any = None, dl_device: Any = None, copy: Optional[bool] = None):
         """
         Exporta cápsula PyCapsule DLPack sobre el buffer leased de SHM:
-        - DLPack v1+ (`max_version >= (1, 0)` y `copy is not True`): zero-copy estrictamente read-only.
+        - DLPack v1+ (`max_version >= (1, 0)` y `copy is not True`): zero-copy estrictamente read-only
+          reteniendo el lease del slot hasta que el consumidor destruya la cápsula/tensor exportado.
         - DLPack legado (`max_version is None` o `< (1, 0)`): si `copy is False` falla fail-closed (`BufferError`);
           de otro modo retorna una copia COW aislada sin promover jamás SHM a `writeable=True`.
         """
@@ -200,6 +262,63 @@ class PmtpLeasedArray(np.ndarray):
             isolated = np.array(self, copy=True)
             return isolated.__dlpack__(stream=stream, max_version=max_version)
         if max_version is not None and tuple(max_version) >= (1, 0):
+            lease_state = getattr(self, "_lease_state", None)
+            shm = getattr(self, "_shm_owner", None)
+            slot_offset = getattr(self, "_slot_offset", None)
+            payload_bytes = getattr(self, "_payload_bytes", None)
+            bus = getattr(self, "_bus_owner", None)
+            slab_id = getattr(self, "_slab_id", None)
+            slot = getattr(self, "_leased_slot", None)
+            if (
+                lease_state is not None
+                and shm is not None
+                and slot_offset is not None
+                and payload_bytes is not None
+                and bus is not None
+                and slab_id is not None
+                and slot is not None
+            ):
+                lock = lease_state["lock"]
+                with lock:
+                    if lease_state.get("released", False):
+                        raise RuntimeError("PMTP fail-closed: cannot export DLPack after SHM lease was released")
+                    lease_state["active_pins"] += 1
+
+                bus_ref = weakref.ref(bus)
+                pin_state = {"released": False}
+
+                def _release_dlpack_pin() -> None:
+                    if pin_state["released"]:
+                        return
+                    pin_state["released"] = True
+                    do_release = False
+                    with lock:
+                        if lease_state["active_pins"] > 0:
+                            lease_state["active_pins"] -= 1
+                        if (
+                            lease_state["active_pins"] == 0
+                            and lease_state.get("release_requested", False)
+                            and not lease_state.get("released", False)
+                        ):
+                            lease_state["released"] = True
+                            do_release = True
+                    if do_release:
+                        b = bus_ref()
+                        if b is not None:
+                            try:
+                                b.release_reader_lease(slab_id, slot)
+                            except Exception:
+                                pass
+
+                owner = _SlotLeaseBuffer(shm.buf, slot_offset, payload_bytes, _release_dlpack_pin)
+                try:
+                    pinned_view = np.frombuffer(owner, dtype=self.dtype).reshape(self.shape)
+                    return pinned_view.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy)
+                except Exception:
+                    owner._finalizer.detach()
+                    _release_dlpack_pin()
+                    raise
+
             ro_view = self.view(np.ndarray)
             ro_view.flags.writeable = False
             return ro_view.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy)
@@ -387,7 +506,7 @@ class PmtpShmBus:
 
         with self._local_lock:
             for sid, info in list(self.slabs.items()):
-                if info.get("released", False) or info.get("is_attached", False):
+                if info.get("released", False) or info.get("is_attached", False) or info.get("quarantined", False):
                     continue
                 last_act = info.get("last_activity_at")
                 acq = info.get("acquired_at", now_mono)
@@ -400,7 +519,7 @@ class PmtpShmBus:
             size = info.get("payload_bytes", 0) * 2
             with self._slab_guard(sid):
                 cur_info = self.slabs.get(sid)
-                if cur_info is None or cur_info.get("released", False) or cur_info.get("is_attached", False):
+                if cur_info is None or cur_info.get("released", False) or cur_info.get("is_attached", False) or cur_info.get("quarantined", False):
                     continue
                 last_act = cur_info.get("last_activity_at")
                 acq = cur_info.get("acquired_at", now_mono)
@@ -423,8 +542,14 @@ class PmtpShmBus:
                     if shm is not None:
                         destroy_sr = hdr.state_and_readers | (1 << 63)
                         shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
-                except Exception:
-                    cur_info["released"] = True
+                except Exception as exc:
+                    cur_info["quarantined"] = True
+                    cur_info["quarantine_reason"] = str(exc)
+                    logger.error(
+                        "PMTP Watchdog GC: slab_id=%s puesto en QUARANTINED por error al leer cabecera (%s) — no se destruye.",
+                        hex(sid), exc,
+                    )
+                    continue
                 if shm is not None:
                     try:
                         self._zeroize_shm(shm)
@@ -531,19 +656,31 @@ class PmtpShmBus:
         mac_tag = self._compute_mac64(meta_48, payload_bytes)
         return meta_48 + struct.pack("<Q8s", state_and_readers, mac_tag)
 
-    def _verify_mac(self, shm: shared_memory.SharedMemory, hdr: PmtpCompactHeader, slot: int, payload_bytes_len: int) -> None:
-        """Verifica en tiempo constante la integridad y autenticidad MAC del slab."""
-        meta_48 = bytes(shm.buf[:self.IMMUTABLE_META_BYTES])
+    def _verify_mac_snapshot(
+        self,
+        shm: shared_memory.SharedMemory,
+        meta_48: bytes,
+        mac_tag: bytes,
+        slot: int,
+        payload_bytes_len: int,
+        slab_id: int,
+    ) -> None:
+        """Verifica MAC contra el snapshot inmutable (meta_48, mac_tag) capturado al adquirir el lease."""
         slot_offset = HEADER_COMPACT_SIZE + (slot * payload_bytes_len)
         payload = bytes(shm.buf[slot_offset:slot_offset + payload_bytes_len])
         expected_mac = self._compute_mac64(meta_48, payload)
-        ok = hmac.compare_digest(expected_mac, hdr.reserved)
+        ok = hmac.compare_digest(expected_mac, mac_tag)
         self._metrics._record_mac_event(ok)
         if not ok:
             raise PermissionError(
-                f"PMTP MAC authentication failure on slab {hex(hdr.slab_id)} slot {slot}: "
+                f"PMTP MAC authentication failure on slab {hex(slab_id)} slot {slot}: "
                 "posible inyección o corrupción de proceso co-inquilino."
             )
+
+    def _verify_mac(self, shm: shared_memory.SharedMemory, hdr: PmtpCompactHeader, slot: int, payload_bytes_len: int) -> None:
+        """Verifica en tiempo constante la integridad y autenticidad MAC del slab."""
+        meta_48 = bytes(shm.buf[:self.IMMUTABLE_META_BYTES])
+        self._verify_mac_snapshot(shm, meta_48, hdr.reserved, slot, payload_bytes_len, hdr.slab_id)
 
     def allocate_tensor_slab(
         self,
@@ -651,7 +788,9 @@ class PmtpShmBus:
     def read_header(self, slab_id: int) -> PmtpCompactHeader:
         """Lee, valida versión ABI y desempaqueta la cabecera atómica de 64 bytes."""
         info = self.slabs[slab_id]
-        shm = info["shm"]
+        shm = info.get("shm")
+        if info.get("released", False) or shm is None or getattr(shm, "buf", None) is None:
+            raise RuntimeError(f"Slab {slab_id} ya fue liberado o cerrado en SHM")
         buf_bytes = bytes(shm.buf[:HEADER_COMPACT_SIZE])
         hdr = PmtpCompactHeader.unpack(buf_bytes, validate=True)
         validate_compact_header(hdr, HEADER_COMPACT_SIZE + 2 * info["payload_bytes"])
@@ -724,13 +863,13 @@ class PmtpShmBus:
 
         return False
 
-    def acquire_reader_lease(
+    def _acquire_reader_lease_with_snapshot(
         self,
         slab_id: int,
         max_retries: int = 50,
         retry_delay_s: float = 0.0003
-    ) -> Tuple[int, int]:
-        """Adquiere lease bajo lock cross-process en state_and_readers con revalidación optimista de slot/gen."""
+    ) -> Tuple[int, int, bytes, bytes]:
+        """Adquiere lease bajo lock cross-process y captura atómicamente (slot, gen, meta_48, mac_tag)."""
         shm = self.slabs[slab_id]["shm"]
         for _ in range(max_retries):
             need_wait = False
@@ -753,13 +892,27 @@ class PmtpShmBus:
                         shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", hdr.state_and_readers)
                         need_wait = True
                     else:
+                        meta_48 = bytes(shm.buf[:self.IMMUTABLE_META_BYTES])
+                        mac_tag = hdr_confirm.reserved
                         self.slabs[slab_id]["last_activity_at"] = time.monotonic()
                         self.slabs[slab_id]["last_activity_ns"] = time.time_ns()
-                        return slot, hdr.generation
+                        return slot, hdr_confirm.generation, meta_48, mac_tag
             if need_wait:
                 time.sleep(retry_delay_s)
 
         raise TimeoutError(f"No fue posible adquirir reader lease atómico en slab {hex(slab_id)}")
+
+    def acquire_reader_lease(
+        self,
+        slab_id: int,
+        max_retries: int = 50,
+        retry_delay_s: float = 0.0003
+    ) -> Tuple[int, int]:
+        """Adquiere lease bajo lock cross-process en state_and_readers con revalidación optimista de slot/gen."""
+        slot, gen, _, _ = self._acquire_reader_lease_with_snapshot(
+            slab_id, max_retries=max_retries, retry_delay_s=retry_delay_s
+        )
+        return slot, gen
 
     def release_reader_lease(self, slab_id: int, slot: int):
         """Libera el lease de lectura decrementando state_and_readers sin ocultar underflows."""
@@ -825,10 +978,22 @@ class PmtpShmBus:
         return self.read_snapshot_private_verified(slab_id, verify_mac=verify_mac)
 
     @staticmethod
-    def _release_lease_from_state(bus_ref, slab_id: int, slot: int, lease_state: Dict[str, bool]) -> None:
-        if lease_state.get("released", False):
+    def _release_lease_from_state(bus_ref, slab_id: int, slot: int, lease_state: Dict[str, Any]) -> None:
+        lock = lease_state.get("lock")
+        do_release = False
+        if lock is not None:
+            with lock:
+                lease_state["release_requested"] = True
+                if lease_state.get("active_pins", 0) == 0 and not lease_state.get("released", False):
+                    lease_state["released"] = True
+                    do_release = True
+        else:
+            if lease_state.get("released", False):
+                return
+            lease_state["released"] = True
+            do_release = True
+        if not do_release:
             return
-        lease_state["released"] = True
         bus = bus_ref() if bus_ref is not None else None
         if bus is not None:
             try:
@@ -840,11 +1005,10 @@ class PmtpShmBus:
         """Soporte nativo DLPack Zero-Copy read-only bajo Lease Atómico y verificación SipHash-2-4."""
         info = self.slabs[slab_id]
         shm = info["shm"]
-        slot, gen = self.acquire_reader_lease(slab_id)
-        hdr = self.read_header(slab_id)
+        slot, gen, meta_48, mac_tag = self._acquire_reader_lease_with_snapshot(slab_id)
         if verify_mac:
             try:
-                self._verify_mac(shm, hdr, slot, info["payload_bytes"])
+                self._verify_mac_snapshot(shm, meta_48, mac_tag, slot, info["payload_bytes"], slab_id)
             except Exception:
                 self.release_reader_lease(slab_id, slot)
                 raise
@@ -858,11 +1022,20 @@ class PmtpShmBus:
         )
         raw_view = raw_base.view(PmtpLeasedArray)
         raw_view.flags.writeable = False
-        lease_state = {"released": False}
+        lease_state: Dict[str, Any] = {
+            "released": False,
+            "release_requested": False,
+            "active_pins": 0,
+            "lock": threading.Lock(),
+            "meta_48": meta_48,
+            "mac_tag": mac_tag,
+            "mac_verified_on_exit": False,
+        }
         raw_view._shm_owner = shm
         raw_view._bus_owner = self
         raw_view._slab_id = slab_id
         raw_view._leased_slot = slot
+        raw_view._slot_offset = slot_offset
         raw_view._payload_bytes = info["payload_bytes"]
         raw_view._generation = gen
         raw_view._lease_released = False
@@ -922,7 +1095,7 @@ class PmtpShmBus:
         # Pass 1: reutilizar cualquier slab liberado previamente antes de asignar memoria SHM nueva
         for offset in range(max_s):
             cand = ((self._next_slab_seq + offset) % max_s) + 1
-            if cand in self.slabs and self.slabs[cand].get("released", False):
+            if cand in self.slabs and self.slabs[cand].get("released", False) and not self.slabs[cand].get("quarantined", False):
                 chosen_sid = cand
                 self._next_slab_seq = cand
                 break
@@ -974,7 +1147,7 @@ class PmtpShmBus:
         try:
             return shared_memory.SharedMemory(name=shm_name, create=False, track=False)
         except TypeError:
-            shm = self._open_shm_readonly_attached(shm_name)
+            shm = shared_memory.SharedMemory(name=shm_name, create=False)
             if os.name == "posix":
                 try:
                     from multiprocessing import resource_tracker
@@ -1094,11 +1267,11 @@ class PmtpShmBus:
         timeout_ns = int(self.lease_timeout_ms * 1_000_000)
         reaped = 0
         for sid, info in list(self.slabs.items()):
-            if info.get("released", False) or info.get("is_attached", False):
+            if info.get("released", False) or info.get("is_attached", False) or info.get("quarantined", False):
                 continue
             with self._slab_guard(sid):
                 cur_info = self.slabs.get(sid)
-                if cur_info is None or cur_info.get("released", False) or cur_info.get("is_attached", False):
+                if cur_info is None or cur_info.get("released", False) or cur_info.get("is_attached", False) or cur_info.get("quarantined", False):
                     continue
                 last_ns = cur_info.get("last_activity_ns", cur_info.get("published_at_ns", now_ns))
                 if (now_ns - last_ns) < timeout_ns:
@@ -1114,8 +1287,14 @@ class PmtpShmBus:
                     if shm is not None:
                         destroy_sr = hdr.state_and_readers | (1 << 63)
                         shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
-                except Exception:
-                    cur_info["released"] = True
+                except Exception as exc:
+                    cur_info["quarantined"] = True
+                    cur_info["quarantine_reason"] = str(exc)
+                    logger.error(
+                        "PMTP Watchdog reap: slab_id=%s puesto en QUARANTINED por error al leer cabecera (%s) — no se destruye.",
+                        hex(sid), exc,
+                    )
+                    continue
                 if shm is not None:
                     try:
                         self._zeroize_shm(shm)

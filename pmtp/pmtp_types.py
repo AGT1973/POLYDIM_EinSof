@@ -104,6 +104,29 @@ class AtelierSlabHeader(NamedTuple):
         )
 
 
+PMTP_ABI_KIND_COMPACT = "pmtp_compact_64b"
+PMTP_ABI_KIND_ATELIER = "atelier_slab_64b"
+
+
+def validate_atelier_header(hdr: AtelierSlabHeader, buffer_nbytes: Optional[int] = None) -> None:
+    """Validación estricta de `AtelierSlabHeader` (ABI C++20/Rust 64B)."""
+    import math
+    if hdr.magic != PMTP_MAGIC_NUMBER:
+        raise ValueError(f"Invalid Atelier PMTP magic: {hex(hdr.magic)} != {hex(PMTP_MAGIC_NUMBER)}")
+    if not (PMTP_ABI_MIN_VERSION <= hdr.version <= PMTP_ABI_MAX_VERSION):
+        raise ValueError(
+            f"Unsupported Atelier ABI version {hdr.version} (expected {PMTP_ABI_MIN_VERSION}..{PMTP_ABI_MAX_VERSION})"
+        )
+    if hdr.D <= 0 or hdr.k <= 0 or (hdr.D * hdr.k) > PMTP_MAX_ELEMENTS:
+        raise ValueError(f"Out-of-bounds Atelier dimensions D={hdr.D}, k={hdr.k}")
+    if not (math.isfinite(hdr.isometry_error) and math.isfinite(hdr.latency_us)):
+        raise FloatingPointError("Non-finite float metric in AtelierSlabHeader")
+    if buffer_nbytes is not None:
+        required = HEADER_COMPACT_SIZE + hdr.D * hdr.k * 8
+        if required > buffer_nbytes:
+            raise ValueError(f"Atelier ABI payload overflow: required {required}B > mapped {buffer_nbytes}B")
+
+
 def verify_atelier_slab_mac64(raw_slab: bytes, auth_key16: bytes) -> tuple[bool, AtelierSlabHeader]:
     """Verifica cabecera `AtelierSlabHeader` (64B) y SipHash-2-4 MAC64 sobre [0..48)+payload."""
     import hmac
@@ -268,6 +291,83 @@ def validate_compact_header(hdr: PmtpCompactHeader, buffer_nbytes: Optional[int]
         required = HEADER_COMPACT_SIZE + 2 * hdr.num_elements * _DTYPE_ITEMSIZE[hdr.dtype_id]
         if required > buffer_nbytes:
             raise ValueError(f"ABI payload overflow: required {required}B > mapped {buffer_nbytes}B")
+
+
+def inspect_header_64b(buffer: bytes, total_nbytes: Optional[int] = None) -> tuple[str, Any]:
+    """
+    Discrimina explícitamente entre `PmtpCompactHeader` (SHM doble-buffer Python)
+    y `AtelierSlabHeader` (ABI nativa C++20/Rust single-buffer) para evitar ABI confusion.
+    """
+    if len(buffer) < HEADER_COMPACT_SIZE:
+        raise ValueError(f"ABI header truncated: {len(buffer)} < {HEADER_COMPACT_SIZE}")
+
+    buf_len = len(buffer) if (total_nbytes is None and len(buffer) > HEADER_COMPACT_SIZE) else total_nbytes
+    compact_err: Optional[Exception] = None
+    atelier_err: Optional[Exception] = None
+    compact_hdr: Optional[PmtpCompactHeader] = None
+    atelier_hdr: Optional[AtelierSlabHeader] = None
+
+    try:
+        compact_hdr = PmtpCompactHeader.unpack(buffer[:HEADER_COMPACT_SIZE], validate=False)
+        validate_compact_header(compact_hdr, buf_len)
+    except Exception as exc:
+        compact_hdr = None
+        compact_err = exc
+
+    try:
+        atelier_hdr = AtelierSlabHeader.unpack(buffer, 0)
+        validate_atelier_header(atelier_hdr, buf_len)
+    except Exception as exc:
+        atelier_hdr = None
+        atelier_err = exc
+
+    if buf_len is not None:
+        compact_exact = (
+            compact_hdr is not None
+            and buf_len == HEADER_COMPACT_SIZE + 2 * compact_hdr.num_elements * _DTYPE_ITEMSIZE[compact_hdr.dtype_id]
+        )
+        atelier_exact = (
+            atelier_hdr is not None
+            and buf_len == HEADER_COMPACT_SIZE + atelier_hdr.D * atelier_hdr.k * 8
+        )
+        if compact_exact and not atelier_exact:
+            return PMTP_ABI_KIND_COMPACT, compact_hdr
+        if atelier_exact and not compact_exact:
+            return PMTP_ABI_KIND_ATELIER, atelier_hdr
+
+    if compact_hdr is not None and atelier_hdr is None:
+        return PMTP_ABI_KIND_COMPACT, compact_hdr
+    if atelier_hdr is not None and compact_hdr is None:
+        return PMTP_ABI_KIND_ATELIER, atelier_hdr
+    if compact_hdr is not None and atelier_hdr is not None:
+        raise ValueError(
+            "Ambiguous 64B PMTP header: matches both PmtpCompactHeader and AtelierSlabHeader; "
+            "pass full slab buffer or unpack explicitly."
+        )
+    raise ValueError(f"Invalid 64B PMTP header (compact={compact_err}; atelier={atelier_err})")
+
+
+def transcode_atelier_slab_to_pmtp_bus(
+    raw_slab: bytes,
+    bus: Any,
+    slab_id: int,
+    auth_key16: bytes,
+) -> tuple[AtelierSlabHeader, str]:
+    """
+    Puente explícito Atelier C++20/Rust 64B -> PmtpShmBus (`PmtpCompactHeader` doble-buffer).
+    Verifica SipHash-2-4 MAC64 antes de decodificar y publicar en SHM (fail-closed).
+    """
+    import numpy as np
+
+    ok, hdr = verify_atelier_slab_mac64(raw_slab, auth_key16)
+    if not ok:
+        raise PermissionError("Atelier slab MAC64 authentication or header validation failed")
+    validate_atelier_header(hdr, len(raw_slab))
+    arr = np.frombuffer(raw_slab[HEADER_COMPACT_SIZE:], dtype=np.float64).reshape((hdr.D, hdr.k)).copy()
+    bus.allocate_tensor_slab(slab_id, hdr.D * hdr.k, np.float64)
+    if not bus.publish_snapshot_atomic(slab_id, arr.reshape(-1)):
+        raise RuntimeError(f"Failed atomic publish into PmtpShmBus slab {slab_id}")
+    return hdr, f"pmtp_shm://{bus.prefix}/{slab_id}"
 
 
 def derive_pmtp_key16(key_raw: bytes) -> bytes:

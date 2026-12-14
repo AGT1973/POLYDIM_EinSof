@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import math
 import os
@@ -34,6 +35,7 @@ import re
 import secrets
 import sys
 import unicodedata
+import urllib.parse
 import urllib.request
 from collections import OrderedDict
 from pathlib import Path
@@ -106,10 +108,12 @@ def _mint_slab_token(slab_id: int, mvm_id: str, shape: Tuple[int, int]) -> str:
 
 
 def _verify_slab_token(slab_id: int, token: Optional[str], meta: Dict[str, Any]) -> bool:
-    if token is None:
-        return True
     expected = meta.get("slab_token", "")
-    return isinstance(token, str) and hmac.compare_digest(token, expected)
+    if not expected:
+        return True
+    if not isinstance(token, str) or not token:
+        return False
+    return hmac.compare_digest(token, expected)
 
 
 def _allocate_next_slab_id(swarm: EverydayMvmSwarm) -> int:
@@ -151,11 +155,37 @@ def _sanitize_text(raw: str) -> str:
     return cleaned
 
 
+def _is_allowed_embed_url(url: str) -> bool:
+    """Allow only HTTPS endpoints or HTTP targeting loopback/RFC1918 private LAN (anti-SSRF)."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except Exception:
+        return False
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").strip().lower()
+    if not host:
+        return False
+    if scheme == "https":
+        return True
+    if scheme != "http":
+        return False
+    if host == "localhost":
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return (ip.is_loopback or ip.is_private) and not ip.is_link_local and not ip.is_multicast
+    except ValueError:
+        return False
+
+
 def _fetch_nomic_embedding(prompt: str, timeout: float = 1.5) -> Optional[np.ndarray]:
-    """Request normalized embedding from ALADIN Ollama nomic-embed-text; fail-safe None if unreachable."""
+    """Request normalized embedding from ALADIN Ollama nomic-embed-text; fail-safe None if unreachable or blocked."""
+    embed_url = os.environ.get("ALADIN_OLLAMA_EMBED_URL", ALADIN_OLLAMA_EMBED_URL)
+    if not _is_allowed_embed_url(embed_url):
+        return None
     try:
         req = urllib.request.Request(
-            ALADIN_OLLAMA_EMBED_URL,
+            embed_url,
             data=json.dumps({"model": MVM_EMBED_MODEL, "prompt": prompt}).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",

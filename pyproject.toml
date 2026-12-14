@@ -15,4 +15,4 @@ dependencies = ["numpy>=1.26"]
 polydim-mcp = "mcp_servers.polydim_mcp_unified:main"
 
 [tool.setuptools.packages.find]
-include = ["pmtp*", "einsof_mvm_lab*", "mcp_servers*"]
+include = ["pmtp*", "polydim*", "einsof_mvm_lab*", "mcp_servers*"]

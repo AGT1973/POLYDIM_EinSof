@@ -271,6 +271,7 @@ def test_cross_process_attach_watchdog_protection_and_idempotent_dlpack_lease():
 
     auth_key = b"shared_multiprocess_test_key_2026"
     bus = PmtpShmBus(prefix="t_sec_mp", max_slabs=4, max_dim=256, lease_ttl_seconds=0.05, lease_timeout_ms=50, auth_key=auth_key)
+    bus.stop_watchdog()
     try:
         v = _unit_vec(dim=128, seed=77)
         desc = bus.publish_tensor(v)
@@ -278,12 +279,16 @@ def test_cross_process_attach_watchdog_protection_and_idempotent_dlpack_lease():
         assert conn_desc.startswith("PMTP://")
         sid = int(desc.split("_")[2])
 
-        # 1. H-04: Salir de `with` + GC no debe liberar dos veces el reader lease
+        # 1. H-04 & RT-13: El lease permanece retenido mientras `consumed` (DLPack) viva y se libera una sola vez tras GC
         with bus.get_zero_copy_dlpack_tensor(sid, verify_mac=True) as leased:
             consumed = np.from_dlpack(leased)
             assert not consumed.flags.writeable
             assert np.allclose(consumed, v, atol=1e-15)
         del leased
+        gc.collect()
+        hdr_pinned = bus.read_header(sid)
+        assert (hdr_pinned.state_and_readers & 0x7FFFFFFFFFFFFFFF) > 0
+        del consumed
         gc.collect()
         hdr_after = bus.read_header(sid)
         assert (hdr_after.state_and_readers & 0x7FFFFFFFFFFFFFFF) == 0
@@ -292,7 +297,7 @@ def test_cross_process_attach_watchdog_protection_and_idempotent_dlpack_lease():
         held = bus.get_zero_copy_dlpack_tensor(sid, verify_mac=True)
         try:
             import time as _t
-            _t.sleep(0.08)
+            _t.sleep(0.12)
             bus._watchdog_gc()
             reaped = bus.reap_expired_leases()
             assert reaped == 0
