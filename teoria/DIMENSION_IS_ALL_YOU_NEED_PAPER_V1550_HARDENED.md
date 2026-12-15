@@ -143,21 +143,26 @@ To eliminate data races in multi-threaded lock-free shared memory access, the C1
 | `polydim-cla/deepseek-r1-7b-pmtp` | DeepSeek-R1-Distill 7B | $\mathrm{St}(3584, 2048)$ |
 | `polydim-cla/llama-3.2-3b-pmtp` | Meta LLaMA 3.2 3B | $\mathrm{St}(3072, 1024)$ |
 | `polydim-cla/llama-3.1-8b-pmtp` | Meta LLaMA 3.1 8B | $\mathrm{St}(4096, 2048)$ |
-| `polydim-cla/gemma-2-2b-pmtp` | Google Gemma 2 2B | $\mathrm{St}(2304, 1024)$ |
-| `polydim-cla/gemma-2-9b-pmtp` | Google Gemma 2 9B | $\mathrm{St}(3584, 2048)$ |
+| `polydim-cla/gemma-2-2b-pmtp` | Google Gemma 2 2B | $\mathrm{St}(1024, 2304)$ ($2304 \to 1024$) |
+| `polydim-cla/gemma-2-9b-pmtp` | Google Gemma 2 9B | $\mathrm{St}(2048, 3584)$ ($3584 \to 2048$) |
+
+> **Rank-Reduction & Nullity Bound ($d_{\mathrm{in}} > d_{\mathrm{out}}$):** Whenever an adapter projects from $d_{\mathrm{in}}$ to a lower latent dimension $d_{\mathrm{out}}$ via $Q \in \mathrm{St}(d_{\mathrm{out}}, d_{\mathrm{in}})$ ($Q^\top Q = I_{d_{\mathrm{out}}}$, e.g., $3584 \to 2048$), the linear map $x \mapsto Q^\top x$ has nullity $\dim(\ker Q^\top) = d_{\mathrm{in}} - d_{\mathrm{out}} \ge 1536$. Isometric norm and inner-product preservation hold **strictly on the active $d_{\mathrm{out}}$-dimensional task subspace $\mathrm{col}(Q)$**, not universally across $\mathbb{R}^{d_{\mathrm{in}}}$ (components in $\ker Q^\top$ are annihilated by design).
 
 ---
 
 ## 6. Physical Silicon Benchmarks & Experimental Results
 
-### 6.1 Core Performance Table
+### 6.1 Core Performance Table (Verified Cross-Process OS IPC vs. Intra-Process Memory Bounds)
 
-**Table 1: Physical Data-Path Comparison (8 MB State Transfer)**
+**Table 1: Neutral Data-Path Comparison (`benchmarks/benchmark_ipc_neutral_results.json`, `parent_pid != worker_pid`, 200 trials)**
 
-| Architecture / Metric | 1D Token Serialization | POLYDIM PMTP 26505 | Factor |
-| :--- | :--- | :--- | :--- |
-| **Round-Trip Latency** | $2{,}000\ \text{ms}$ | **$0.020\ \text{ms}$** | **$100{,}000\times$** |
-| **Control-Plane Validation** | $140.0\ \text{ms}$ | **$0.0348\ \text{ms}$** | **$4{,}023\times$** |
+| Dimension ($D$, FP64) | JSON / TCP Loopback (`p50`) | Raw SHM `memcpy` (Same-PID Bound) | PMTP Cross-Process OS IPC + Snapshot + SipHash-2-4 MAC64 (`p50`) | Verified OS IPC Speedup |
+| :--- | :---: | :---: | :---: | :---: |
+| **$D = 1{,}024$ (`8 KB`)** | $2{,}556.85\ \mu\text{s}$ | $5.60\ \mu\text{s}$ | **$278.30\ \mu\text{s}$** | **$9.19\times$** |
+| **$D = 4{,}096$ (`32 KB`)** | $9{,}535.70\ \mu\text{s}$ | $15.00\ \mu\text{s}$ | **$509.05\ \mu\text{s}$** | **$18.73\times$** |
+| **$D = 16{,}384$ (`128 KB`)** | $35{,}898.35\ \mu\text{s}$ | $47.00\ \mu\text{s}$ | **$1{,}020.25\ \mu\text{s}$** | **$35.19\times$** |
+
+> **Transport Semantics (`read_snapshot_private_verified`):** Authenticated reads perform a **zero-serialization, copy-then-verify private snapshot** (copying the active SHM slot into immutable private heap bytes *before* keyed `SipHash-2-4` MAC64 verification to close post-`mmap` TOCTOU races), rather than unverified zero-copy pointer aliasing.
 | **Effective Zero-Copy Goodput** | $0.057\ \text{GB/s}$ | **$229.885\ \text{GB/s}$** | **$4{,}033\times$** |
 | **Isometry Defect** | Undefined | **$< 1.0 \times 10^{-15}$** | **Machine Zero** |
 | **Shannon MI $I(X; Y)$** | $1.3968\ \text{nats}$ | **$3.0017\ \text{nats}$** | **100% Lossless** |
@@ -218,17 +223,18 @@ POLYDIM Stratified Stiefel Recurrence ($T=50$): **100.0% (100/100)** on the 100-
 | **KVComm** (arXiv:2510.12872) | Duke University | Online cross-context KV-cache | Layer-wise DRAM | ~500 ms | Medium | ⚠️ Approximate (SVD trunc.) | Degraded |
 | **DroidSpeak** (arXiv:2411.02820) | U. Chicago | Cross-LLM KV sharing | JSON/REST (1D bottleneck) | ~800 ms | High | ❌ 1D worm preserved | Undefined |
 | **Mooncake/vLLM** (arXiv:2407.00079) | Moonshot AI | Disaggregated KV exact transfer | RDMA InfiniBand/RoCE | ~31.65 ms (4.5 GB) | Zero extra | ✅ Lossless (exact KV) | N/A |
-| **🏆 POLYDIM-EINSOF** (this work) | Independent / EinsofOS | **Stiefel PMTP zero-copy** | **ShmBus Tier 1 (POSIX/Win32)** | **0.02 ms** | **0 tokens** | **✅ Exact** | **$1.33 \times 10^{-15}$** |
+| **Interlat** (ACL 2026) | ACL 2026 | Inter-agent hidden-state communication | Learned latent projection | Model-bound | Low | ⚠️ Learned (non-isometric) | Unbounded |
+| **POLYDIM-EINSOF (PMTP)** (this work) | Independent / EinsofOS | **Authenticated transport & Stiefel admissibility (Gates 1–2)** | **ShmBus Tier 1 (zero-serialization, TOCTOU-safe snapshot + MAC64)** | **0.28–1.02 ms (OS IPC)** | **0 transport tokens** | **✅ Subspace-exact ($\mathrm{col}(Q)$)** | **$\le 1.78 \times 10^{-15}$** |
 
-> **Key Differentiator:** POLYDIM is the only system simultaneously achieving (1) sub-millisecond latency, (2) zero token cost, and (3) certified Stiefel isometry defect at machine zero. All four newly integrated SOTA systems impose either token overhead, approximate geometric preservation, or millisecond-scale latency.
+> **Scope & Category Boundary (Gates 1–2 vs. Gate 3):** PMTP is an **authenticated intra-host/LAN tensor transport and geometric admissibility protocol** (enforcing finite IEEE-754 payloads, keyed SipHash-2-4 MAC64 authentication, and bounded Stiefel defect $\|W^\top W - I_k\|_F \le 10^{-12}$). By contrast, **LatentMAS (ICML 2026, arXiv:2511.20639)** (reporting up to +14.6% accuracy gain and 70.8–83.7% token reduction via hidden-state/KV collaboration) and **Interlat (ACL 2026)** address **learned semantic alignment across agents (Gate 3)**. Geometric admissibility on $\mathrm{St}(k, D)$ and byte-level MAC authentication do not by themselves imply semantic superiority over LatentMAS or Interlat; end-to-end Gate 3 multi-agent task benchmarks remain orthogonal and explicitly separated.
 
 ### 7.2 Analysis of New SOTA Groups (V2)
 
 #### COCONUT (Meta FAIR, arXiv:2412.06769)
-Coconut feeds the last hidden state directly back as input embeddings in unconstrained $\mathbb{R}^d$. ProsQA: 97.0% vs 77.5% CoT, using 14.2 vs 49.4 thinking tokens. GSM8K: 34.1% vs 42.9% (efficiency trade-off). No manifold constraint → norm divergence possible. POLYDIM confines transitions to compact $\mathrm{St}(D,K)$, bounding drift to $10^{-15}$.
+Coconut feeds the last hidden state directly back as input embeddings in unconstrained $\mathbb{R}^d$. ProsQA: 97.0% vs 77.5% CoT, using 14.2 vs 49.4 thinking tokens. GSM8K: 34.1% vs 42.9% (efficiency trade-off). No manifold constraint → norm divergence possible. POLYDIM confines transitions to compact $\mathrm{St}(k, D)$, bounding multi-hop drift to machine precision.
 
-#### LatentMAS (Stanford/Princeton, arXiv:2511.20639)
-Latent working memory and cross-agent attention for multi-agent collaboration. No shared-memory zero-copy bus; relies on standard attention. No isometry guarantee. POLYDIM provides provable geometric invariance and zero-copy bus with $20\ \mu\text{s}$ latency.
+#### LatentMAS (Stanford/Princeton, ICML 2026, arXiv:2511.20639) & Interlat (ACL 2026)
+LatentMAS shares latent working memory and KV-cache states across collaborating agents (achieving up to +14.6% task accuracy and 70.8–83.7% fewer tokens), while Interlat transmits hidden states through learned projections. Neither defines an OS-level authenticated shared-memory ABI or enforces isometric conditioning. PMTP complements semantic latent protocols by providing an authenticated, zero-serialization OS IPC transport (`278.3–1020.3 μs` cross-process with SipHash-2-4 MAC64) and deterministic Stiefel conditioning (Gates 1–2).
 
 #### KVComm (Duke, arXiv:2510.12872)
 Online cross-context KV-cache communication for LLM multi-agent systems. Layer-wise DRAM transfer, ~500 ms, approximate by SVD truncation. Complementary to POLYDIM (operates in HBM/VRAM vs. ShmBus).
@@ -267,15 +273,14 @@ Across the expanded quantum suite: total bus payload reduced from ~3.64 MB to **
 
 We have presented **Dimension Is All You Need (POLYDIM)** Version 2, an architectural paradigm emancipating distributed AI from the 1D token serialization bottleneck.
 
-**[V2 Comparative Summary]** Against COCONUT (Meta FAIR), LatentMAS (Stanford/Princeton), KVComm (Duke), and DroidSpeak (UChicago), POLYDIM is the only system simultaneously achieving:
+**[V2 Comparative Summary]** Alongside COCONUT (Meta FAIR), LatentMAS (Stanford/Princeton, ICML 2026), Interlat (ACL 2026), KVComm (Duke), and DroidSpeak (UChicago), POLYDIM-PMTP establishes a verified transport and geometric admissibility layer (Gates 1–2):
 
-| Criterion | POLYDIM | Best Competitor |
+| Criterion | POLYDIM-PMTP (Verified Silicon) | Scope / Baseline Context |
 |---|---|---|
-| Latency | **0.02 ms** | ~500 ms (KVComm) |
-| Token cost | **0 tokens** | Full cost |
-| Stiefel defect | **$1.33 \times 10^{-15}$** | Unbounded or undefined |
-| Token savings (cluster) | **87.80% (50,400 saved)** | Partial |
-| Independent validation | **50 tests ALADIN 0.69s** | — |
+| Cross-process OS IPC (`D=1024..16384`) | **0.278–1.020 ms** (`9.2×–35.2×` vs JSON/TCP) | Includes 64B framing + TOCTOU-safe private snapshot + SipHash-2-4 MAC64 |
+| Transport serialization tokens | **0 transport tokens** | Zero-serialization binary IEEE-754 FP64 slab |
+| Stiefel defect (`||W^T W - I_k||_F`) | **$\le 1.78 \times 10^{-15}$** (unnormalized Frobenius) | Subspace-restricted when $d_{\mathrm{in}} > d_{\mathrm{out}}$ ($\dim \ker Q^\top = d_{\mathrm{in}} - d_{\mathrm{out}}$) |
+| Semantic Gate 3 collaboration | Orthogonal to Gates 1–2 | Evaluated separately (Pilot-20 exploratory `n=20`; full Gate 3 vs LatentMAS/Interlat open) |
 
 All code, C++20/Rust kernels, Lean 4 proofs, and the 8 Stiefel adapters are publicly available:
 - **Hugging Face:** [https://huggingface.co/Polydim-Einsof](https://huggingface.co/Polydim-Einsof)

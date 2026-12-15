@@ -943,7 +943,10 @@ class PmtpShmBus:
                 self.slabs[slab_id]["last_activity_ns"] = time.time_ns()
 
     def read_snapshot_private_verified(self, slab_id: int, verify_mac: bool = True) -> Tuple[np.ndarray, int]:
-        """Copy-then-verify immutable private snapshot (anti-TOCTOU post-mapping + seqlock generation guard)."""
+        """
+        Zero-serialization, copy-then-verify immutable private snapshot (NOT zero-copy on verified read:
+        copies mapped slot into private heap bytes before SipHash-2-4 MAC64 verification to close post-mmap TOCTOU).
+        """
         info = self.slabs[slab_id]
         shm = info["shm"]
         payload_bytes_len = info["payload_bytes"]

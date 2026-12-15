@@ -35,6 +35,18 @@ sys.stdout = sys.stderr
 
 import numpy as np
 
+_SUITE_ROOT = Path(__file__).resolve().parent
+if str(_SUITE_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SUITE_ROOT))
+
+from pmtp.pmtp_types import (
+    PMTP_ABI_KIND_ATELIER,
+    derive_pmtp_key16,
+    inspect_header_64b,
+    pack_atelier_slab,
+    verify_atelier_slab_mac64,
+)
+
 # En Linux (ALADIN), usar /dev/shm (RAM fisica zero-disk I/O) si esta disponible
 if os.name != "nt" and os.path.isdir("/dev/shm") and os.access("/dev/shm", os.W_OK):
     SLAB_DIR = Path("/dev/shm/pmtp_mcp_slabs")
@@ -160,21 +172,42 @@ def stiefel_polar_retraction_order4(A: np.ndarray) -> tuple[np.ndarray, float]:
 
     diff = (X.T @ X) - I_k
     frob_norm = math.sqrt(max(0.0, exact_compensated_sum(diff * diff)))
-    normalized_defect = frob_norm / k
-    return X, normalized_defect
+    return X, frob_norm
 
 
-def pack_pmtp_slab(slab_id: str, tensor: np.ndarray) -> bytes:
+def get_mcp_auth_key16() -> bytes:
+    """Resuelve clave de 16B para SipHash-2-4 MAC64 (env PMTP_SHM_KEY/PMTP_AUTH_KEY o llave local 0600 en SLAB_DIR)."""
+    env_secret = os.environ.get("PMTP_SHM_KEY") or os.environ.get("PMTP_AUTH_KEY")
+    if env_secret:
+        return derive_pmtp_key16(env_secret.encode("utf-8"))
+    key_file = SLAB_DIR / ".pmtp_mcp_session.key"
+    if not key_file.exists():
+        raw_secret = os.urandom(32)
+        atomic_write_bytes(key_file, raw_secret)
+        try:
+            os.chmod(key_file, 0o600)
+        except OSError:
+            pass
+    return derive_pmtp_key16(key_file.read_bytes())
+
+
+def pack_pmtp_slab(
+    slab_id: str,
+    tensor: np.ndarray,
+    auth_key16: bytes | None = None,
+    isometry_error: float = 0.0,
+    latency_us: float = 0.0,
+) -> bytes:
     """
-    Empaqueta un tensor en formato binario PMTP con cabecera fija de 64 bytes:
-      - Magic (4B): b'PMTP'
-      - Version (2B): uint16 (2)
-      - Dtype (2B): uint16 (1 = float64)
-      - Dim D (4B): uint32
-      - Dim k (4B): uint32
-      - Checksum BLAKE2s (32B)
-      - Slab ID corto (16B)
-    Total cabecera = 64 bytes exactos + payload binario.
+    Empaqueta un tensor FP64 usando la ABI canonica 64B `AtelierSlabHeader` (`pmtp_types.py`):
+      - Magic (4B uint32 LE): 0x504D5450 ('PMTP')
+      - Version (4B uint32 LE): 1 (PMTP_ABI_MIN_VERSION)
+      - Dim D (4B uint32), Dim k (4B uint32)
+      - isometry_error (8B float64), latency_us (8B float64)
+      - timestamp_ns (8B uint64), heartbeat_ns (8B uint64)
+      - sequence (8B uint64, hash determinista de slab_id)
+      - mac64 (8B uint64, SipHash-2-4 con clave sobre [0..48)+payload)
+    Compatible 1:1 con `pmtp_types.inspect_header_64b` y `verify_atelier_slab_mac64`.
     """
     clean_id = sanitize_slab_id(slab_id)
     arr = np.ascontiguousarray(tensor, dtype=np.float64)
@@ -182,37 +215,51 @@ def pack_pmtp_slab(slab_id: str, tensor: np.ndarray) -> bytes:
         raise ValueError("No se puede empaquetar un tensor con NaN o Inf.")
     if arr.ndim == 1:
         arr = arr.reshape(-1, 1)
+    if arr.ndim != 2:
+        raise ValueError(f"Se esperaba tensor 1D o 2D, recibido ndim={arr.ndim}")
     D, k = arr.shape
     payload = arr.tobytes()
     if len(payload) + 64 > MAX_SLAB_BYTES:
         raise ValueError(f"Tamano de slab ({len(payload)} B) excede el maximo ({MAX_SLAB_BYTES} B).")
-    digest = hashlib.blake2s(payload, digest_size=32).digest()
-    slab_bytes = clean_id.encode("utf-8")[:16].ljust(16, b"\x00")
-    header = struct.pack("<4sHHII32s16s", b"PMTP", 2, 1, D, k, digest, slab_bytes)
-    return header + payload
+    key16 = get_mcp_auth_key16() if auth_key16 is None else bytes(auth_key16)
+    seq_u64 = int.from_bytes(hashlib.blake2s(clean_id.encode("utf-8"), digest_size=8).digest(), "little") or 1
+    return pack_atelier_slab(
+        payload_bytes=payload,
+        D=int(D),
+        k=int(k),
+        auth_key16=key16,
+        isometry_error=float(isometry_error),
+        latency_us=float(latency_us),
+        sequence=seq_u64,
+    )
 
 
-def unpack_pmtp_slab(raw: bytes) -> dict:
-    """Desempaqueta y verifica un bloque binario PMTP de 64B header + payload."""
+def unpack_pmtp_slab(raw: bytes, slab_id: str = "", auth_key16: bytes | None = None) -> dict:
+    """Desempaqueta y autentica (SipHash-2-4 MAC64 + inspect_header_64b) un slab canonico de 64B + payload."""
     if len(raw) < 64:
         raise ValueError("Bloque PMTP invalido: menor a 64 bytes.")
     if len(raw) > MAX_SLAB_BYTES:
         raise ValueError("Bloque PMTP excede el limite maximo de memoria.")
-    magic, ver, dtype, D, k, digest, slab_bytes = struct.unpack("<4sHHII32s16s", raw[:64])
-    if magic != b"PMTP":
-        raise ValueError("Magic header invalido.")
-    expected_bytes = int(D) * int(k) * 8
-    payload = raw[64:]
-    if len(payload) != expected_bytes:
-        raise ValueError(f"Tamano de payload ({len(payload)} B) no coincide con D*k*8 ({expected_bytes} B).")
-    calc_digest = hashlib.blake2s(payload, digest_size=32).digest()
-    if calc_digest != digest:
-        raise ValueError("Fallo de integridad BLAKE2s en el tensor recibido.")
-    arr = np.frombuffer(payload, dtype=np.float64).reshape((D, k))
+    kind, hdr = inspect_header_64b(raw)
+    if kind != PMTP_ABI_KIND_ATELIER:
+        raise ValueError(f"Tipo de cabecera 64B inesperado en MCP slab: {kind}")
+    key16 = get_mcp_auth_key16() if auth_key16 is None else bytes(auth_key16)
+    ok_mac, hdr_verified = verify_atelier_slab_mac64(raw, key16)
+    if not ok_mac:
+        raise PermissionError("Fallo de autenticacion SipHash-2-4 MAC64 en el slab PMTP recibido.")
+    arr = np.frombuffer(raw[64:], dtype=np.float64).reshape((hdr_verified.D, hdr_verified.k))
     if not np.all(np.isfinite(arr)):
         raise ValueError("El payload desempaquetado contiene NaN o Inf.")
-    slab_id = slab_bytes.rstrip(b"\x00").decode("utf-8", errors="replace")
-    return {"slab_id": slab_id, "D": D, "k": k, "version": ver, "tensor": arr}
+    resolved_id = sanitize_slab_id(slab_id) if slab_id else f"seq_{hdr_verified.sequence:016x}"
+    return {
+        "slab_id": resolved_id,
+        "D": int(hdr_verified.D),
+        "k": int(hdr_verified.k),
+        "version": int(hdr_verified.version),
+        "mac64": int(hdr_verified.mac64),
+        "isometry_error": float(hdr_verified.isometry_error),
+        "tensor": arr,
+    }
 
 
 # ============================================================================
@@ -252,7 +299,7 @@ def tool_stiefel_project(args: dict) -> dict:
 
 def _resolve_suite_file(filename: str) -> Path | None:
     here = Path(__file__).resolve().parent
-    for base in (here, here.parent, Path(r"E:\SUITE"), Path(r"E:\POLYDIM_EINSOF")):
+    for base in [p for p in (here, here.parent, Path(os.environ["POLYDIM_SUITE_ROOT"]) if os.environ.get("POLYDIM_SUITE_ROOT") else None, Path(os.environ["POLYDIM_EINSOF_ROOT"]) if os.environ.get("POLYDIM_EINSOF_ROOT") else None) if p is not None]:
         cand = base / filename
         if cand.exists():
             return cand
@@ -279,30 +326,40 @@ def tool_compile_mathesis(args: dict) -> dict:
     if len(source_code.encode("utf-8")) > MAX_MTH_SOURCE_BYTES:
         return {"status": "ERROR", "exit_code": 1, "error": f"Codigo fuente .mth excede {MAX_MTH_SOURCE_BYTES} bytes."}
 
+    mthc_path = _resolve_suite_file("mthc.py")
+    if mthc_path is None:
+        return {
+            "status": "ERROR",
+            "exit_code": 127,
+            "error": "Compilador mthc.py no encontrado (fail-closed; sin staging falso).",
+        }
+
     pid_tag = f"{os.getpid()}_{time.time_ns()}"
     tmp_mth = SLAB_DIR / f"mcp_prog_{pid_tag}.mth"
     tmp_out = SLAB_DIR / (f"mcp_prog_{pid_tag}.exe" if os.name == "nt" else f"mcp_prog_{pid_tag}.elf")
-    atomic_write_bytes(tmp_mth, source_code.encode("utf-8"))
-
-    mthc_path = _resolve_suite_file("mthc.py")
-    if mthc_path is not None:
+    try:
+        atomic_write_bytes(tmp_mth, source_code.encode("utf-8"))
         cmd = [sys.executable, str(mthc_path), str(tmp_mth), "-o", str(tmp_out)]
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        if proc.returncode != 0 and tmp_out.exists():
+            try:
+                tmp_out.unlink()
+            except OSError:
+                pass
         return {
             "status": "OK" if proc.returncode == 0 else "COMPILE_ERROR",
             "exit_code": proc.returncode,
             "compiler": str(mthc_path),
             "output_binary": str(tmp_out) if proc.returncode == 0 else None,
             "stdout": proc.stdout.strip(),
-            "stderr": proc.stderr.strip()
+            "stderr": proc.stderr.strip(),
         }
-    else:
-        return {
-            "status": "STAGED",
-            "exit_code": 0,
-            "source_saved": str(tmp_mth),
-            "bytes": len(source_code.encode("utf-8"))
-        }
+    finally:
+        if tmp_mth.exists():
+            try:
+                tmp_mth.unlink()
+            except OSError:
+                pass
 
 
 def tool_qpu_bridge_prepare(args: dict) -> dict:
@@ -502,7 +559,7 @@ def tool_pmtp_mcp_bridge(args: dict) -> dict:
     elif action == "read":
         if not slab_path.exists():
             return {"status": "ERROR", "exit_code": 1, "error": f"Slab '{slab_id}' no encontrado en {SLAB_DIR}"}
-        info = unpack_pmtp_slab(slab_path.read_bytes())
+        info = unpack_pmtp_slab(slab_path.read_bytes(), slab_id=slab_id)
         flat_preview = info["tensor"].ravel()[:16].tolist()
         return {
             "status": "OK",
@@ -511,7 +568,7 @@ def tool_pmtp_mcp_bridge(args: dict) -> dict:
             "slab_id": info["slab_id"],
             "dimensions": [info["D"], info["k"]],
             "preview_first_16": flat_preview,
-            "integrity": "BLAKE2S_VERIFIED"
+            "integrity": "SIPHASH24_MAC64_VERIFIED"
         }
 
     return {"status": "ERROR", "exit_code": 1, "error": f"Accion desconocida: {action}"}

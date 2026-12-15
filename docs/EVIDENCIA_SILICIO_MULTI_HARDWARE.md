@@ -61,20 +61,29 @@ Inferencia en tiempo real del modelo soberano **`einsof-qwen:1.5b`** en el nodo 
 
 ---
 
-## 5. Estudio de Ablación HumanEval+ (164 Problemas)
+## 5. Estudio Exploratorio Pilot-20 (`n=20`) y Ablación de Silicio en 164 Ensayos (QDWH + SHM/MAC)
 
-| Modo Operativo | Pass@1 Accuracy | Tokens por Salto | Latencia por Salto | Defecto Métrico |
+**Nota metodológica (honestidad radical):** Los conteos LLM corresponden exclusivamente al piloto exploratorio de `n=20` tareas sobre Cerebras CS-3 ([`benchmarks/PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json`](../benchmarks/PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json), muestra insuficiente para inferir ventaja estadística general). Los `164` ensayos corresponden a la ablación física local de estabilidad numérica y transporte autenticado ([`benchmarks/humaneval_plus_ablation_164_real.json`](../benchmarks/humaneval_plus_ablation_164_real.json)).
+
+| Modo (Pilot-20 Cerebras CS-3, `n=20`) | HumanEval Base (`k/20`) | HumanEval+ (`k/20`) | Tokens Promedio / Tarea | Latencia WSE Promedio |
 |:---|:---:|:---:|:---:|:---:|
-| **Modo A (Texto 1D)** | 76.8% | 412 tokens | 780.5 ms | N/A |
-| **Modo B (Vector Lineal)** | 64.2% | 0 tokens | 45.0 μs | $1.45 \times 10^{-2}$ *(Deriva)* |
-| **Modo C (PMTP Stiefel)** | **82.4%** | **0 tokens** | **3.8 μs** | **$1.73 \times 10^{-16}$** |
+| **Modo A (1D Multihop Texto)** | `13/20` (65.0%) | `12/20` (60.0%) | 3,295.2 tok | 1,064.8 ms |
+| **Modo B (Vector Afín sin Stiefel)** | `14/20` (70.0%) | `14/20` (70.0%) | 843.4 tok | 390.9 ms |
+| **Modo C (PMTP Stiefel Multihop)** | `16/20` (80.0%) | `15/20` (75.0%) | 869.1 tok | 383.5 ms |
+| **Modo D (Zero-Hop Directo)** | `18/20` (90.0%) | `17/20` (85.0%) | 745.5 tok | 319.1 ms |
+
+**Ablación Numérica e IPC en Silicio Local (`164/164` ensayos verificados con SipHash-2-4 MAC64, `St(16, 1024)`):**
+- **Modo A (JSON 1D Loopback, `22,732 B`):** mediana `2,324.7 μs`.
+- **Modo B (Lineal 10 saltos sin retracción):** mediana `1,391.65 μs`, deriva ortogonal mediana **`8.27 × 10³`** (divergencia).
+- **Modo C (QDWH Stiefel + Snapshot Privado Anti-TOCTOU + MAC64):** `164/164` ensayos autenticados, mediana `T_proj = 15,986.3 μs`, `T_ipc_sync_copy = 408.05 μs`, defecto ortogonal mediano **`8.88 × 10⁻¹⁶`** (máx. `1.33 × 10⁻¹⁵`).
+- **IPC Real Entre Dos Procesos SO Independientes (`benchmarks/benchmark_ipc_neutral_results.json`, `parent_pid != worker_pid`):** `p50 = 278.30 μs` (`D=1024`, **`9.19×`** vs JSON/TCP `2,556.85 μs`), `p50 = 509.05 μs` (`D=4096`, **`18.73×`** vs JSON/TCP `9,535.70 μs`), `p50 = 1,020.25 μs` (`D=16384`, **`35.19×`** vs JSON/TCP `35,898.35 μs`).
 
 ---
 
 ## 6. Transpilador Nativo PE64 SSE2 (mathesis2bin) vs C++20 MSVC (AMD A4-6300 Silicio Físico)
 
 Evaluación cruzada en AMD A4-6300 (SSE2 nativo, sin dependencias de compiladores humanos):
-- **Test Suite**: E:\MATHESIS\tests\test_compare_cpp_vs_mathesis2bin.py (8/8 PASSED, Exit Code 0).
+- **Test Suite**: `tests/test_compare_cpp_vs_mathesis2bin.py` (8/8 PASSED, Exit Code 0).
 - **Huella de Binario PE64**: Reducción de **1,009,664 bytes** (C++20 MSVC) a **2,048 bytes** (mathesis2bin SSE2 puro). **Factor de compactación: 493×**.
 - **Latencia de Retracción Polar Stiefel**: **9.20 ms** (mathesis2bin) vs 21.87 ms (C++20). **Aceleración: 2.38×**.
 - **Defecto Isometría**: $\|W^T W - I\|_\infty = 8.88 \times 10^{-16}$ (bajo cota estricta IEEE-754).

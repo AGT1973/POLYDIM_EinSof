@@ -1,6 +1,32 @@
 # 📊 POLYDIM-PMTP BENCHMARK SUITE (BENCHMARKS.md)
 ## Reproducible Silicon Measurements & Cross-Model Validation
 
+### 0. Benchmark IPC Neutral Multi-Proceso SO & Ablación Stiefel (`D = 1024..16384`, P50 / P95 / P99)
+**Script Reproducible:** [`../benchmarks/benchmark_ipc_neutral.py`](../benchmarks/benchmark_ipc_neutral.py)  
+**Datos Crudos:** [`../benchmarks/benchmark_ipc_neutral_results.json`](../benchmarks/benchmark_ipc_neutral_results.json) | [`../benchmarks/benchmark_ipc_neutral_results.csv`](../benchmarks/benchmark_ipc_neutral_results.csv)  
+**Separación Metodológica:** `pmtp_shm_cross_process_os_ipc_mac` mide **IPC real entre dos procesos independientes del SO** (`parent_pid != child_pid`, sincronización por Pipe + cabecera ABI 64B `AtelierSlabHeader` + lectura TOCTOU-safe *zero-serialization private snapshot* + `SipHash-2-4` MAC64). Las filas `*intraprocess*` se reportan por separado exclusivamente como referencia de memoria dentro de un mismo PID.
+
+| $D$ (`bytes`) | Método | `p50` (µs) | `p95` (µs) | `p99` (µs) | Throughput efectivo R+W (GB/s) | Relación vs JSON TCP (`p50`) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `1024` (`8,192 B`) | `json_tcp_loopback` *(loopback TCP)* | 2,556.85 | 3,076.63 | 4,702.92 | 0.0064 | 1.0× |
+| `1024` (`8,192 B`) | `pickle_bytes_intraprocess` *(ref. intra-proceso 1 PID)* | 44.20 | 124.25 | 454.39 | 0.3707 | 57.8× |
+| `1024` (`8,192 B`) | `raw_shm_intraprocess_memcpy` *(ref. intra-proceso 1 PID)* | 5.60 | 5.90 | 6.00 | 2.9257 | 456.6× |
+| `1024` (`8,192 B`) | `pmtp_shm_intraprocess_seqlock_nomac` *(ref. intra-proceso 1 PID)* | 231.05 | 308.91 | 669.00 | 0.0709 | 11.1× |
+| `1024` (`8,192 B`) | `pmtp_shm_intraprocess_mac_seqlock` *(ref. intra-proceso 1 PID)* | 330.95 | 477.45 | 4,312.64 | 0.0495 | 7.7× |
+| `1024` (`8,192 B`) | **`pmtp_shm_cross_process_os_ipc_mac`** *(IPC real 2 PIDs)* | **278.30** | 406.68 | 584.55 | 0.0589 | **9.2×** |
+| `4096` (`32,768 B`) | `json_tcp_loopback` *(loopback TCP)* | 9,535.70 | 18,645.64 | 60,337.96 | 0.0069 | 1.0× |
+| `4096` (`32,768 B`) | `pickle_bytes_intraprocess` *(ref. intra-proceso 1 PID)* | 63.20 | 69.23 | 98.03 | 1.0370 | 150.9× |
+| `4096` (`32,768 B`) | `raw_shm_intraprocess_memcpy` *(ref. intra-proceso 1 PID)* | 15.00 | 36.43 | 49.13 | 4.3691 | 635.7× |
+| `4096` (`32,768 B`) | `pmtp_shm_intraprocess_seqlock_nomac` *(ref. intra-proceso 1 PID)* | 257.25 | 513.66 | 1,049.54 | 0.2548 | 37.1× |
+| `4096` (`32,768 B`) | `pmtp_shm_intraprocess_mac_seqlock` *(ref. intra-proceso 1 PID)* | 272.85 | 356.42 | 700.77 | 0.2402 | 34.9× |
+| `4096` (`32,768 B`) | **`pmtp_shm_cross_process_os_ipc_mac`** *(IPC real 2 PIDs)* | **509.05** | 830.56 | 2,406.82 | 0.1287 | **18.7×** |
+| `16384` (`131,072 B`) | `json_tcp_loopback` *(loopback TCP)* | 35,898.35 | 148,549.02 | 320,644.09 | 0.0073 | 1.0× |
+| `16384` (`131,072 B`) | `pickle_bytes_intraprocess` *(ref. intra-proceso 1 PID)* | 120.45 | 150.34 | 259.70 | 2.1764 | 298.0× |
+| `16384` (`131,072 B`) | `raw_shm_intraprocess_memcpy` *(ref. intra-proceso 1 PID)* | 47.00 | 56.83 | 73.36 | 5.5775 | 763.8× |
+| `16384` (`131,072 B`) | `pmtp_shm_intraprocess_seqlock_nomac` *(ref. intra-proceso 1 PID)* | 496.50 | 866.87 | 1,357.55 | 0.5280 | 72.3× |
+| `16384` (`131,072 B`) | `pmtp_shm_intraprocess_mac_seqlock` *(ref. intra-proceso 1 PID)* | 634.30 | 879.10 | 1,217.17 | 0.4133 | 56.6× |
+| `16384` (`131,072 B`) | **`pmtp_shm_cross_process_os_ipc_mac`** *(IPC real 2 PIDs)* | **1,020.25** | 1,370.51 | 1,592.12 | 0.2569 | **35.2×** |
+
 ### 1. Empirical Latent State Transfer (Zero Tokens)
 **Experiment**: `run_six_decisive_proofs` (Hidden state extraction from Qwen2.5-0.5B $\to$ Procrustes Stiefel projection $\to$ TinyLlama-1.1B attention injection).
 
@@ -76,7 +102,7 @@ $$S = \frac{1}{1 - 0.80} = 5.0\times \quad \text{up to} \quad S = \frac{1}{1 - 0
 ---
 
 ### 7. Transpilador Nativo PE64 SSE2 (mathesis2bin) vs. C++20 MSVC (AMD A4-6300 Silicio Físico)
-**Test Suite**: E:\\MATHESIS\\tests\\test_compare_cpp_vs_mathesis2bin.py (8/8 PASS)  
+**Test Suite**: `mathesis/tests/test_compare_cpp_vs_mathesis2bin.py` (8/8 PASS)  
 **Arquitectura**: Emisión directa Espacio Vectorial $\to$ Opcodes x86_64 SSE2 sin CRT ni ensamblador intermedio.
 
 | Métrica Medida (AMD A4-6300 SSE2) | Camino Humano (C++20 MSVC /O2 /arch:AVX) | Camino Directo (mathesis2bin PE64 SSE2) | Ratio / Mejora |

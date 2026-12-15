@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-06T15:48:56",
+  "timestamp": "2026-12-14T22:16:52",
   "environment": {
     "platform": "Windows-11-10.0.22621-SP0",
     "processor": "AMD64 Family 21 Model 19 Stepping 1, AuthenticAMD",
@@ -12,166 +12,202 @@
   "ipc_benchmarks": {
     "1024": {
       "payload_bytes": 8192,
+      "parent_pid": 11688,
+      "worker_pid": 12336,
       "methods": {
         "json_tcp_loopback": {
           "n": 200,
-          "p50_us": 2622.95,
-          "p95_us": 2940.26,
-          "p99_us": 3240.0,
-          "mean_us": 2667.44,
-          "min_us": 2431.4,
-          "max_us": 5214.0,
-          "eff_rw_gbps_p50": 0.0062
+          "p50_us": 2556.85,
+          "p95_us": 3076.63,
+          "p99_us": 4702.92,
+          "mean_us": 2648.3,
+          "min_us": 2251.7,
+          "max_us": 6564.4,
+          "eff_rw_gbps_p50": 0.0064
         },
-        "pickle_bytes": {
+        "pickle_bytes_intraprocess": {
           "n": 200,
-          "p50_us": 51.0,
-          "p95_us": 83.32,
-          "p99_us": 181.61,
-          "mean_us": 56.8,
-          "min_us": 43.4,
-          "max_us": 337.4,
-          "eff_rw_gbps_p50": 0.3213
+          "p50_us": 44.2,
+          "p95_us": 124.25,
+          "p99_us": 454.39,
+          "mean_us": 65.32,
+          "min_us": 41.8,
+          "max_us": 1275.3,
+          "eff_rw_gbps_p50": 0.3707
         },
-        "raw_multiprocessing_shm": {
+        "raw_shm_intraprocess_memcpy": {
           "n": 200,
-          "p50_us": 5.5,
-          "p95_us": 6.5,
-          "p99_us": 6.8,
-          "mean_us": 5.67,
-          "min_us": 5.4,
-          "max_us": 6.9,
-          "eff_rw_gbps_p50": 2.9789
+          "p50_us": 5.6,
+          "p95_us": 5.9,
+          "p99_us": 6.0,
+          "mean_us": 5.68,
+          "min_us": 5.3,
+          "max_us": 26.7,
+          "eff_rw_gbps_p50": 2.9257
         },
-        "pmtp_shm_seqlock_nomac": {
+        "pmtp_shm_intraprocess_seqlock_nomac": {
           "n": 200,
-          "p50_us": 83.85,
-          "p95_us": 104.75,
-          "p99_us": 191.18,
-          "mean_us": 103.14,
-          "min_us": 74.8,
-          "max_us": 3077.4,
-          "eff_rw_gbps_p50": 0.1954
+          "p50_us": 231.05,
+          "p95_us": 308.91,
+          "p99_us": 669.0,
+          "mean_us": 412.58,
+          "min_us": 184.1,
+          "max_us": 34151.6,
+          "eff_rw_gbps_p50": 0.0709
         },
-        "pmtp_shm_mac_seqlock": {
+        "pmtp_shm_intraprocess_mac_seqlock": {
           "n": 200,
-          "p50_us": 108.45,
-          "p95_us": 187.72,
-          "p99_us": 255.97,
-          "mean_us": 120.89,
-          "min_us": 95.7,
-          "max_us": 737.5,
-          "eff_rw_gbps_p50": 0.1511
+          "p50_us": 330.95,
+          "p95_us": 477.45,
+          "p99_us": 4312.64,
+          "mean_us": 547.11,
+          "min_us": 177.3,
+          "max_us": 35462.8,
+          "eff_rw_gbps_p50": 0.0495
+        },
+        "pmtp_shm_cross_process_os_ipc_mac": {
+          "n": 200,
+          "p50_us": 278.3,
+          "p95_us": 406.68,
+          "p99_us": 584.55,
+          "mean_us": 302.25,
+          "min_us": 246.0,
+          "max_us": 1025.3,
+          "eff_rw_gbps_p50": 0.0589
         }
       }
     },
     "4096": {
       "payload_bytes": 32768,
+      "parent_pid": 11688,
+      "worker_pid": 664,
       "methods": {
         "json_tcp_loopback": {
           "n": 200,
-          "p50_us": 9438.05,
-          "p95_us": 11708.1,
-          "p99_us": 14313.17,
-          "mean_us": 9726.54,
-          "min_us": 8514.7,
-          "max_us": 14862.6,
+          "p50_us": 9535.7,
+          "p95_us": 18645.64,
+          "p99_us": 60337.96,
+          "mean_us": 11824.78,
+          "min_us": 7873.5,
+          "max_us": 109385.6,
           "eff_rw_gbps_p50": 0.0069
         },
-        "pickle_bytes": {
+        "pickle_bytes_intraprocess": {
           "n": 200,
-          "p50_us": 66.85,
-          "p95_us": 131.63,
-          "p99_us": 205.62,
-          "mean_us": 74.28,
-          "min_us": 52.5,
-          "max_us": 260.1,
-          "eff_rw_gbps_p50": 0.9803
+          "p50_us": 63.2,
+          "p95_us": 69.23,
+          "p99_us": 98.03,
+          "mean_us": 65.62,
+          "min_us": 56.5,
+          "max_us": 342.3,
+          "eff_rw_gbps_p50": 1.037
         },
-        "raw_multiprocessing_shm": {
+        "raw_shm_intraprocess_memcpy": {
           "n": 200,
-          "p50_us": 14.5,
-          "p95_us": 17.5,
-          "p99_us": 38.03,
-          "mean_us": 15.96,
-          "min_us": 13.6,
-          "max_us": 125.8,
-          "eff_rw_gbps_p50": 4.5197
+          "p50_us": 15.0,
+          "p95_us": 36.43,
+          "p99_us": 49.13,
+          "mean_us": 18.32,
+          "min_us": 14.0,
+          "max_us": 369.7,
+          "eff_rw_gbps_p50": 4.3691
         },
-        "pmtp_shm_seqlock_nomac": {
+        "pmtp_shm_intraprocess_seqlock_nomac": {
           "n": 200,
-          "p50_us": 117.35,
-          "p95_us": 228.73,
-          "p99_us": 434.72,
-          "mean_us": 138.6,
-          "min_us": 109.8,
-          "max_us": 446.5,
-          "eff_rw_gbps_p50": 0.5585
+          "p50_us": 257.25,
+          "p95_us": 513.66,
+          "p99_us": 1049.54,
+          "mean_us": 498.01,
+          "min_us": 203.1,
+          "max_us": 40275.4,
+          "eff_rw_gbps_p50": 0.2548
         },
-        "pmtp_shm_mac_seqlock": {
+        "pmtp_shm_intraprocess_mac_seqlock": {
           "n": 200,
-          "p50_us": 169.3,
-          "p95_us": 273.4,
-          "p99_us": 424.25,
-          "mean_us": 192.23,
-          "min_us": 154.6,
-          "max_us": 1352.0,
-          "eff_rw_gbps_p50": 0.3871
+          "p50_us": 272.85,
+          "p95_us": 356.42,
+          "p99_us": 700.77,
+          "mean_us": 303.27,
+          "min_us": 256.8,
+          "max_us": 2312.3,
+          "eff_rw_gbps_p50": 0.2402
+        },
+        "pmtp_shm_cross_process_os_ipc_mac": {
+          "n": 200,
+          "p50_us": 509.05,
+          "p95_us": 830.56,
+          "p99_us": 2406.82,
+          "mean_us": 581.53,
+          "min_us": 379.5,
+          "max_us": 2965.7,
+          "eff_rw_gbps_p50": 0.1287
         }
       }
     },
     "16384": {
       "payload_bytes": 131072,
+      "parent_pid": 11688,
+      "worker_pid": 13760,
       "methods": {
         "json_tcp_loopback": {
           "n": 200,
-          "p50_us": 36277.7,
-          "p95_us": 42989.98,
-          "p99_us": 65232.32,
-          "mean_us": 37786.35,
-          "min_us": 32943.3,
-          "max_us": 127578.3,
-          "eff_rw_gbps_p50": 0.0072
+          "p50_us": 35898.35,
+          "p95_us": 148549.02,
+          "p99_us": 320644.09,
+          "mean_us": 54345.9,
+          "min_us": 32876.4,
+          "max_us": 444449.2,
+          "eff_rw_gbps_p50": 0.0073
         },
-        "pickle_bytes": {
+        "pickle_bytes_intraprocess": {
           "n": 200,
-          "p50_us": 142.2,
-          "p95_us": 216.43,
-          "p99_us": 237.22,
-          "mean_us": 149.37,
-          "min_us": 98.5,
-          "max_us": 288.9,
-          "eff_rw_gbps_p50": 1.8435
+          "p50_us": 120.45,
+          "p95_us": 150.34,
+          "p99_us": 259.7,
+          "mean_us": 124.18,
+          "min_us": 95.8,
+          "max_us": 812.7,
+          "eff_rw_gbps_p50": 2.1764
         },
-        "raw_multiprocessing_shm": {
+        "raw_shm_intraprocess_memcpy": {
           "n": 200,
-          "p50_us": 47.4,
-          "p95_us": 47.8,
-          "p99_us": 50.2,
-          "mean_us": 47.54,
-          "min_us": 47.1,
-          "max_us": 50.5,
-          "eff_rw_gbps_p50": 5.5305
+          "p50_us": 47.0,
+          "p95_us": 56.83,
+          "p99_us": 73.36,
+          "mean_us": 49.66,
+          "min_us": 46.3,
+          "max_us": 356.2,
+          "eff_rw_gbps_p50": 5.5775
         },
-        "pmtp_shm_seqlock_nomac": {
+        "pmtp_shm_intraprocess_seqlock_nomac": {
           "n": 200,
-          "p50_us": 341.3,
-          "p95_us": 463.96,
-          "p99_us": 543.14,
-          "mean_us": 356.05,
-          "min_us": 297.6,
-          "max_us": 685.1,
-          "eff_rw_gbps_p50": 0.7681
+          "p50_us": 496.5,
+          "p95_us": 866.87,
+          "p99_us": 1357.55,
+          "mean_us": 548.35,
+          "min_us": 464.6,
+          "max_us": 3301.1,
+          "eff_rw_gbps_p50": 0.528
         },
-        "pmtp_shm_mac_seqlock": {
+        "pmtp_shm_intraprocess_mac_seqlock": {
           "n": 200,
-          "p50_us": 572.8,
-          "p95_us": 694.97,
-          "p99_us": 753.47,
-          "mean_us": 561.65,
-          "min_us": 439.4,
-          "max_us": 894.6,
-          "eff_rw_gbps_p50": 0.4577
+          "p50_us": 634.3,
+          "p95_us": 879.1,
+          "p99_us": 1217.17,
+          "mean_us": 689.1,
+          "min_us": 590.8,
+          "max_us": 5618.6,
+          "eff_rw_gbps_p50": 0.4133
+        },
+        "pmtp_shm_cross_process_os_ipc_mac": {
+          "n": 200,
+          "p50_us": 1020.25,
+          "p95_us": 1370.51,
+          "p99_us": 1592.12,
+          "mean_us": 1054.22,
+          "min_us": 864.4,
+          "max_us": 1774.6,
+          "eff_rw_gbps_p50": 0.2569
         }
       }
     }
@@ -180,77 +216,77 @@
     "St(8,1024)": {
       "L2_column_norm": {
         "n": 50,
-        "p50_us": 108.4,
-        "p95_us": 129.54,
-        "p99_us": 152.55,
-        "mean_us": 111.09,
-        "min_us": 105.0,
-        "max_us": 164.9,
-        "eff_rw_gbps_p50": 1.2092,
+        "p50_us": 97.7,
+        "p95_us": 117.12,
+        "p99_us": 142.87,
+        "mean_us": 100.68,
+        "min_us": 89.7,
+        "max_us": 151.2,
+        "eff_rw_gbps_p50": 1.3416,
         "err_linf": 0.9999999945416207,
         "err_fro": 1.427289734975278
       },
       "QR_reduced": {
         "n": 50,
-        "p50_us": 386.1,
-        "p95_us": 1971.66,
-        "p99_us": 6886.98,
-        "mean_us": 704.03,
-        "min_us": 317.2,
-        "max_us": 10220.6,
-        "eff_rw_gbps_p50": 0.3395,
+        "p50_us": 318.8,
+        "p95_us": 378.19,
+        "p99_us": 589.83,
+        "mean_us": 332.52,
+        "min_us": 300.7,
+        "max_us": 615.9,
+        "eff_rw_gbps_p50": 0.4111,
         "err_linf": 8.881784197001252e-16,
         "err_fro": 1.010879732624431e-15
       },
       "PMTP_polar_safe_v2": {
         "n": 50,
-        "p50_us": 7502.9,
-        "p95_us": 12716.26,
-        "p99_us": 39213.94,
-        "mean_us": 9098.72,
-        "min_us": 6433.4,
-        "max_us": 64076.2,
-        "eff_rw_gbps_p50": 0.0175,
+        "p50_us": 6823.9,
+        "p95_us": 8054.76,
+        "p99_us": 9639.87,
+        "mean_us": 6950.27,
+        "min_us": 6347.9,
+        "max_us": 10878.3,
+        "eff_rw_gbps_p50": 0.0192,
         "err_linf": 8.881784197001252e-16,
-        "err_fro": 1.253261477281889e-15
+        "err_fro": 1.2562124648202895e-15
       }
     },
     "St(16,4096)": {
       "L2_column_norm": {
         "n": 50,
-        "p50_us": 731.4,
-        "p95_us": 891.96,
-        "p99_us": 928.27,
-        "mean_us": 761.99,
-        "min_us": 701.1,
-        "max_us": 929.5,
-        "eff_rw_gbps_p50": 1.4337,
+        "p50_us": 766.9,
+        "p95_us": 1193.23,
+        "p99_us": 1702.34,
+        "mean_us": 800.67,
+        "min_us": 686.8,
+        "max_us": 2061.8,
+        "eff_rw_gbps_p50": 1.3673,
         "err_linf": 0.9999999946395696,
         "err_fro": 1.4357033456482942
       },
       "QR_reduced": {
         "n": 50,
-        "p50_us": 5650.1,
-        "p95_us": 6358.51,
-        "p99_us": 7216.47,
-        "mean_us": 5717.49,
-        "min_us": 5167.4,
-        "max_us": 7399.0,
-        "eff_rw_gbps_p50": 0.1856,
+        "p50_us": 5210.6,
+        "p95_us": 6441.22,
+        "p99_us": 6984.58,
+        "mean_us": 5261.04,
+        "min_us": 4553.9,
+        "max_us": 7405.0,
+        "eff_rw_gbps_p50": 0.2012,
         "err_linf": 8.881784197001252e-16,
         "err_fro": 1.7810407520495613e-15
       },
       "PMTP_polar_safe_v2": {
         "n": 50,
-        "p50_us": 82976.65,
-        "p95_us": 185002.44,
-        "p99_us": 278706.96,
-        "mean_us": 101320.3,
-        "min_us": 71927.5,
-        "max_us": 312745.5,
-        "eff_rw_gbps_p50": 0.0126,
-        "err_linf": 6.661338147750939e-16,
-        "err_fro": 1.2242040083452957e-15
+        "p50_us": 81432.8,
+        "p95_us": 193490.21,
+        "p99_us": 282282.92,
+        "mean_us": 100439.47,
+        "min_us": 70895.9,
+        "max_us": 330223.0,
+        "eff_rw_gbps_p50": 0.0129,
+        "err_linf": 8.881784197001252e-16,
+        "err_fro": 1.7334262887746962e-15
       }
     }
   }

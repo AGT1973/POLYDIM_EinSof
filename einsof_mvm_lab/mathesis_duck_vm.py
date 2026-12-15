@@ -580,14 +580,19 @@ class MathesisDuckVM:
                     raise DuckVmRuntimeError(f"Negative TAU rejected: {tau}")
                 mode = str(attrs.get("MODE", "ORTHO")).upper()
                 overlap = float(np.linalg.norm(a.T @ b, ord="fro"))
+                # MODE=ORTHO checks exact subspace coincidence ||A^T B||_F == sqrt(k) (within 1e-6);
+                # MODE=ANY_OVERLAP triggers whenever Frobenius inner overlap exceeds TAU.
                 if mode == "ORTHO" and overlap > max(tau, 1e-2) and abs(overlap - math.sqrt(k)) < 1e-6:
+                    falsum_triggered = True
+                elif mode == "ANY_OVERLAP" and overlap > tau:
                     falsum_triggered = True
                 defect = 0.0
 
             elif op == "ASSERT_STIEFEL":
                 mat = self._get_or_init_reg(regs, dest, d, k, init_flag=0)
                 diff = (mat.T @ mat) - np.eye(k, dtype=np.float64)
-                defect = math.sqrt(max(0.0, _exact_sum(diff * diff))) / k
+                # Strict unnormalized Frobenius norm ||X^T X - I_k||_F <= 1e-12 (no /k relaxation).
+                defect = math.sqrt(max(0.0, _exact_sum(diff * diff)))
                 if not math.isfinite(defect) or defect > 1e-12:
                     raise DuckVmRuntimeError(f"ASSERT_STIEFEL failed on {dest}: defect={defect:.3e}")
                 max_defect = max(max_defect, defect)
