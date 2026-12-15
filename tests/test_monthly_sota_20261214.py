@@ -24,11 +24,9 @@ import unittest
 import numpy as np
 from scipy.linalg import expm
 
-SUITE_DIR = r"E:\SUITE"
-PMTP_CORE_DIR = r"E:\PMTP"
-for p in (SUITE_DIR, PMTP_CORE_DIR):
-    if p not in sys.path:
-        sys.path.insert(0, p)
+SUITE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if SUITE_DIR not in sys.path:
+    sys.path.insert(0, SUITE_DIR)
 
 from pmtp import (
     FragileKVWatermarkVerdict,
@@ -45,7 +43,7 @@ from aladin_quantum_spooler_engine import (
 )
 import mathesis_concordance_auditor as mca
 import mthc
-import pmtp_inspector
+from pmtp import pmtp_inspector
 
 
 class TestMonthlySotaImplementations(unittest.TestCase):

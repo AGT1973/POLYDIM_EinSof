@@ -624,11 +624,11 @@ class PmtpShmBus:
     @staticmethod
     def _safe_close_shm(shm: shared_memory.SharedMemory) -> None:
         try:
-            self._safe_close_shm(shm)
+            shm.close()
         except BufferError:
             gc.collect()
             try:
-                self._safe_close_shm(shm)
+                shm.close()
             except BufferError:
                 pass
 
