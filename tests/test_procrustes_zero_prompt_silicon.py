@@ -31,14 +31,17 @@ from einsof_kaggle_qlora_sft import (
     MATHESIS_TRIGGER_TOKEN,
 )
 
-def run_silicon_verification():
+def run_silicon_verification(out_dir=None, d_latent=None, d_model=None, n_layers=None):
     print("=" * 70)
     print("  POLYDIM-EINSOF: VERIFICACIÓN PROCRUSTES & ZERO-PROMPT (EXIT CODE 0)")
     print("=" * 70)
 
-    d_latent = 2048
-    d_model = 5120
-    test_safetensors = os.path.join(SCRIPTS_DIR, f"stiefel_procrustes_{d_latent}_{d_model}.safetensors")
+    heavy = os.environ.get("POLYDIM_RUN_HEAVY_TESTS") == "1"
+    d_latent = d_latent or (2048 if heavy else 256)
+    d_model = d_model or (5120 if heavy else 512)
+    n_layers = n_layers or (32 if heavy else 6)
+    target_dir = str(out_dir) if out_dir is not None else SCRIPTS_DIR
+    test_safetensors = os.path.join(target_dir, f"stiefel_procrustes_{d_latent}_{d_model}.safetensors")
 
     # 1. Calibración y persistencia de Procrustes
     print(f"\n[1] Inicializando StiefelImpedanceProjector(d_latent={d_latent}, d_model={d_model})...")
@@ -103,7 +106,7 @@ def run_silicon_verification():
                 h = l(h)
             return h
 
-    model = MockTransformerModel(n_layers=32, d_model=d_model)
+    model = MockTransformerModel(n_layers=n_layers, d_model=d_model)
     layer_target = model.layers[-2]  # Capa L-2
 
     # Vector latente a inyectar
@@ -138,13 +141,16 @@ def run_silicon_verification():
         "exit_code": 0
     }
     
-    out_json = os.path.join(SCRIPTS_DIR, "procrustes_zero_prompt_verification_report.json")
+    out_json = os.path.join(target_dir, "procrustes_zero_prompt_verification_report.json")
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
 
     print(f"\n[4] Reporte guardado en: {out_json}")
     print(json.dumps(results, indent=2))
     return 0
+
+def test_procrustes_zero_prompt_silicon(tmp_path):
+    assert run_silicon_verification(out_dir=tmp_path) == 0
 
 if __name__ == "__main__":
     sys.exit(run_silicon_verification())

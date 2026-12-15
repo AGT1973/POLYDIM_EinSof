@@ -91,5 +91,10 @@ def run_seqlock_hardening():
     print("[PASS] Test Seqlock BLAKE2s Hardening: Dual blindage against bit-flips verified, Exit Code 0.")
     return 0
 
+
+def test_seqlock_blake2s_hardening():
+    res = run_seqlock_hardening()
+    assert res in (0, None, True)
+
 if __name__ == "__main__":
     sys.exit(run_seqlock_hardening())

@@ -93,5 +93,10 @@ def run_neumaier_hardening():
     print("[PASS] Test Neumaier Stress Hardening: Zero residual error (0.0000000000000000), Exit Code 0.")
     return 0
 
+
+def test_neumaier_stress_hardening():
+    res = run_neumaier_hardening()
+    assert res in (0, None, True)
+
 if __name__ == "__main__":
     sys.exit(run_neumaier_hardening())

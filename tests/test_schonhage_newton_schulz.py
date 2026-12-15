@@ -91,5 +91,10 @@ def run_schonhage_test():
     print("[PASS] Test Schönhage-Björck & Polar Retraction: All regimes pass with Exit Code 0.")
     return 0
 
+
+def test_schonhage_newton_schulz():
+    res = run_schonhage_test()
+    assert res in (0, None, True)
+
 if __name__ == "__main__":
     sys.exit(run_schonhage_test())

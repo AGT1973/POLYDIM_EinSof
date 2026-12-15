@@ -1,3 +1,4 @@
+import pytest
 # ============================================================================
 # PMTP SILICON AUDIT & RED TEAM ADVERSARIAL SUITE (V1.0 SOTA HARDENED)
 # Proyecto: PMTP (Polydim Memory Tensor Protocol)
@@ -91,7 +92,6 @@ def test_01_atomic_monitor_and_leases():
 
     bus.release_all()
     print("      [PASS] Monitor atómico y exclusión anti-ABA certificados en silicio.")
-    return True
 
 def test_02_polarsafe_v2_scale_invariance():
     print("[2/4] Auditando T-MP18: Contrato PolarSafe V2 con Invarianza a Escala...")
@@ -125,7 +125,6 @@ def test_02_polarsafe_v2_scale_invariance():
     assert defect < 1e-12, f"Defecto de adaptador excesivo: {defect}"
     assert adapter.status.startswith(("ACCEPTED_QDWH_POLAR", "ACCEPTED_NEWTON_SCHULZ")), f"Status no esperado: {adapter.status}"
     print(f"      [PASS] Contrato PolarSafe V2 certificado con {adapter.status}.")
-    return True
 
 def test_03_sequence_abi_and_immutability():
     print("[3/4] Auditando T-MP21: ABI Sequence-to-Core y Contrato de Inmutabilidad...")
@@ -186,17 +185,15 @@ def test_03_sequence_abi_and_immutability():
         assert np.array_equal(H_mod[:, :-1, :], H[:, :-1, :]), "CORRUPCIÓN ABI: Tokens previos fueron alterados"
         assert not np.array_equal(H_mod[:, -1, :], H[:, -1, :]), "FALLA ABI: Token objetivo L-1 no fue modulado"
     print("      [PASS] ABI Sequence-to-Core e inmutabilidad anti-aliasing certificadas.")
-    return True
 
 def test_04_real_qwen_kv_cache_interop():
     print("[4/4] Auditando T-MP22: Interoperabilidad Neuronal Real Qwen con KV-Cache...")
     if not _ensure_torch():
-        print("      [SKIP] PyTorch/Transformers lazy-skipped (define POLYDIM_RUN_HEAVY_TESTS=1 para habilitar).")
-        return True
+        pytest.skip("PyTorch/Transformers lazy-skipped (define POLYDIM_RUN_HEAVY_TESTS=1 para habilitar)")
     snap_path = r"C:\Users\eluithi\.cache\huggingface\hub\models--Qwen--Qwen2.5-0.5B\snapshots\060db6499f32faf8b98477b0a26969ef7d8b9987"
     if not os.path.exists(snap_path):
         print(f"      [SKIP] Snapshot de Qwen no encontrado en {snap_path}")
-        return True
+        pytest.skip("Qwen local snapshot not present")
 
     tokenizer = AutoTokenizer.from_pretrained(snap_path)
     model = AutoModelForCausalLM.from_pretrained(snap_path, torch_dtype=torch.float32)
@@ -251,10 +248,10 @@ def main():
     print("============================================================================")
     t0 = time.time()
     
-    assert test_01_atomic_monitor_and_leases()
-    assert test_02_polarsafe_v2_scale_invariance()
-    assert test_03_sequence_abi_and_immutability()
-    assert test_04_real_qwen_kv_cache_interop()
+    test_01_atomic_monitor_and_leases()
+    test_02_polarsafe_v2_scale_invariance()
+    test_03_sequence_abi_and_immutability()
+    test_04_real_qwen_kv_cache_interop()
 
     elapsed = time.time() - t0
     print("============================================================================")

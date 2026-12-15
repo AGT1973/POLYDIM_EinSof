@@ -79,5 +79,10 @@ def run_weyl_test():
     print("[PASS] Test Weyl Stiefel Hardening: Both K=32 and K=64 verified with strict closed bounds, Exit Code 0.")
     return 0
 
+
+def test_weyl_stiefel_hardening():
+    res = run_weyl_test()
+    assert res in (0, None, True)
+
 if __name__ == "__main__":
     sys.exit(run_weyl_test())
