@@ -140,7 +140,7 @@ To eliminate data races in multi-threaded lock-free shared memory access, the C1
 | `polydim-cla/qwen2.5-coder-0.5b-pmtp` | Qwen 2.5 Coder 0.5B | $\mathrm{St}(896, 1024)$ |
 | `polydim-cla/qwen2.5-coder-1.5b-pmtp` | Qwen 2.5 Coder 1.5B | $\mathrm{St}(1536, 1536)$ |
 | `polydim-cla/deepseek-r1-1.5b-pmtp` | DeepSeek-R1-Distill 1.5B | $\mathrm{St}(1536, 1536)$ |
-| `polydim-cla/deepseek-r1-7b-pmtp` | DeepSeek-R1-Distill 7B | $\mathrm{St}(3584, 2048)$ |
+| `polydim-cla/deepseek-r1-7b-pmtp` | DeepSeek-R1-Distill 7B | $\mathrm{St}(2048, 3584)$ ($3584 \to 2048$) |
 | `polydim-cla/llama-3.2-3b-pmtp` | Meta LLaMA 3.2 3B | $\mathrm{St}(3072, 1024)$ |
 | `polydim-cla/llama-3.1-8b-pmtp` | Meta LLaMA 3.1 8B | $\mathrm{St}(4096, 2048)$ |
 | `polydim-cla/gemma-2-2b-pmtp` | Google Gemma 2 2B | $\mathrm{St}(1024, 2304)$ ($2304 \to 1024$) |

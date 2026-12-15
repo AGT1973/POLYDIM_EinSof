@@ -1,3 +1,4 @@
+import gc
 # ============================================================================
 # PMTP SHM BUS V1.2 HARDENED (ZEROIZATION + 0600 PERMS + KEYED SIPHASH-2-4 MAC)
 # Proyecto: PMTP (Phantom Memory Transfer Protocol)
@@ -151,16 +152,19 @@ class _MemfdShmAdapter:
 
 
 class _SlotLeaseBuffer:
-    """PEP 688 read-only shared-memory slice owner pinning the PMTP lease for DLPack consumers."""
+    """PEP 688 read-only shared-memory slice owner pinning the PMTP lease and SHM handle for DLPack consumers."""
 
-    def __init__(self, shm_buf: Any, offset: int, nbytes: int, on_release) -> None:
-        self._shm_buf = shm_buf
+    def __init__(self, shm: Any, offset: int, nbytes: int, on_release) -> None:
+        self._shm = shm
         self._offset = offset
         self._nbytes = nbytes
         self._finalizer = weakref.finalize(self, on_release)
 
     def __buffer__(self, flags: int) -> memoryview:
-        return memoryview(self._shm_buf)[self._offset : self._offset + self._nbytes].toreadonly()
+        buf = self._shm.buf
+        if buf is None:
+            raise BufferError("PMTP fail-closed: underlying SharedMemory buffer is closed")
+        return buf[self._offset : self._offset + self._nbytes].toreadonly()
 
     def __release_buffer__(self, view: memoryview) -> None:
         view.release()
@@ -172,6 +176,15 @@ class PmtpLeasedArray(np.ndarray):
     Exporta explícitamente `__dlpack__` y `__dlpack_device__` anclados a la memoria física compartida
     sin realizar copias intermedias, y verifica integridad MAC contra snapshot inmutable al cerrar.
     """
+    @property
+    def _bus_owner(self):
+        ref = getattr(self, "_bus_ref", None)
+        return ref() if ref is not None else None
+
+    @_bus_owner.setter
+    def _bus_owner(self, val) -> None:
+        self._bus_ref = weakref.ref(val) if val is not None else None
+
     def __enter__(self) -> "PmtpLeasedArray":
         return self
 
@@ -310,7 +323,7 @@ class PmtpLeasedArray(np.ndarray):
                             except Exception:
                                 pass
 
-                owner = _SlotLeaseBuffer(shm.buf, slot_offset, payload_bytes, _release_dlpack_pin)
+                owner = _SlotLeaseBuffer(shm, slot_offset, payload_bytes, _release_dlpack_pin)
                 try:
                     pinned_view = np.frombuffer(owner, dtype=self.dtype).reshape(self.shape)
                     return pinned_view.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy)
@@ -556,7 +569,7 @@ class PmtpShmBus:
                     except Exception:
                         pass
                     try:
-                        shm.close()
+                        self._safe_close_shm(shm)
                     except Exception:
                         pass
                     try:
@@ -607,6 +620,17 @@ class PmtpShmBus:
                 return "0600"
             raise FileNotFoundError(f"Fail-closed: segmento SHM POSIX no encontrado en {shm_path}")
         return "0600_PRIVATE_SESSION"
+
+    @staticmethod
+    def _safe_close_shm(shm: shared_memory.SharedMemory) -> None:
+        try:
+            self._safe_close_shm(shm)
+        except BufferError:
+            gc.collect()
+            try:
+                self._safe_close_shm(shm)
+            except BufferError:
+                pass
 
     @staticmethod
     def _zeroize_shm(shm: shared_memory.SharedMemory) -> None:
@@ -1067,7 +1091,7 @@ class PmtpShmBus:
                     except Exception:
                         pass
                 try:
-                    shm.close()
+                    self._safe_close_shm(shm)
                 except Exception:
                     pass
                 if not is_attached:
@@ -1123,7 +1147,7 @@ class PmtpShmBus:
                 if not old_info.get("is_attached", False):
                     self._zeroize_shm(old_shm)
                 try:
-                    old_shm.close()
+                    self._safe_close_shm(old_shm)
                     if not old_info.get("is_attached", False):
                         old_shm.unlink()
                 except Exception:
@@ -1179,7 +1203,7 @@ class PmtpShmBus:
         expected_total = HEADER_COMPACT_SIZE + (2 * payload_bytes)
         shm = self._open_shm_readonly_attached(shm_name)
         if len(shm.buf) < expected_total:
-            shm.close()
+            self._safe_close_shm(shm)
             raise ValueError(f"Fail-closed: segmento SHM truncado ({len(shm.buf)} < {expected_total})")
         lock_fd, lock_path = self._open_lock_fd(shm_name)
         now_mono = time.monotonic()
@@ -1207,7 +1231,7 @@ class PmtpShmBus:
         except Exception:
             self.slabs.pop(slab_id, None)
             self._close_lock_fd({"lock_fd": lock_fd, "lock_path": lock_path}, unlink_lock=False)
-            shm.close()
+            self._safe_close_shm(shm)
             raise
         return f"SLAB_ID_{slab_id}_{hdr.generation}"
 
@@ -1304,7 +1328,7 @@ class PmtpShmBus:
                     except Exception:
                         pass
                     try:
-                        shm.close()
+                        self._safe_close_shm(shm)
                     except Exception:
                         pass
                     try:
@@ -1350,7 +1374,7 @@ class PmtpShmBus:
                                 continue
                     self._zeroize_shm(shm)
                 finally:
-                    shm.close()
+                    self._safe_close_shm(shm)
                 try:
                     os.unlink(fpath)
                 except FileNotFoundError:

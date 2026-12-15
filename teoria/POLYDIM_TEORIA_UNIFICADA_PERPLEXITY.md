@@ -434,11 +434,11 @@ Each adapter implements an isometric continuous projection $U \in \mathrm{St}(d_
 1. **`polydim-cla/qwen2.5-coder-0.5b-pmtp`**: Qwen 2.5 Coder 0.5B ($d_{\mathrm{in}} = 896 \to \mathrm{St}(896, 1024)$).
 2. **`polydim-cla/qwen2.5-coder-1.5b-pmtp`**: Qwen 2.5 Coder 1.5B ($d_{\mathrm{in}} = 1536 \to \mathrm{St}(1536, 1536)$).
 3. **`polydim-cla/deepseek-r1-1.5b-pmtp`**: DeepSeek-R1-Distill-Qwen 1.5B ($d_{\mathrm{in}} = 1536 \to \mathrm{St}(1536, 1536)$).
-4. **`polydim-cla/deepseek-r1-7b-pmtp`**: DeepSeek-R1-Distill-Qwen 7B ($d_{\mathrm{in}} = 3584 \to \mathrm{St}(3584, 2048)$).
+4. **`polydim-cla/deepseek-r1-7b-pmtp`**: DeepSeek-R1-Distill-Qwen 7B ($d_{\mathrm{in}} = 3584 \to d_{\mathrm{out}} = 2048$, $Q \in \mathrm{St}(2048, 3584)$, $\dim(\ker Q^T) \ge 1536$).
 5. **`polydim-cla/llama-3.2-3b-pmtp`**: Meta LLaMA 3.2 3B ($d_{\mathrm{in}} = 3072 \to \mathrm{St}(3072, 1024)$).
 6. **`polydim-cla/llama-3.1-8b-pmtp`**: Meta LLaMA 3.1 8B ($d_{\mathrm{in}} = 4096 \to \mathrm{St}(4096, 2048)$).
 7. **`polydim-cla/gemma-2-2b-pmtp`**: Google Gemma 2 2B ($d_{\mathrm{in}} = 2304 \to \mathrm{St}(2304, 1024)$).
-8. **`polydim-cla/gemma-2-9b-pmtp`**: Google Gemma 2 9B ($d_{\mathrm{in}} = 3584 \to \mathrm{St}(3584, 2048)$).
+8. **`polydim-cla/gemma-2-9b-pmtp`**: Google Gemma 2 9B ($d_{\mathrm{in}} = 3584 \to d_{\mathrm{out}} = 2048$, $Q \in \mathrm{St}(2048, 3584)$, $\dim(\ker Q^T) \ge 1536$).
 
 *Additional evaluated models:* `polydim-cla/phi-4-mini-3.8b-pmtp` ($d=3072$), `polydim-cla/phi-4-14b-pmtp` ($d=5120$), and `polydim-cla/glm-4-9b-pmtp` ($d=4096$).
 
