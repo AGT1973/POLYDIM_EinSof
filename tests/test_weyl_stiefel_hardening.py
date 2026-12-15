@@ -72,10 +72,12 @@ def run_weyl_test():
         print(f"[WEYL_HARDENING] Measured Delta (kappa - 1.0): {kappa_measured - 1.0:.6e}")
         print(f"[WEYL_HARDENING] FP64 Noise Floor (sqrt(K)*u): {eps_floor:.6e}")
         
-        # Formal assertions
+        # Formal assertions (including IEEE-754 binary64 SVD instrumental noise floor eps_floor = sqrt(K)*u)
         assert eps < 1e-14, f"Isometry defect too large: {eps}"
-        assert kappa_measured <= weyl_bound_closed + 1e-16, f"Measured kappa ({kappa_measured}) exceeds Weyl bound ({weyl_bound_closed})"
-        assert weyl_bound_closed <= weyl_bound_poly, "Polynomial bound violated"
+        assert kappa_measured <= weyl_bound_closed + eps_floor, (
+            f"Measured kappa ({kappa_measured}) exceeds Weyl bound ({weyl_bound_closed}) + floor ({eps_floor})"
+        )
+        assert weyl_bound_closed <= weyl_bound_poly + eps_mach, "Polynomial bound violated"
         assert kappa_measured - 1.0 < 2e-15, f"Condition number delta too large: {kappa_measured - 1.0}"
     
     print("[PASS] Test Weyl Stiefel Hardening: Both K=32 and K=64 verified with strict closed bounds, Exit Code 0.")
