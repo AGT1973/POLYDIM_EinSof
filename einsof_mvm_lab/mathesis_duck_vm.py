@@ -87,6 +87,10 @@ class DuckVmRuntimeError(_StructuredDuckVmErrorMixin, RuntimeError):
     """Error de ejecución en tiempo real (límite de pasos, shape, rango o Stiefel)."""
 
 
+class DuckVmPreemptedError(DuckVmRuntimeError):
+    """Ejecución interrumpida atómicamente en vuelo por PMTP_PREEMPT_ABORT_BIT o freno físico."""
+
+
 @dataclass(frozen=True)
 class ExtractedDuckFeatures:
     numeric_leaves: Tuple[Tuple[str, float], ...]
@@ -360,6 +364,9 @@ class MathesisDuckVM:
         default_d: int = 64,
         default_k: int = 4,
         required_output_reg: Optional[str] = None,
+        control_bus: Optional[Any] = None,
+        control_slab_id: Optional[int] = None,
+        steer_callback: Optional[Any] = None,
     ) -> Tuple[Dict[str, np.ndarray], DuckVmReceipt]:
         t0 = time.perf_counter()
         _validate_bounds_dk(default_d, default_k, ctx="eval_mth(defaults)")
@@ -451,6 +458,38 @@ class MathesisDuckVM:
         first_halt_line = min(halt_lines) if halt_lines else None
 
         for node in ops:
+            if control_bus is not None and control_slab_id is not None:
+                preempt_sig, steer_sig, destroy_sig = control_bus.poll_control_signals(control_slab_id)
+                if preempt_sig or destroy_sig:
+                    raise DuckVmPreemptedError(
+                        f"Execution preempted mid-flight before step {executed + 1} ({node.value})",
+                        code="PREEMPT_ABORT",
+                        line=node.line,
+                        opcode=str(node.value).upper(),
+                    )
+                if steer_sig:
+                    control_bus.clear_control_signals(control_slab_id, clear_preempt=False, clear_steer=True)
+                    if steer_callback is not None:
+                        steer_updates = steer_callback(executed, {rk: rv.copy() for rk, rv in regs.items()})
+                        if isinstance(steer_updates, dict):
+                            for sk, sv in steer_updates.items():
+                                s_key = self._reg_key(sk)
+                                target_d = regs[s_key].shape[0] if s_key in regs else default_d
+                                target_k = regs[s_key].shape[1] if s_key in regs else default_k
+                                s_mat, s_def = duck_coerce_to_stiefel(
+                                    sv, dim_d=target_d, rank_k=target_k, seed_salt=f"{self.session_salt}:steer:{executed}:{s_key}"
+                                )
+                                if not math.isfinite(s_def) or s_def > 1e-12:
+                                    raise DuckVmRuntimeError(
+                                        f"Mid-flight steer Stiefel defect exceeded 1e-12: {s_def:.3e}",
+                                        code="STEER_STIEFEL_DEFECT",
+                                        line=node.line,
+                                        opcode="STEER_DELTA",
+                                    )
+                                regs[s_key] = s_mat.copy()
+                                max_defect = max(max_defect, s_def)
+                                if len(trace) < MAX_TRACE_ENTRIES:
+                                    trace.append({"step": executed, "op": "STEER_DELTA", "dest": s_key, "d": target_d, "k": target_k, "defect": s_def})
             if first_halt_line is not None and node.line > first_halt_line:
                 halt_reached = True
                 break

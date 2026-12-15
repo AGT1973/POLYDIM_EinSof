@@ -844,7 +844,7 @@ class PmtpShmBus:
                 current_active = hdr.active_slot
                 target_slot = 1 - current_active
 
-                target_readers = (hdr.state_and_readers >> 32) & 0x7FFFFFFF if target_slot == 1 else (hdr.state_and_readers & 0xFFFFFFFF)
+                target_readers = (hdr.state_and_readers >> 32) & 0x1FFFFFFF if target_slot == 1 else (hdr.state_and_readers & 0xFFFFFFFF)
                 if target_readers > 0:
                     need_wait = True
                 else:
@@ -945,9 +945,9 @@ class PmtpShmBus:
         shm = self.slabs[slab_id]["shm"]
         with self._slab_guard(slab_id):
             hdr = self.read_header(slab_id)
-            destroying = hdr.state_and_readers & (1 << 63)
+            control_bits = hdr.state_and_readers & ((1 << 63) | (1 << 62) | (1 << 61))
             r0 = hdr.state_and_readers & 0xFFFFFFFF
-            r1 = (hdr.state_and_readers >> 32) & 0x7FFFFFFF
+            r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
 
             if slot == 0:
                 if r0 == 0:
@@ -960,11 +960,45 @@ class PmtpShmBus:
                     return
                 r1 -= 1
 
-            new_sr = destroying | (r1 << 32) | r0
+            new_sr = control_bits | (r1 << 32) | r0
             shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", new_sr)
             if slab_id in self.slabs:
                 self.slabs[slab_id]["last_activity_at"] = time.monotonic()
                 self.slabs[slab_id]["last_activity_ns"] = time.time_ns()
+
+    def signal_preempt_abort(self, slab_id: int) -> None:
+        """Activa atómicamente PMTP_PREEMPT_ABORT_BIT (bit 61) en state_and_readers sin invalidar MAC64."""
+        shm = self.slabs[slab_id]["shm"]
+        with self._slab_guard(slab_id):
+            sr = struct.unpack_from("<Q", shm.buf, self.STATE_AND_READERS_OFFSET)[0]
+            struct.pack_into("<Q", shm.buf, self.STATE_AND_READERS_OFFSET, sr | (1 << 61))
+
+    def signal_steer_delta(self, slab_id: int) -> None:
+        """Activa atómicamente PMTP_STEER_DELTA_BIT (bit 62) en state_and_readers sin invalidar MAC64."""
+        shm = self.slabs[slab_id]["shm"]
+        with self._slab_guard(slab_id):
+            sr = struct.unpack_from("<Q", shm.buf, self.STATE_AND_READERS_OFFSET)[0]
+            struct.pack_into("<Q", shm.buf, self.STATE_AND_READERS_OFFSET, sr | (1 << 62))
+
+    def clear_control_signals(self, slab_id: int, clear_preempt: bool = True, clear_steer: bool = True) -> None:
+        """Limpia selectivamente PMTP_PREEMPT_ABORT_BIT y/o PMTP_STEER_DELTA_BIT preservando leases activos."""
+        mask = 0
+        if clear_preempt:
+            mask |= (1 << 61)
+        if clear_steer:
+            mask |= (1 << 62)
+        if mask == 0:
+            return
+        shm = self.slabs[slab_id]["shm"]
+        with self._slab_guard(slab_id):
+            sr = struct.unpack_from("<Q", shm.buf, self.STATE_AND_READERS_OFFSET)[0]
+            struct.pack_into("<Q", shm.buf, self.STATE_AND_READERS_OFFSET, sr & (~mask & 0xFFFFFFFFFFFFFFFF))
+
+    def poll_control_signals(self, slab_id: int) -> Tuple[bool, bool, bool]:
+        """Lectura O(1) lock-free (<1 us) de (preempt_abort, steer_delta, destroying) desde L1/SHM."""
+        shm = self.slabs[slab_id]["shm"]
+        sr = struct.unpack_from("<Q", shm.buf, self.STATE_AND_READERS_OFFSET)[0]
+        return bool(sr & (1 << 61)), bool(sr & (1 << 62)), bool(sr & (1 << 63))
 
     def read_snapshot_private_verified(self, slab_id: int, verify_mac: bool = True) -> Tuple[np.ndarray, int]:
         """

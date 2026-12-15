@@ -45,8 +45,12 @@ class PmtpState(IntEnum):
     COMMITTED = 2
     READING = 3
 
+PMTP_PREEMPT_ABORT_BIT = 1 << 61
+PMTP_STEER_DELTA_BIT = 1 << 62
 PMTP_DESTROYING_BIT = 1 << 63
-PMTP_READERS_MASK = ~PMTP_DESTROYING_BIT
+PMTP_CONTROL_BITS_MASK = PMTP_DESTROYING_BIT | PMTP_PREEMPT_ABORT_BIT | PMTP_STEER_DELTA_BIT
+PMTP_SLOT1_READERS_MASK = 0x1FFFFFFF
+PMTP_READERS_MASK = ~PMTP_CONTROL_BITS_MASK
 
 # Formato cabecera compacta 64B del Bus SHM Python (PmtpShmBus double-buffered):
 # NOTE ABI BOUNDARY: PmtpShmBus Python usa PmtpCompactHeader (64B) para doble-buffer + leases;
@@ -267,6 +271,8 @@ class PmtpCompactHeader(NamedTuple):
             "retired_slot1": self.retired_slot1,
             "active_readers": self.state_and_readers & PMTP_READERS_MASK,
             "destroying": bool(self.state_and_readers & PMTP_DESTROYING_BIT),
+            "preempt_abort": bool(self.state_and_readers & PMTP_PREEMPT_ABORT_BIT),
+            "steer_delta": bool(self.state_and_readers & PMTP_STEER_DELTA_BIT),
         }
 
 
