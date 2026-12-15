@@ -72,6 +72,16 @@ from einsof_mvm_lab.mathesis_duck_vm import (
     duck_coerce_to_stiefel,
     extract_typed_features,
 )
+from pmtp.pmtp_aladin import AladinTelepathyClient
+from pmtp.pmtp_realtime_loop import (
+    ActionRiskClass,
+    SafetyCommitBlockedError,
+    SpeculativeSafetyGate,
+)
+from pmtp.pmtp_tangent_stream import (
+    StiefelTangentStreamDecoder,
+    StiefelTangentStreamEncoder,
+)
 
 MAX_INPUT_BYTES = 256 * 1024  # 256 KB fail-closed cap contra DoS
 MAX_JSON_NODES = 4096
@@ -81,8 +91,12 @@ MVM_EMBED_MODEL = os.environ.get("MVM_EMBED_MODEL", "nomic-embed-text:latest")
 
 _SESSION_SECRET = secrets.token_bytes(32)
 _SESSION_SHM_NONCE = secrets.token_hex(3)
+_SGTP_AUTH_KEY16 = hashlib.blake2s(_SESSION_SECRET, digest_size=16, person=b"mvm_sgtp").digest()
 _SWARM: Optional[EverydayMvmSwarm] = None
 _DUCK_VM: Optional[MathesisDuckVM] = None
+_SAFETY_GATE: Optional[SpeculativeSafetyGate] = None
+_SGTP_ENCODER: Optional[StiefelTangentStreamEncoder] = None
+_SGTP_DECODER: Optional[StiefelTangentStreamDecoder] = None
 _SLAB_METADATA: "OrderedDict[int, Dict[str, Any]]" = OrderedDict()
 _SEMANTIC_CENTROID_CACHE: Dict[str, np.ndarray] = {}
 
@@ -93,6 +107,49 @@ def _get_swarm() -> EverydayMvmSwarm:
         # macOS POSIX shm_open caps total name length at 31 bytes (leading '/' + prefix + 14B suffix)
         _SWARM = EverydayMvmSwarm(shm_prefix=f"mvm_{_SESSION_SHM_NONCE}")
     return _SWARM
+
+
+def _get_safety_gate() -> SpeculativeSafetyGate:
+    global _SAFETY_GATE
+    if _SAFETY_GATE is None:
+        _SAFETY_GATE = SpeculativeSafetyGate(admissibility_gate=_get_swarm().gate)
+    return _SAFETY_GATE
+
+
+def _get_sgtp_pair() -> Tuple[StiefelTangentStreamEncoder, StiefelTangentStreamDecoder]:
+    global _SGTP_ENCODER, _SGTP_DECODER
+    if _SGTP_ENCODER is None or _SGTP_DECODER is None:
+        _SGTP_ENCODER = StiefelTangentStreamEncoder(auth_key16=_SGTP_AUTH_KEY16)
+        _SGTP_DECODER = StiefelTangentStreamDecoder(auth_key16=_SGTP_AUTH_KEY16)
+    return _SGTP_ENCODER, _SGTP_DECODER
+
+
+def _read_slab_tensor(swarm: EverydayMvmSwarm, slab_id: int, slab_token: Optional[str]) -> Tuple[np.ndarray, Dict[str, Any]]:
+    """Lee un slab verificado por capability token desde PmtpShmBus (fail-closed)."""
+    if slab_id not in swarm.bus.slabs or slab_id not in _SLAB_METADATA:
+        raise KeyError(f"SLAB_ID {slab_id} not registered on PmtpShmBus")
+    meta = _SLAB_METADATA[slab_id]
+    if not _verify_slab_token(slab_id, slab_token, meta):
+        raise PermissionError("Invalid slab_token capability for requested SLAB_ID")
+    slot, _gen = swarm.bus.acquire_reader_lease(slab_id=slab_id)
+    try:
+        info = swarm.bus.slabs[slab_id]
+        shm = info["shm"]
+        offset = 64 + (slot * info["payload_bytes"])
+        view = np.ndarray(shape=(info["num_elements"],), dtype=np.float64, buffer=shm.buf, offset=offset)
+        arr = view.copy().reshape(meta["shape"])
+    finally:
+        swarm.bus.release_reader_lease(slab_id=slab_id, slot=slot)
+    return arr, meta
+
+
+def _parse_risk_class(risk_raw: Any) -> Optional[ActionRiskClass]:
+    if not risk_raw:
+        return None
+    key = str(risk_raw).strip().upper()
+    if key not in ActionRiskClass.__members__:
+        raise ValueError(f"Unknown risk_class '{risk_raw}'; expected one of {list(ActionRiskClass.__members__)}")
+    return ActionRiskClass[key]
 
 
 def _get_duck_vm() -> MathesisDuckVM:
@@ -704,20 +761,10 @@ def tool_mvm_relay_slab(args: dict) -> dict:
     swarm = _get_swarm()
     if mvm_id not in swarm.specs:
         return {"status": "ERROR", "exit_code": 1, "error": f"Unknown mvm_id '{mvm_id}'"}
-    if slab_in not in swarm.bus.slabs or slab_in not in _SLAB_METADATA:
-        return {"status": "ERROR", "exit_code": 1, "error": f"SLAB_ID {slab_in} not registered on PmtpShmBus"}
-    meta = _SLAB_METADATA[slab_in]
-    if not _verify_slab_token(slab_in, slab_token, meta):
-        return {"status": "ERROR", "exit_code": 1, "error": "Invalid slab_token capability for requested SLAB_ID"}
-    slot, _gen = swarm.bus.acquire_reader_lease(slab_id=slab_in)
     try:
-        info = swarm.bus.slabs[slab_in]
-        shm = info["shm"]
-        offset = 64 + (slot * info["payload_bytes"])
-        view = np.ndarray(shape=(info["num_elements"],), dtype=np.float64, buffer=shm.buf, offset=offset)
-        arr = view.copy().reshape(meta["shape"])
-    finally:
-        swarm.bus.release_reader_lease(slab_id=slab_in, slot=slot)
+        arr, meta = _read_slab_tensor(swarm, slab_in, slab_token)
+    except (KeyError, PermissionError) as exc:
+        return {"status": "ERROR", "exit_code": 1, "error": str(exc)}
     return _execute_mvm_pipeline(
         arr,
         mvm_id=mvm_id,
@@ -726,6 +773,104 @@ def tool_mvm_relay_slab(args: dict) -> dict:
         routed_by="slab_relay",
         input_sha256=meta.get("input_sha256") or "",
     )
+
+
+def tool_mvm_sgtp_safety_relay(args: dict) -> dict:
+    """
+    Evalúa SpeculativeSafetyGate (Gates 1-3 + riesgo), codifica paquete diferencial
+    tangente SGTP sin deriva en St(k, D) y opcionalmente despacha el puntero SLAB_ID
+    autenticado vía BLAKE2s al nodo ALADIN:9999 (Ghost Protocol: 0 tokens de tensor).
+    """
+    slab_in = int(args.get("slab_id_in", -1))
+    slab_token = args.get("slab_token")
+    action_name = str(args.get("action_name", "mvm_slab_relay"))
+    human_approved = bool(args.get("human_approved", False))
+    use_sgtp = bool(args.get("use_sgtp", True))
+    force_keyframe = bool(args.get("force_keyframe", False))
+    aladin_relay = bool(args.get("aladin_relay", False))
+    aladin_host = args.get("aladin_host")
+    aladin_port = int(args.get("aladin_port", 9999))
+    alignment_mode = str(args.get("alignment_mode", "grassmann_quotient"))
+
+    swarm = _get_swarm()
+    try:
+        explicit_risk = _parse_risk_class(args.get("explicit_risk"))
+        arr, meta = _read_slab_tensor(swarm, slab_in, slab_token)
+    except (KeyError, PermissionError, ValueError) as exc:
+        return {"status": "ERROR", "exit_code": 1, "error": str(exc)}
+
+    gate = _get_safety_gate()
+    ticket = gate.submit_speculative(
+        action_name=action_name,
+        state_tensor=arr,
+        reference_subspace=arr,
+        explicit_risk=explicit_risk,
+        alignment_mode=alignment_mode,
+    )
+    try:
+        verdict = gate.await_commit(ticket, human_approved=human_approved)
+    except SafetyCommitBlockedError as exc:
+        return {
+            "status": "BLOCKED",
+            "exit_code": 1,
+            "slab_id": slab_in,
+            "action_name": action_name,
+            "error": str(exc),
+        }
+
+    result: Dict[str, Any] = {
+        "status": "OK",
+        "exit_code": 0,
+        "slab_id": slab_in,
+        "mvm_id": meta.get("mvm_id"),
+        "action_name": verdict.action_name,
+        "risk_class": verdict.risk_class.name,
+        "requires_human_approval": verdict.requires_human_approval,
+        "stiefel_defect": verdict.admissibility.stiefel_defect,
+        "grassmann_distance": round(float(verdict.admissibility.grassmann_distance), 6),
+        "inter_mvm_tokens": 0,
+    }
+
+    decoded_frame = None
+    sgtp_packet = None
+    if use_sgtp:
+        enc, dec = _get_sgtp_pair()
+        sgtp_packet = enc.encode(arr, force_keyframe=force_keyframe)
+        decoded_frame = dec.decode(sgtp_packet)
+        result["sgtp"] = {
+            "seq": decoded_frame.seq,
+            "frame_kind": decoded_frame.frame_kind,
+            "wire_nbytes": decoded_frame.wire_nbytes,
+            "dense_nbytes": decoded_frame.dense_nbytes,
+            "compression_ratio": round(float(decoded_frame.compression_ratio), 4),
+            "stiefel_defect": decoded_frame.stiefel_defect,
+            "packet_sha256_16": hashlib.sha256(sgtp_packet).hexdigest()[:16],
+        }
+
+    if aladin_relay:
+        client = AladinTelepathyClient(host=aladin_host, port=aladin_port)
+        if use_sgtp and decoded_frame is not None:
+            sent = client.send_sgtp_ptr(
+                slab_id=slab_in,
+                frame=decoded_frame,
+                sgtp_packet=sgtp_packet,
+                extra_meta={"action": action_name[:48], "risk": verdict.risk_class.name},
+            )
+        else:
+            sent, _ = client.send_gated_slab_ptr(
+                slab_id=slab_in,
+                action_name=action_name,
+                state_tensor=arr,
+                reference_subspace=arr,
+                safety_gate=gate,
+                explicit_risk=explicit_risk,
+                human_approved=human_approved,
+                alignment_mode=alignment_mode,
+            )
+        result["aladin_sent"] = bool(sent)
+        result["aladin_endpoint"] = f"{client.host}:{client.port}"
+
+    return result
 
 
 def tool_mvm_list_specs(args: dict) -> dict:
@@ -812,6 +957,27 @@ MCP_TOOLS = [
         }
     },
     {
+        "name": "mvm_sgtp_safety_relay",
+        "description": "Evalúa SpeculativeSafetyGate (Gates 1-3 + riesgo), codifica el tensor St(k,D) vía transporte diferencial tangente SGTP sin deriva y opcionalmente despacha SLAB_ID+telemetría a ALADIN:9999.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slab_id_in": {"type": "integer"},
+                "slab_token": {"type": "string"},
+                "action_name": {"type": "string", "default": "mvm_slab_relay"},
+                "explicit_risk": {"type": "string", "enum": list(ActionRiskClass.__members__.keys())},
+                "human_approved": {"type": "boolean", "default": False},
+                "use_sgtp": {"type": "boolean", "default": True},
+                "force_keyframe": {"type": "boolean", "default": False},
+                "aladin_relay": {"type": "boolean", "default": False},
+                "aladin_host": {"type": "string"},
+                "aladin_port": {"type": "integer", "default": 9999},
+                "alignment_mode": {"type": "string", "default": "grassmann_quotient"}
+            },
+            "required": ["slab_id_in", "slab_token"]
+        }
+    },
+    {
         "name": "mvm_list_specs",
         "description": "Lista el registro canónico único de los 10 MVMs cotidianos (MVM-01..MVM-10).",
         "inputSchema": {"type": "object", "properties": {}}
@@ -855,6 +1021,7 @@ def handle_request(req: dict) -> None:
                 "mvm_ingest_json": tool_mvm_ingest_json,
                 "mvm_duck_eval_mth": tool_mvm_duck_eval_mth,
                 "mvm_relay_slab": tool_mvm_relay_slab,
+                "mvm_sgtp_safety_relay": tool_mvm_sgtp_safety_relay,
                 "mvm_list_specs": tool_mvm_list_specs,
             }
             if name not in dispatch:
@@ -890,6 +1057,8 @@ def main() -> None:
                 sys.stderr.write(f"[MVM-MCP-STDERR] JSON-RPC error: {e}\n")
                 sys.stderr.flush()
     finally:
+        if _SAFETY_GATE is not None:
+            _SAFETY_GATE.close()
         if _SWARM is not None:
             _SWARM.close()
 

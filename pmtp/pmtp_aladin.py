@@ -22,7 +22,14 @@ import struct
 import threading
 import time
 from collections import deque
-from typing import Optional, Union
+from typing import Any, Optional, Union
+
+from .pmtp_realtime_loop import (
+    ActionRiskClass,
+    SafetyEvaluationResult,
+    SpeculativeSafetyGate,
+)
+from .pmtp_tangent_stream import DecodedTangentFrame
 
 log = logging.getLogger(__name__)
 
@@ -275,6 +282,97 @@ class AladinTelepathyClient:
         except Exception as e:
             log.warning("recv_slab_ptr unexpected error: %s", e)
             return None
+
+    # ------------------------------------------------------------------
+    # send_sgtp_ptr — enviar puntero SLAB_ID + telemetría diferencial SGTP
+    # ------------------------------------------------------------------
+    def send_sgtp_ptr(
+        self,
+        slab_id: int,
+        frame: Optional[DecodedTangentFrame] = None,
+        sgtp_packet: Optional[bytes] = None,
+        extra_meta: Optional[dict] = None,
+    ) -> bool:
+        """
+        Envía por el canal autenticado ALADIN un puntero SLAB_ID acompañado de
+        telemetría compacta SGTP (sin serializar tensores en 1D, <=512B JSON).
+        """
+        meta: dict[str, Any] = {"proto": "SGTP"}
+        if frame is not None:
+            meta.update({
+                "seq": int(frame.seq),
+                "kind": str(frame.frame_kind),
+                "defect": float(frame.stiefel_defect),
+                "wire_b": int(frame.wire_nbytes),
+                "dense_b": int(frame.dense_nbytes),
+                "ratio": round(float(frame.compression_ratio), 4),
+            })
+        if sgtp_packet is not None:
+            if not sgtp_packet:
+                raise ValueError("sgtp_packet no puede ser vacío")
+            meta["sgtp_sha256_16"] = hashlib.sha256(sgtp_packet).hexdigest()[:16]
+            meta.setdefault("wire_b", len(sgtp_packet))
+        if extra_meta:
+            for k, v in extra_meta.items():
+                if k in GHOST_FORBIDDEN_KEYS:
+                    raise ValueError(f"Ghost Protocol violation: clave '{k}' prohibida")
+                meta[k] = v
+        return self.send_slab_ptr(slab_id, meta)
+
+    # ------------------------------------------------------------------
+    # send_gated_slab_ptr — compuerta especulativa paralela antes de dispatch
+    # ------------------------------------------------------------------
+    def send_gated_slab_ptr(
+        self,
+        slab_id: int,
+        action_name: str,
+        state_tensor: Any,
+        reference_subspace: Optional[Any] = None,
+        safety_gate: Optional[SpeculativeSafetyGate] = None,
+        explicit_risk: Optional[ActionRiskClass] = None,
+        human_approved: bool = False,
+        alignment_mode: str = "grassmann_quotient",
+        timeout_s: float = 5.0,
+        extra_meta: Optional[dict] = None,
+    ) -> tuple[bool, SafetyEvaluationResult]:
+        """
+        Evalúa Gates 1-3 + riesgo vía SpeculativeSafetyGate antes de emitir el
+        puntero SLAB_ID al nodo ALADIN. Propaga SafetyCommitBlockedError (fail-closed)
+        si la acción es bloqueada o requiere aprobación humana explícita.
+        """
+        owns_gate = safety_gate is None
+        gate = safety_gate if safety_gate is not None else SpeculativeSafetyGate()
+        try:
+            ticket = gate.submit_speculative(
+                action_name=action_name,
+                state_tensor=state_tensor,
+                reference_subspace=reference_subspace,
+                explicit_risk=explicit_risk,
+                alignment_mode=alignment_mode,
+            )
+            verdict = gate.await_commit(
+                ticket,
+                human_approved=human_approved,
+                timeout_s=timeout_s,
+            )
+        finally:
+            if owns_gate:
+                gate.close()
+
+        meta: dict[str, Any] = {
+            "proto": "GATED_SLAB",
+            "action": str(action_name)[:48],
+            "risk": verdict.risk_class.name,
+            "defect": float(verdict.admissibility.stiefel_defect),
+            "g_dist": round(float(verdict.admissibility.grassmann_distance), 6),
+        }
+        if extra_meta:
+            for k, v in extra_meta.items():
+                if k in GHOST_FORBIDDEN_KEYS:
+                    raise ValueError(f"Ghost Protocol violation: clave '{k}' prohibida")
+                meta[k] = v
+        sent = self.send_slab_ptr(slab_id, meta)
+        return sent, verdict
 
 
 def _recv_exact(sock: socket.socket, n: int, timeout: float) -> Optional[bytes]:

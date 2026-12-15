@@ -53,6 +53,21 @@ if TYPE_CHECKING:
         load_numpy_safe,
     )
     from .pmtp_aladin import AladinTelepathyClient
+    from .pmtp_tangent_stream import (
+        TangentStreamError,
+        DecodedTangentFrame,
+        StiefelTangentStreamEncoder,
+        StiefelTangentStreamDecoder,
+    )
+    from .pmtp_realtime_loop import (
+        ActionRiskClass,
+        SafetyCommitBlockedError,
+        SafetyEvaluationResult,
+        SpeculativeTicket,
+        SpeculativeSafetyGate,
+        LocalPhysicalBrakeMonitor,
+        LocalDeltaScreenTileStream,
+    )
     from .pmtp_residual_splice import (
         ResidualStreamSpliceHook,
         StiefelImpedanceProjector,
@@ -169,6 +184,17 @@ _LAZY_EXPORTS: Dict[str, Tuple[str, str]] = {
     "compute_orthogonality_defect": (".symplectic_minkowski", "compute_orthogonality_defect"),
     "compute_symplectic_defect": (".symplectic_minkowski", "compute_symplectic_defect"),
     "unitary_symplectic_stiefel_evaluation": (".symplectic_minkowski", "unitary_symplectic_stiefel_evaluation"),
+    "TangentStreamError": (".pmtp_tangent_stream", "TangentStreamError"),
+    "DecodedTangentFrame": (".pmtp_tangent_stream", "DecodedTangentFrame"),
+    "StiefelTangentStreamEncoder": (".pmtp_tangent_stream", "StiefelTangentStreamEncoder"),
+    "StiefelTangentStreamDecoder": (".pmtp_tangent_stream", "StiefelTangentStreamDecoder"),
+    "ActionRiskClass": (".pmtp_realtime_loop", "ActionRiskClass"),
+    "SafetyCommitBlockedError": (".pmtp_realtime_loop", "SafetyCommitBlockedError"),
+    "SafetyEvaluationResult": (".pmtp_realtime_loop", "SafetyEvaluationResult"),
+    "SpeculativeTicket": (".pmtp_realtime_loop", "SpeculativeTicket"),
+    "SpeculativeSafetyGate": (".pmtp_realtime_loop", "SpeculativeSafetyGate"),
+    "LocalPhysicalBrakeMonitor": (".pmtp_realtime_loop", "LocalPhysicalBrakeMonitor"),
+    "LocalDeltaScreenTileStream": (".pmtp_realtime_loop", "LocalDeltaScreenTileStream"),
 }
 
 
@@ -230,6 +256,17 @@ __all__ = [
     "build_safe_hf_load_kwargs",
     "load_numpy_safe",
     "AladinTelepathyClient",
+    "TangentStreamError",
+    "DecodedTangentFrame",
+    "StiefelTangentStreamEncoder",
+    "StiefelTangentStreamDecoder",
+    "ActionRiskClass",
+    "SafetyCommitBlockedError",
+    "SafetyEvaluationResult",
+    "SpeculativeTicket",
+    "SpeculativeSafetyGate",
+    "LocalPhysicalBrakeMonitor",
+    "LocalDeltaScreenTileStream",
     "ResidualStreamSpliceHook",
     "StiefelImpedanceProjector",
     "AttentionSummaryPooling",
