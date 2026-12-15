@@ -105,7 +105,7 @@ class TestMultiprocessShmHardening(unittest.TestCase):
                 w_proc.kill()
                 w_proc.wait()
 
-    @unittest.skipUnless(os.name == "posix", "POSIX /dev/shm SIGKILL orphan reap test")
+    @unittest.skipUnless(os.name == "posix" and os.path.isdir("/dev/shm"), "POSIX /dev/shm SIGKILL orphan reap test")
     def test_sigkill_orphan_slab_reaped_on_posix(self):
         prefix = f"kill_{os.getpid()}"
         key = "pmtp_kill_reap_key"

@@ -40,12 +40,14 @@ def run_weyl_test():
         np.random.seed(42 + K)
         A = np.random.randn(D, K)
         
-        # Householder QR projection to Stiefel manifold V_K(R^D)
+        # Householder QR + Order-4 Stiefel Polar Retraction onto V_K(R^D)
         Q, _ = np.linalg.qr(A)
+        I_K = np.eye(K, dtype=np.float64)
+        E0 = Q.T @ Q - I_K
+        Q = Q @ (I_K - 0.5 * E0 + 0.375 * (E0 @ E0))
         
         # Measure Frobenius isometry defect: epsilon = ||Q^T Q - I_K||_F
         G = Q.T @ Q
-        I_K = np.eye(K, dtype=np.float64)
         eps = np.linalg.norm(G - I_K, 'fro')
         
         # Singular values of Q

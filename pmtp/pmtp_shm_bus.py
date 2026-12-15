@@ -151,23 +151,9 @@ class _MemfdShmAdapter:
         return self.fd
 
 
-class _SlotLeaseBuffer:
-    """PEP 688 read-only shared-memory slice owner pinning the PMTP lease and SHM handle for DLPack consumers."""
-
-    def __init__(self, shm: Any, offset: int, nbytes: int, on_release) -> None:
-        self._shm = shm
-        self._offset = offset
-        self._nbytes = nbytes
-        self._finalizer = weakref.finalize(self, on_release)
-
-    def __buffer__(self, flags: int) -> memoryview:
-        buf = self._shm.buf
-        if buf is None:
-            raise BufferError("PMTP fail-closed: underlying SharedMemory buffer is closed")
-        return buf[self._offset : self._offset + self._nbytes].toreadonly()
-
-    def __release_buffer__(self, view: memoryview) -> None:
-        view.release()
+class _PinnedDlpackView(np.ndarray):
+    """Universal (Python 3.10–3.15+) read-only ndarray view pinning the PMTP SHM lease for DLPack consumers without PEP 688."""
+    pass
 
 
 class PmtpLeasedArray(np.ndarray):
@@ -323,12 +309,25 @@ class PmtpLeasedArray(np.ndarray):
                             except Exception:
                                 pass
 
-                owner = _SlotLeaseBuffer(shm, slot_offset, payload_bytes, _release_dlpack_pin)
+                buf = shm.buf
+                if buf is None:
+                    _release_dlpack_pin()
+                    raise BufferError("PMTP fail-closed: underlying SharedMemory buffer is closed")
+                ro_mv = buf[slot_offset : slot_offset + payload_bytes].toreadonly()
+                pinned_view = np.frombuffer(ro_mv, dtype=self.dtype).reshape(self.shape).view(_PinnedDlpackView)
+                pinned_view.flags.writeable = False
+                pinned_view._shm_keepalive = shm
+                fin = weakref.finalize(pinned_view, _release_dlpack_pin)
                 try:
-                    pinned_view = np.frombuffer(owner, dtype=self.dtype).reshape(self.shape)
-                    return pinned_view.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy)
+                    return np.ndarray.__dlpack__(
+                        pinned_view,
+                        stream=stream,
+                        max_version=max_version,
+                        dl_device=dl_device,
+                        copy=copy,
+                    )
                 except Exception:
-                    owner._finalizer.detach()
+                    fin.detach()
                     _release_dlpack_pin()
                     raise
 
