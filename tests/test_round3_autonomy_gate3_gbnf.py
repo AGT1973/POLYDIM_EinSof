@@ -23,16 +23,19 @@ class TestRound3AutonomyGate3Gbnf(unittest.TestCase):
         rng = np.random.default_rng(7)
         U, _, _, _ = PmtpStiefelAdapter.polar_safe_v2(rng.standard_normal((32, 3)))
 
-        # Degenerate repeated singular values in anchor_operator -> REJECTED_GATE3_DEGENERATE_SPECTRUM
-        verdict_bad = gate.evaluate(U, reference=U, mode="basis_fixed", anchor_operator=U)
-        self.assertFalse(verdict_bad.admitted)
-        self.assertIn("REJECTED_GATE3_DEGENERATE_SPECTRUM", verdict_bad.reason)
+        # Strict singular-value separation (opt-in) rejects repeated singular values -> REJECTED_GATE3_DEGENERATE_SPECTRUM
+        ok_deg, _, reason_deg = gate.validate_anchor_spectrum(U, require_distinct_sv=True)
+        self.assertFalse(ok_deg)
+        self.assertIn("REJECTED_GATE3_DEGENERATE_SPECTRUM", reason_deg)
 
-        # Ill-conditioned operator (cond = 1e8 > 1e6) -> rejected
+        # Ill-conditioned operator (cond = 1e8 > 1e6) -> rejected in both validate_anchor_spectrum and evaluate
         ill = U * np.array([1.0, 0.5, 1e-8])[None, :]
         ok_ill, _, reason_ill = gate.validate_anchor_spectrum(ill, require_distinct_sv=True)
         self.assertFalse(ok_ill)
         self.assertIn("REJECTED_GATE3_DEGENERATE_SPECTRUM", reason_ill)
+        verdict_bad = gate.evaluate(U, reference=U, mode="basis_fixed", anchor_operator=ill)
+        self.assertFalse(verdict_bad.admitted)
+        self.assertIn("REJECTED_GATE3_DEGENERATE_SPECTRUM", verdict_bad.reason)
 
         # Well-conditioned separated operator -> accepted
         good_op = U * np.array([1.0, 1.3, 1.6])[None, :]
