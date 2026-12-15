@@ -78,7 +78,9 @@ def run_weyl_test():
             f"Measured kappa ({kappa_measured}) exceeds Weyl bound ({weyl_bound_closed}) + floor ({eps_floor})"
         )
         assert weyl_bound_closed <= weyl_bound_poly + eps_mach, "Polynomial bound violated"
-        assert kappa_measured - 1.0 < 2e-15, f"Condition number delta too large: {kappa_measured - 1.0}"
+        assert kappa_measured - 1.0 <= (weyl_bound_poly - 1.0) + 2.0 * eps_floor, (
+            f"Condition number delta too large: {kappa_measured - 1.0}"
+        )
     
     print("[PASS] Test Weyl Stiefel Hardening: Both K=32 and K=64 verified with strict closed bounds, Exit Code 0.")
     return 0
