@@ -78,3 +78,40 @@ def test_mthc_batch_jsonl_mode(tmp_path: Path):
     assert summary["failed"] == 0
     for r in summary["results"]:
         assert Path(r["output"]).exists()
+
+
+def test_all_repo_mth_programs_compile(tmp_path: Path):
+    mth_files = sorted(SUITE_ROOT.rglob("*.mth"))
+    assert len(mth_files) >= 19
+    manifest = tmp_path / "all_repo_mth.jsonl"
+    out_dir = tmp_path / "all_repo_bins"
+    jobs = [
+        {"name": f"mth_{idx:02d}_{p.stem}", "input": str(p)}
+        for idx, p in enumerate(mth_files)
+    ]
+    manifest.write_text("\n".join(json.dumps(j) for j in jobs), encoding="utf-8")
+    target = "win64" if sys.platform == "win32" else "elf64"
+    res = subprocess.run(
+        [
+            sys.executable,
+            str(MTHC_PATH),
+            "--batch",
+            str(manifest),
+            "--batch-out",
+            str(out_dir),
+            "-t",
+            target,
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert res.returncode == 0, res.stderr or res.stdout
+    summary = json.loads(res.stdout)
+    assert summary["total"] == len(mth_files)
+    assert summary["succeeded"] == len(mth_files)
+    assert summary["failed"] == 0
+    for r in summary["results"]:
+        assert r["opcodes"] > 0, f"Empty AST in {r}"
+        assert Path(r["output"]).exists()

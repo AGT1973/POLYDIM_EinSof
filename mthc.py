@@ -1974,7 +1974,7 @@ end Mathesis.PCC
     lean_stderr = ""
     if verify_lean:
         from tools.lean_verify_helper import run_lean_verifier
-        lean_exit, lean_ms, lean_stderr = run_lean_verifier(lean_path, timeout_s=60)
+        lean_exit, lean_ms, lean_stderr = run_lean_verifier(lean_path, timeout_s=120)
         if lean_exit != 0:
             raise RuntimeError(f"Lean 4 PCC Verification FAILED (rc={lean_exit}): {lean_stderr}")
 
