@@ -75,13 +75,22 @@ pub unsafe extern "C" fn pmtp_siphash24_u64(
     sipround(&mut v0, &mut v1, &mut v2, &mut v3);
     v0 ^= b;
     v2 ^= 0xff;
-    for _ in range(0, 4) {
+    for _ in 0..4 {
         sipround(&mut v0, &mut v1, &mut v2, &mut v3);
     }
     (v0 ^ v1) ^ (v2 ^ v3)
 }
 
-#[inline]
-fn range(start: usize, end: usize) -> std::ops::Range<usize> {
-    start..end
+#[no_mangle]
+pub unsafe extern "C" fn pmtp_siphash24_u64_checked(
+    key_ptr: *const u8,
+    data_ptr: *const u8,
+    data_len: usize,
+    out_tag: *mut u64,
+) -> i32 {
+    if key_ptr.is_null() || out_tag.is_null() || (data_ptr.is_null() && data_len > 0) {
+        return -1;
+    }
+    *out_tag = pmtp_siphash24_u64(key_ptr, data_ptr, data_len);
+    0
 }

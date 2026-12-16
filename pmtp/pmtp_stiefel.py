@@ -62,10 +62,19 @@ class PmtpStiefelAdapter:
         kappa_fatal: float = 1e8
     ) -> Tuple[np.ndarray, float, float, str]:
         """
-        Contrato PolarSafe V2 (T-MP18, MP-49):
-        Invariante a escala global con detección explícita NaN/Inf/rank-deficient,
-        Newton-Schulz Orden 5 para matrices bien condicionadas (kappa <= min(kappa_max, 10))
-        y QDWH (QR-based Dynamically Weighted Halley, Nakatsukasa-Bai-Gygi 2010) hasta kappa_fatal.
+        Contrato PolarSafe V2 (T-MP18, MP-49): Retracción polar estable en St(D, r).
+
+        Why:
+            Escala globalmente por `max_abs` contra underflow/overflow IEEE-754, aplica Newton-Schulz
+            orden 5 para matrices bien condicionadas (`kappa <= min(kappa_max, 10)`) y QDWH
+            (Nakatsukasa-Bai-Gygi 2010) hasta `kappa_fatal`, con respaldo SVD polar explícito.
+            Estabilidad *backward* probada bajo los supuestos de QDWH para `kappa(X)` acotado;
+            no implica invariancia de error *forward* para `kappa(X) >= 1e12` ni preservación geodésica.
+        Bound:
+            Rechaza `NaN`/`Inf`/`D < r`/rango deficiente (`REJECTED_*`); admite con defecto
+            `||Q^T Q - I_r||_max <= max(tol, 1e-13)` (tipicamente `<= 1e-15` en FP64 acotado).
+        Silicon Witness:
+            `hello_polydim.py`, `tests/test_kvmark_and_numeric_remediation.py`, `benchmarks/benchmark_ipc_neutral.py`.
         """
         X_arr = np.asarray(X, dtype=np.float64)
         if X_arr.ndim != 2 or X_arr.shape[0] == 0 or X_arr.shape[1] == 0:

@@ -39,7 +39,20 @@ class AdmissibilityVerdict:
 
 
 class PmtpAdmissibilityGate:
-    """Compuerta de Admisibilidad en 3 Niveles para relevos MVM / PMTP."""
+    """
+    Compuerta de Admisibilidad en 3 Niveles para relevos MVM / PMTP.
+
+    Why:
+        Separa la validez sintáctica/finita (Gate 1) y la ortonormalidad en St(k, D) (Gate 2)
+        del alineamiento semántico bajo ambigüedad de gauge O(k) (Gate 3: `basis_fixed` vs
+        `grassmann_quotient`), impidiendo que rotaciones arbitrarias o anclas mal condicionadas
+        pasen silenciosamente como equivalentes semánticos.
+    Bound:
+        `stiefel_tol = 1e-12`, `grassmann_tol = 1e-6`, `basis_cosine_min = 0.99`, `max_cond = 1e6`;
+        rechaza `NaN`/`Inf`/rango deficiente en modo fail-closed.
+    Silicon Witness:
+        `tests/test_admissibility_gate.py` (Win64 & ALADIN Linux).
+    """
 
     def __init__(
         self,
@@ -86,9 +99,16 @@ class PmtpAdmissibilityGate:
     @staticmethod
     def canonical_gauge_fix(U: np.ndarray) -> np.ndarray:
         """
-        Fijación canónica determinista de gauge sobre St(D, k):
-        garantiza signo positivo en la primera componente dominante de cada columna
-        para eliminar ambigüedad antipodal (+u vs -u).
+        Fijación canónica determinista de gauge sobre St(D, k).
+
+        Why:
+            Fija signo positivo en la primera componente dominante (`argmax |U[:, j]|`) de cada
+            columna, eliminando la ambigüedad antipodal (+u vs -u) en representaciones unitarias.
+        Bound:
+            Rechaza tensores vacíos, >2D o no finitos (`ValueError`); preserva `U^T U` intacto
+            ya que `D = diag(+/-1)` conmuta con la métrica euclídea (`D^T D = I`).
+        Silicon Witness:
+            `tests/test_admissibility_gate.py`.
         """
         U_arr = np.asarray(U, dtype=np.float64).copy()
         if U_arr.ndim == 1:

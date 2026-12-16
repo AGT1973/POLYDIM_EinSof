@@ -192,14 +192,37 @@ class PmtpStiefelAdapter:
 
     def project_to_spherical(self, h: np.ndarray) -> Tuple[np.ndarray, float]:
         """
-        Proyección con descomposición Dirección-Amplitud (u, rho) (T-MP16).
-        Regularización suave C^inf para eliminar barreras de gradiente y discontinuidad en el origen (SOTA Red Team).
+        Proyección Dirección-Amplitud `(u, rho)` sobre S^(r-1) con regularización suave C^inf (T-MP16).
+
+        Why:
+            Pre-escala `z_raw = h @ W` por `max_abs = max(|z_raw|)` mediante división directa (`z_raw / max_abs`)
+            y suma compensada `math.fsum`, evitando overflow intermedio de `np.linalg.norm(z_raw)` cuando
+            `||z_raw||_2` excede el rango FP64 o contiene valores no finitos (`NaN`/`Inf`).
+        Bound:
+            Rechaza `h` o `z_raw` no finitos (`ValueError`, fail-closed); para `||z_raw||_2` representable,
+            garantiza `| ||u||_2 - 1.0 | <= 1e-15` fuera del entorno regularizado `eps_smooth = 1e-12`.
+        Silicon Witness:
+            `tests/test_redteam_council_20261216.py::test_legacy_project_to_spherical_fail_closed`
+            y `tests/test_kvmark_and_numeric_remediation.py`.
         """
-        z_raw = np.dot(h, self.W)
-        rho = float(np.linalg.norm(z_raw))
+        h_arr = np.asarray(h, dtype=np.float64)
+        if h_arr.size == 0 or not bool(np.all(np.isfinite(h_arr))):
+            raise ValueError("Non-finite or empty activation rejected in project_to_spherical (fail-closed)")
+        z_raw = np.dot(h_arr, self.W)
+        if not bool(np.all(np.isfinite(z_raw))):
+            raise ValueError("Non-finite projection output rejected in project_to_spherical (fail-closed)")
+        max_abs = float(np.max(np.abs(z_raw)))
         eps_smooth = 1e-12
-        rho_smooth = math.sqrt(rho * rho + eps_smooth * eps_smooth)
-        u = z_raw / rho_smooth
+        if max_abs == 0.0:
+            return np.zeros_like(z_raw, dtype=np.float64), 0.0
+        scaled = z_raw / max_abs
+        norm_scaled = math.sqrt(max(0.0, math.fsum((scaled * scaled).tolist())))
+        rho = max_abs * norm_scaled
+        if not math.isfinite(rho):
+            u = scaled / norm_scaled
+            return u, rho
+        rho_smooth = math.hypot(rho, eps_smooth)
+        u = (scaled / norm_scaled) * (rho / rho_smooth)
         return u, rho
 
     def inject_stiefel_residual(

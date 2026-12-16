@@ -1,0 +1,320 @@
+\documentclass[journal,twocolumn]{IEEEtran}
+
+\PassOptionsToPackage{hyphens}{url}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[breaklinks=true,colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+\def\UrlBreaks{\do\/\do-\do\_\do.}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}{Definition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\begin{document}
+
+\title{POLYDIM-EinsofOS (V2027): Continuous Stiefel Manifold IPC, Overflow-Safe Compensated Transport, and Three-Level Admissibility Gating}
+
+\author{Ariel~Garc\'ia~Traba%
+\thanks{A. Garc\'ia Traba is an independent researcher affiliated with the POLYDIM-EinsofOS Research Initiative (ORCID: 0009-0001-2787-6067; e-mail: polydim.einsof@gmail.com, polydim.cla@gmail.com). Canonical repository: \url{https://github.com/AGT1973/POLYDIM_EinSof}. Prior screened companion preprint: Research Square DOI \url{https://doi.org/10.21203/rs.3.rs-12089030/v1}; OSF DOI \url{https://doi.org/10.17605/OSF.IO/ZA3S7}.}}
+
+\markboth{POLYDIM-EinsofOS Technical Manuscript,~V2027}%
+{Garc\'ia Traba: Continuous Stiefel Manifold IPC and Admissibility Gating}
+
+\maketitle
+
+\begin{abstract}
+Multi-agent artificial intelligence architectures routinely exchange dense continuous representations ($\mathbf{h} \in \mathbb{R}^D$, $D \ge 1024$) by projecting them onto discrete token sequences $\Sigma^L$, transmitting serialized text over network sockets, and re-embedding them at the receiver. Under curved-manifold rate-distortion bounds and discrete quantization constraints, lossy discretization induces high transmission overhead and quantization phase loss. Conversely, naive ``latent-tensor'' bridges frequently fail under adversarial numerical inputs, $O(k)$ orthogonal gauge ambiguity, missing integrity authentication, or cross-language binary layout mismatches.
+
+This paper introduces \textbf{POLYDIM-EinsofOS V2027}, a unified geometric and systems architecture that replaces intermediate discrete serialization with authenticated shared-memory tensor transport (\textbf{PMTP}, \emph{Phantom Memory Transfer Protocol}) and bandwidth-adaptive manifold carriers (\textbf{Helena Carrier}), governed by a \textbf{Three-Level Admissibility Gate} and an \textbf{overflow-safe pre-scaled FP64 unit retraction}. We establish strict formal and empirical boundaries: (i) pre-scaled Shewchuk \texttt{fsum} unit normalization eliminates intermediate \texttt{DBL\_MAX} overflow ($1 \le q \le D$) while explicitly noting mixed-scale subnormal underflow and final division rounding limits; (ii) QR-based Dynamically Weighted Halley (QDWH) polar retraction provides backward stability and measured machine-precision orthogonality ($\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_\infty = 8.88 \times 10^{-16}$ on $\mathrm{St}(8, 1024)$ and $\mathrm{St}(16, 4096)$) for bounded condition numbers rather than unconditional forward invariance at $\kappa \ge 10^{12}$; (iii) SipHash-2-4 MAC-64 is paired with fail-closed null-pointer guards and monotonic \texttt{(sequence, epoch\_nonce)} anti-replay verification; and (iv) neutral local benchmarks ($D \in \{1024, 4096, 16384\}$, 200 trials) measure $272.85\ \mu\text{s}$ median intra-process SHM+MAC ($34.9\times$ vs.\ JSON/TCP) and $509.05\ \mu\text{s}$ cross-process OS IPC+MAC latency ($18.7\times$ vs.\ JSON/TCP) at $D=4096$ versus $9{,}535.70\ \mu\text{s}$ for JSON/TCP loopback ($9.2\times$--$35.2\times$ cross-process speedup across dimensions).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Stiefel manifold, zero-copy shared memory IPC, IEEE-754 compensated summation, QDWH polar retraction, Shannon rate-distortion, admissibility gating, SipHash-2-4, anti-replay, KV-cache compression, quantum error mitigation, medical imaging embeddings, satellite remote sensing embeddings, robotics state estimation, bioinformatics latent spaces, edge sensor networks.
+\end{IEEEkeywords}
+
+\section{Introduction and Intuitive Walkthrough}
+Modern neural foundation models compute inside high-dimensional continuous Euclidean and Riemannian spaces~\cite{absil2008,boumal2023,bayones2026}. Yet when specialized sub-agents cooperate, standard orchestration frameworks force the sender to decode continuous activations into 1D natural-language tokens, serialize JSON over sockets, and force the receiver to re-tokenize and re-embed the message. Natural language is indispensable at the \emph{human boundary} (prompts, explanations, and verifiable audit trails), whereas using it as an internal machine-to-machine bus discards geometric structure and incurs serialization latency.
+
+\subsection{End-to-End Walkthrough (\texttt{PASS} vs.\ \texttt{REJECT -> Safe Fallback})}
+Consider an \texttt{[Illustrative]} two-stage distributed pipeline where Agent~A extracts a latent frame $\mathbf{X} \in \mathbb{R}^{D \times k}$ ($D=4096, k=16$) and hands it off to Agent~B:
+\begin{enumerate}
+    \item \textbf{Path 1 --- Admissible Nominal Relay (\texttt{PASS}, \texttt{[Measured]}):}
+    Agent~A checks finiteness and projects $\mathbf{X}$ onto $\mathrm{St}(k, D) = \{\mathbf{W} \in \mathbb{R}^{D \times k} : \mathbf{W}^\top \mathbf{W} = \mathbf{I}_k\}$ using pre-scaled QDWH polar retraction~\cite{nakatsukasa2010}, attaining $\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_\infty \le 8.88 \times 10^{-16}$ on $\mathrm{St}(8, 1024)$ and $\mathrm{St}(16, 4096)$. Gate~1 verifies syntactic validity and finite FP64 bounds; Gate~2 verifies Stiefel orthogonality; Gate~3 verifies alignment either against a fixed Procrustes basis (\texttt{basis\_fixed}) or modulo right $O(k)$ rotation on the Grassmann quotient $\mathrm{Gr}(k, D) = \mathrm{St}(k, D)/O(k)$ (\texttt{grassmann\_quotient})~\cite{garcia2026admissibility}. On the same host, Agent~A writes the tensor into a 64-byte aligned shared-memory slab signed with SipHash-2-4 MAC-64~\cite{aumasson2012} and a monotonic \texttt{(sequence, epoch\_nonce)} header ($509.05\ \mu\text{s}$ median cross-process latency at $D=4096$). Across text-only APIs, Agent~A encodes unit directions via \textbf{Helena Carrier} (4-bit PRO-KV / ScaleShift or lossless RGBA PNG).
+    \item \textbf{Path 2 --- Hostile or Corrupted Input (\texttt{REJECT -> Safe Fallback}, \texttt{[Measured]}):}
+    If $\mathbf{X}$ contains \texttt{NaN}/\texttt{Inf}, collapses to zero ($\max |x_i| \le 10^{-300}$), exhibits ill-conditioning ($\kappa(\mathbf{X}) > \kappa_{\text{fatal}}$), fails MAC-64 verification, or repeats a stale \texttt{(sequence, epoch\_nonce)}, the boundary fails closed before downstream inference and falls back to explicit control-plane error recovery.
+\end{enumerate}
+
+\section{Context and Related Work}
+POLYDIM-EinsofOS V2027 sits at the intersection of four multipolar research threads across the Americas, Europe, and the Asia-Pacific region:
+\begin{enumerate}
+    \item \textbf{Continuous Latent Reasoning and Token Compression:} Hao et al.\ (Coconut, Meta FAIR)~\cite{hao2024coconut} showed that feeding continuous hidden states directly back into transformer inputs enables multi-path reasoning without language decoding. Complementary APAC and European studies analyzed latent tool interfaces (Liu et al.~\cite{liu2026tools}), representation collapse~\cite{alavi2026collapse}, radial excess control~\cite{hao2026radial}, and linear probing for early latent stopping~\cite{ju2026lite}. POLYDIM focuses on inter-process and cross-model transport integrity.
+    \item \textbf{Riemannian Optimization and Stiefel Manifolds:} Foundational optimization frameworks on $\mathrm{St}(k, D)$ and $\mathrm{Gr}(k, D)$ were established by Edelman et al.~\cite{edelman1998}, Absil et al.~\cite{absil2008}, and Boumal~\cite{boumal2023}, with decentralized online Riemannian regret bounds analyzed by Hu et al.~\cite{hu2026decentralized}. Parameter-efficient adaptations include StelLA~\cite{li2024stella}, ProLand~\cite{zhou2026proland}, and Cayley parameterizations by Mac\'ias-Virg\'os et al.~\cite{macias2018cayley}. Because closed-form Stiefel geodesics are unavailable in general~\cite{wang2026geodesics}, POLYDIM uses iterative polar retraction via Newton--Schulz and QDWH~\cite{nakatsukasa2010} with IEEE-754 scaling and compensated summation~\cite{neumaier1974,kulisch2013}.
+    \item \textbf{KV-Cache and Activation Quantization:} Pre-RoPE channel-mean offset removal (PRO-KV, Mohamed et al.~\cite{mohamed2026prokv}) and positional carrier decomposition (CarrierKV, Luo et al.~\cite{luo2026carrierkv}), together with micro-block affine scaling (ScaleShift, An et al.~\cite{an2026scaleshift}), mitigate DC-bias and attention-sink outlier collapse in 4-bit representations, evaluated alongside standard attention foundations~\cite{vaswani2017}.
+    \item \textbf{High-Throughput Serving and Zero-Copy IPC:} Disaggregated serving architectures such as Mooncake~\cite{qin2024mooncake}, zero-copy DLPack capsules~\cite{dlpack2024}, and SipHash-2-4~\cite{aumasson2012} inform PMTP's memory layout. Our prior work~\cite{garcia2026admissibility} introduced Three-Level Admissibility Gating; V2027 adds overflow-free unit retraction, fail-closed FFI null-pointer guards, explicit cross-ABI versioning, anti-replay epoch tracking, and an AST-enforced silicon-validation docstring contract.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Prior-Art Architectural Comparison}
+\label{tab:prior_art}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+System / Method & Transport Medium & Geometric Constraint & Overflow / \texttt{NaN} Guard & Integrity \& Anti-Replay & Gauge Resolution \\
+\midrule
+Standard Agents (JSON/REST) & Discrete tokens $\Sigma^L$ & None ($\mathbb{R}^D$ collapsed) & Runtime-dependent & TLS / transport only & N/A \\
+Coconut~\cite{hao2024coconut} / Single-Process Loops & Intra-process GPU tensor & Unconstrained or $L_2$ & Standard FP16/BF16 & None (single trust domain) & N/A \\
+Naive \texttt{SharedMemory} + \texttt{pickle} & Host SHM / buffer copy & None & None & None & Unchecked \\
+\textbf{POLYDIM-EinsofOS V2027} & Zero-copy SHM (\texttt{DLPack}) + Helena & $\mathrm{St}(k, D)$ (\texttt{QDWH}/\texttt{QR}) + $\mathrm{Gr}(k, D)$ & Pre-scaled \texttt{fsum} / fail-closed & SipHash-2-4 + \texttt{rc=-1} + \texttt{(seq, epoch)} & \texttt{basis\_fixed} / \texttt{grassmann}~\cite{garcia2026admissibility} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Theoretical Foundations, Worked Examples, and Formal Proofs}
+
+\subsection{Information-Theoretic and Geometric Bottlenecks}
+Let $\mathcal{M} \subset \mathbb{R}^{D \times k}$ be a compact connected smooth ($C^3$) Riemannian submanifold of intrinsic dimension $d = \dim(\mathcal{M}) \ll Dk$, equipped with induced metric $g_{\mathcal{M}}$, Riemannian volume measure $\operatorname{vol}_{\mathcal{M}}$, injectivity radius $\operatorname{inj}(\mathcal{M}) > 0$, and positive Federer reach $\tau_{\mathcal{M}} = \operatorname{reach}(\mathcal{M}) > 0$~\cite{federer1959,boissonnat2019}. Let $\mu_{\mathcal{M}}$ be an absolutely continuous source probability measure with bounded density $f = d\mu_{\mathcal{M}}/d\operatorname{vol}_{\mathcal{M}} \le f_{\max} < \infty$ (excluding atomic/Dirac measures) and finite intrinsic differential entropy $h(\mu_{\mathcal{M}}) \in \mathbb{R}$. Let $Q: \mathcal{M} \to \Sigma^L$ map $X \sim \mu_{\mathcal{M}}$ to a discrete string of length $L$ over finite alphabet $\Sigma$, and let $\hat{X}: \Sigma^L \to \mathcal{M}$ be an on-manifold decoder satisfying $\mathbb{E}[d_{\mathcal{M}}(X, \hat{X}(Q(X)))^2]^{1/2} \le \epsilon$, where $a\epsilon < \operatorname{inj}(\mathcal{M})$ for a fixed $a > 1$.
+
+\begin{theorem}[Curved-Manifold Rate-Distortion Lower Bound]
+\label{thm:rd}
+Under the hypotheses above, let $\kappa_{\min} = \inf_{p \in \mathcal{M}} \operatorname{Scal}_{\mathcal{M}}(p)$ denote the minimum intrinsic scalar curvature of $\mathcal{M}$ (with $|\operatorname{Scal}_{\mathcal{M}}(p)| \le 2d(d-1)\tau_{\mathcal{M}}^{-2}$ via Gauss's equation). Then for small $\epsilon$ with $a\epsilon < \operatorname{inj}(\mathcal{M})$, the token length $L$ satisfies:
+\begin{equation}
+L \;\ge\; \frac{d \log_2\!\left(\frac{1}{a\epsilon}\right) + \log_2\!\left(\frac{1 - a^{-2}}{f_{\max}\,\omega_d}\right) + \frac{\kappa_{\min}\, a^2 \epsilon^2}{6(d+2)\ln 2} - \mathcal{O}(\epsilon^4)}{\log_2 |\Sigma|},
+\end{equation}
+where $\omega_d = \pi^{d/2}/\Gamma(d/2+1)$ is the Euclidean unit $d$-ball volume and the $\mathcal{O}(\epsilon^4)$ remainder is uniform over compact $\mathcal{M}$.
+\end{theorem}
+
+\begin{proof}
+First, because $Q(X) \in \Sigma^L$, the quantized codebook has at most $M \le |\Sigma|^L$ distinct on-manifold reconstructions $\{y_1, \dots, y_M\} \subset \mathcal{M}$ (and by Shannon's Data Processing Inequality~\cite{cover2006}, $I(X; \hat{X}) \le H(Q(X)) \le L \log_2 |\Sigma|$). Second, applying Markov's inequality to $\mathbb{E}[d_{\mathcal{M}}(X, \hat{X})^2] \le \epsilon^2$ yields $\mathbb{P}[d_{\mathcal{M}}(X, \hat{X}) \le a\epsilon] \ge 1 - a^{-2}$. Hence $\bigcup_{j=1}^M B_{a\epsilon}^{\mathcal{M}}(y_j)$ covers at least $1 - a^{-2}$ of $\mu_{\mathcal{M}}$-mass:
+\begin{equation}
+1 - a^{-2} \;\le\; \sum_{j=1}^M \mu_{\mathcal{M}}\!\left(B_{a\epsilon}^{\mathcal{M}}(y_j)\right) \;\le\; |\Sigma|^L \, f_{\max} \sup_{p \in \mathcal{M}} \operatorname{Vol}_{\mathcal{M}}\!\left(B_{a\epsilon}^{\mathcal{M}}(p)\right).
+\end{equation}
+Third, the Federer reach bound $\|\mathrm{II}_p(u, v)\| \le \tau_{\mathcal{M}}^{-1}\|u\|\|v\|$~\cite{federer1959,boissonnat2019} implies via Gauss's equation that $\sec(\mathcal{M}) \in [-2\tau_{\mathcal{M}}^{-2}, \tau_{\mathcal{M}}^{-2}]$ and $|\operatorname{Scal}_{\mathcal{M}}(p)| \le 2d(d-1)\tau_{\mathcal{M}}^{-2}$. By Gray's intrinsic geodesic-ball volume expansion~\cite{gray1974} and volume comparison~\cite{aamari2019} for $r = a\epsilon < \operatorname{inj}(\mathcal{M})$:
+\begin{equation}
+\operatorname{Vol}_{\mathcal{M}}\!\left(B_{a\epsilon}^{\mathcal{M}}(p)\right) \;=\; \omega_d (a\epsilon)^d \left(1 - \frac{\operatorname{Scal}_{\mathcal{M}}(p)}{6(d+2)}(a\epsilon)^2 + \mathcal{O}(\epsilon^4)\right).
+\end{equation}
+Substituting $\operatorname{Scal}_{\mathcal{M}}(p) \ge \kappa_{\min}$, taking base-2 logarithms, and expanding $-\ln(1 - u) = u + \mathcal{O}(u^2)$ completes the proof.
+\end{proof}
+
+\begin{theorem}[Local Holonomy Loss and Regular-Crossing Jump Defect on $\mathrm{St}(k, D)$]
+\label{thm:holonomy}
+Let $\pi: SO(D) \to \mathrm{St}(k, D) \cong SO(D)/SO(D-k)$ ($1 \le k < D$) be the canonical principal $SO(D-k)$-bundle with connection 1-form $\omega$ and curvature 2-form $\Omega = d\omega + \omega \wedge \omega$, inducing parallel transport in a smooth local gauge on $\mathrm{St}(k, D)$. Let $Q: \mathrm{St}(k, D) \to \{\mathbf{c}_1, \dots, \mathbf{c}_M\} \subset \mathrm{St}(k, D)$ be a Voronoi codebook with open cell interiors $\operatorname{int}(\mathcal{V}_i)$ and diameter $\delta_{\mathrm{Vor}}$. Then:
+\begin{enumerate}
+    \item For any small positively oriented coordinate square $\gamma_h \subset \operatorname{int}(\mathcal{V}_i)$ of side $h$ based at $p \in \operatorname{int}(\mathcal{V}_i)$ spanned by horizontal vectors $u, v \in T_p\mathrm{St}(k, D)$ with $\Omega_p(u, v) \neq 0$, $dQ \equiv 0$ on $\operatorname{int}(\mathcal{V}_i)$ forces trivial quantized transport ($\mathbf{I}$), incurring local geometric phase error $\|\mathrm{Hol}(\gamma_h) - \mathbf{I}\|_F = h^2 \|\Omega_p(u, v)\|_F + \mathcal{O}(h^3)$.
+    \item Along any piecewise-smooth curve $\gamma$ experiencing $N$ isolated transverse crossings of regular codimension-1 Voronoi facets (away from ties of order $\ge 3$ and tangential segments) with nonsingular overlaps $\mathbf{c}_i^\top \mathbf{c}_j$, $Q(\gamma)$ incurs discrete jump discontinuities $\|\mathbf{c}_i - \mathbf{c}_j\|_F \le 2\delta_{\mathrm{Vor}}$ per crossing.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Within $\operatorname{int}(\mathcal{V}_i)$, $Q(\mathbf{X}) \equiv \mathbf{c}_i$ is constant, so $dQ = 0$ and the quantized path $Q(\gamma_h) = \{\mathbf{c}_i\}$ has trivial holonomy $\mathbf{I}$. By the non-Abelian Ambrose--Singer expansion in a smooth local trivialization around $p$, smooth parallel transport satisfies $\mathrm{Hol}(\gamma_h) = \exp\!\left(-h^2 \Omega_p(u, v) + \mathcal{O}(h^3)\right)$, giving $\|\mathrm{Hol}(\gamma_h) - \mathbf{I}\|_F = h^2 \|\Omega_p(u, v)\|_F + \mathcal{O}(h^3) > 0$. At each isolated transverse facet crossing $t_m$ between regular cells $\mathcal{V}_{i_m}$ and $\mathcal{V}_{j_m}$, one-sided limits yield jump $\|\mathbf{c}_{i_m} - \mathbf{c}_{j_m}\|_F \le 2\delta_{\mathrm{Vor}}$ while geodesic separation vanishes across $t_m$, yielding unbounded local Lipschitz ratio across the facet skeleton without claiming an unproved global area lower bound.
+\end{proof}
+
+\subsection{Overflow-Safe Compensated Unit Retraction and Counterexamples}
+When $\mathbf{x} \in \mathbb{R}^D$ has finite IEEE-754 FP64 coordinates whose Euclidean norm exceeds $\Omega_{\text{FP64}} \approx 1.7976931348623157 \times 10^{308}$ (\texttt{DBL\_MAX}), naive two-pass normalization fails:
+\begin{itemize}
+    \item \textbf{Worked Failure Example:} For $\mathbf{x} = [1.5 \times 10^{308}, 1.5 \times 10^{308}]^\top$, $m = \max_i |x_i| = 1.5 \times 10^{308}$, $\mathbf{s} = [1, 1]^\top$, and reconstructing $n_1 = m \sqrt{s_1^2 + s_2^2} \approx 2.121 \times 10^{308}$ overflows to \texttt{inf}, producing $[0, 0]^\top$ and \texttt{NaN} on polish normalization.
+    \item \textbf{Worked Recovery Example:} Computing $\mathbf{s} = \mathbf{x}/m = [1.0, 1.0]^\top$, accumulating $q = \operatorname{fsum}(s_i^2) = 2.0$ via Shewchuk exact summation~\cite{shewchuk1997}, and dividing $\mathbf{u} = \mathbf{s}/\sqrt{q} = [1/\sqrt{2}, 1/\sqrt{2}]^\top$ returns a finite unit vector with $\|\mathbf{u}\|_2 - 1 = 0$ within machine epsilon.
+    \item \textbf{Mixed-Scale Limitation Counterexample:} For $\mathbf{x} = [10^{308}, 10^{-30}]^\top$, scalar pre-scaling avoids overflow, yet $10^{-338}$ flushes to $0$ below the FP64 subnormal floor ($\approx 5 \times 10^{-324}$).
+\end{itemize}
+
+\begin{theorem}[Overflow-Free Pre-Scaled Unit Retraction on $S^{D-1}$]
+\label{thm:overflow}
+Let $\mathbf{x} \in \mathbb{R}^D$ be finite in FP64 with $1 \le D \le 2^{28}$ and $m = \max_{1 \le i \le D} |x_i| > 10^{-300}$. Define $s_i = \operatorname{fl}(x_i / m)$, $q = \operatorname{fsum}_{i=1}^D(s_i^2)$, and $\mathbf{u} = \operatorname{fl}(\mathbf{s} / \sqrt{q})$. Then no intermediate operation overflows FP64, $1 \le q \le D$, $q$ is computed to IEEE-754 exact rounded accuracy ($\le 1\text{ ulp}$), and $\mathbf{u}$ is finite (without claiming subnormal preservation under extreme mixed scales or zero final division rounding error).
+\end{theorem}
+
+\begin{proof}
+Since $|x_i| \le m$ for all $i$ and $|x_{i^*}| = m$ for at least one index $i^*$, IEEE-754 round-to-nearest division gives $|s_i| \le 1.0$ and $s_{i^*} = \pm 1.0$. Thus $s_i^2 \in [0.0, 1.0]$ and $s_{i^*}^2 = 1.0$. Under Shewchuk exact summation (\texttt{math.fsum}~\cite{shewchuk1997}), $1.0 \le q \le D \le 2^{28} \ll \Omega_{\text{FP64}}$, so $\sqrt{q} \in [1.0, \sqrt{D}]$ and $\operatorname{fl}(s_i / \sqrt{q}) \in [-1.0, 1.0]$ is guaranteed finite.
+\end{proof}
+
+\begin{theorem}[Backward Stability Boundary of Polar Retraction on $\mathrm{St}(k, D)$]
+\label{thm:qdwh}
+Let $\mathbf{X} \in \mathbb{R}^{D \times k}$ ($D \ge k$, full rank with $\sigma_k(\mathbf{X}) = \sigma_{\min}(\mathbf{X}) > 0$) be finite, scaled by $\max_{i,j}|X_{ij}|$, and retracted via QDWH~\cite{nakatsukasa2010}. Under Nakatsukasa--Bai--Gygi assumptions~\cite{nakatsukasa2010}, QDWH is backward stable with post-retraction orthogonality defect $\|\widehat{\mathbf{Q}}^\top \widehat{\mathbf{Q}} - \mathbf{I}_k\|_F = \mathcal{O}(\epsilon_{\text{mach}})$ for bounded $\kappa(\mathbf{X})$, while: (1) forward factor error grows as $\mathcal{O}(\kappa(\mathbf{X})\,\epsilon_{\text{mach}})$ and is not invariant as $\kappa \to 10^{12}$; and (2) polar retraction is first-order and does not conserve Riemannian geodesic distances along trajectories~\cite{absil2008,wang2026geodesics}.
+\end{theorem}
+
+\begin{proof}
+By Theorem~4.1 of Nakatsukasa et al.~\cite{nakatsukasa2010}, QDWH achieves backward stability below $\kappa \lesssim u^{-1/2}$ (with SVD fallback beyond $\kappa_{\text{fatal}}$). By first-order perturbation theory for the full-rank polar decomposition $\mathbf{X} = \mathbf{Q}^* \mathbf{H}$ with $\sigma_{\min}(\mathbf{H}) = \sigma_k(\mathbf{X}) > 0$~\cite[Thm.~8.10]{higham2008}, $\|\Delta\mathbf{Q}\|_F \le \frac{2}{\sigma_{\min}(\mathbf{X}) + \sigma_k(\mathbf{X})}\|\Delta\mathbf{X}\|_F = \mathcal{O}(\kappa(\mathbf{X})\,\epsilon_{\text{mach}})$. Moreover, $\mathcal{R}_{\mathbf{X}}(\boldsymbol{\xi}) = (\mathbf{X}+\boldsymbol{\xi})(\mathbf{I}_k + \boldsymbol{\xi}^\top\boldsymbol{\xi})^{-1/2}$ agrees with the geodesic only to first order at $\boldsymbol{\xi}=0$~\cite{absil2008,wang2026geodesics}.
+\end{proof}
+
+\subsection{Three-Level Admissibility, Cross-ABI Versioning, and Anti-Replay}
+\begin{theorem}[Soundness of Admissibility Gating and Monotonic Anti-Replay]
+\label{thm:gate}
+Let $\mathcal{G} = (\mathcal{G}_1, \mathcal{G}_2, \mathcal{G}_3)$ be the three-level admissibility gate~\cite{garcia2026admissibility} paired with SipHash-2-4 MAC-64~\cite{aumasson2012} and monotonic \texttt{(sequence, epoch\_nonce)} tracking:
+\begin{enumerate}
+    \item \textbf{Gauge Distinction ($\mathcal{G}_2 \not\Rightarrow \mathcal{G}_3$):} There exist $\mathbf{X}_1, \mathbf{X}_2 \in \mathrm{St}(k, D)$ passing $\mathcal{G}_1 \land \mathcal{G}_2$ whose basis cosine is $-1$ or $0$, which $\mathcal{G}_3$ distinguishes by mode: \texttt{basis\_fixed} rejects unaligned rotations while \texttt{grassmann\_quotient} evaluates $d_{\mathrm{Gr}}(\mathbf{X}_1, \mathbf{X}_2) = \frac{1}{\sqrt{2}}\|\mathbf{X}_1\mathbf{X}_1^\top - \mathbf{X}_2\mathbf{X}_2^\top\|_F$.
+    \item \textbf{Fail-Closed FFI and Replay Rejection:} Checking \texttt{key\_ptr.is\_null()} and returning explicit status \texttt{rc = -1} separates invalid calls from a valid zero 64-bit tag; maintaining a retired-epoch set $\mathcal{E}_{\mathrm{ret}}$ and requiring $s_{\mathrm{new}} > s_{\mathrm{prev}}$ rejects any replayed slab $(s, e)$ (provided sender restarts rotate \texttt{epoch\_nonce}).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Take $D=2, k=1$, $\mathbf{X}_1 = [1, 0]^\top$, $\mathbf{X}_2 = [0, 1]^\top$ (or $-\mathbf{X}_1$). Both satisfy $\mathbf{X}_i^\top\mathbf{X}_i = 1$, yet $\mathbf{X}_1^\top \mathbf{X}_2 = 0 < 0.99$ fails \texttt{basis\_fixed}, whereas $\mathbf{X}_1\mathbf{X}_1^\top = (-\mathbf{X}_1)(-\mathbf{X}_1)^\top$ gives $d_{\mathrm{Gr}} = 0$ under \texttt{grassmann\_quotient}. Separating the \texttt{int32} status return from the \texttt{uint64*} tag output ensures \texttt{0x0} is accepted only when \texttt{rc == 0}. For replay, if $e_2 = e_1$ then $s_2 > s_1$ rejects $s_1 \le s_1$; if the sender rotates to $e' \neq e_1$, inserting $e_1 \in \mathcal{E}_{\mathrm{ret}}$ rejects stale-epoch replays.
+\end{proof}
+
+\section{Architecture and Claim--Evidence Boundary Matrix}
+PMTP maintains two explicitly versioned 64-byte header ABIs (\texttt{pmtp\_compact\_64b} for Python \texttt{DLPack} double-buffered SHM and \texttt{atelier\_slab\_64b} for C++20/Rust native kernels) bridged with SipHash-2-4 MAC-64 and anti-replay verification. Helena Carrier maps unit directions across 1D boundaries via \texttt{FP64\_4BIT\_PROKV}~\cite{mohamed2026prokv}, \texttt{FP64\_4BIT\_SCALESHIFT}~\cite{an2026scaleshift}, \texttt{FP64\_1BIT\_SPINOR}, or lossless PNG/Zlib. Table~\ref{tab:claim_evidence} defines the strict boundary between verified code/hardware claims and non-claimed properties.
+
+\begin{table*}[t]
+\centering
+\caption{Claim--Evidence Boundary Matrix and Direct Repository Traceability}
+\label{tab:claim_evidence}
+\begin{tabular}{@{}p{3.0cm}p{4.3cm}p{4.5cm}p{4.6cm}@{}}
+\toprule
+Claim Domain & Verified in Code / Hardware & Explicit Non-Claim Boundary & Clickable Witness \\
+\midrule
+Overflow-Free Unit Retraction & Pre-scaled \texttt{fsum} recovers $[1/\sqrt{2}, 1/\sqrt{2}]$ on $[1.5\times 10^{308}, 1.5\times 10^{308}]$ & Does not prevent subnormal underflow on extreme mixed scales ($10^{308}$ vs $10^{-30}$) & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/polydim/transport/helena_carrier.py}, \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/tests/test_redteam_council_20261216.py} \\
+Stiefel Polar Retraction (\texttt{QDWH}) & Backward stability + $\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_k\|_\infty \le 8.88\times 10^{-16}$ on $\mathrm{St}(8,1024)$, $\mathrm{St}(16,4096)$ & Not forward-error invariant at $\kappa \ge 10^{12}$; not a geodesic exponential map & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/pmtp/pmtp_stiefel.py}, \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/benchmark_ipc_neutral_results.json} \\
+Authenticated SHM IPC & Measured \texttt{p50} at $D \in \{1024, 4096, 16384\}$ + checked FFI + anti-replay & \texttt{pmtp\_compact\_64b} and \texttt{atelier\_slab\_64b} are distinct versioned ABIs & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/pmtp/pmtp_types.py}, \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/benchmark_ipc_neutral.py} \\
+Formal Verification (\texttt{Lean 4}) & Combinatorial disjointness \& epoch invariants (\texttt{sorry}-free) & Does not prove C++20/Rust binary refinement or lock-free SHM interleavings & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/polydim/Core.lean}, \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/CLAIMS.md} \\
+Helena 4-bit (\texttt{PRO-KV}/\texttt{ScaleShift}) & Cosine fidelity (\texttt{0.999864} / \texttt{0.997899}) vs uniform 4-bit on biased/outlier vectors & Vector cosine fidelity alone does not establish end-task LLM Pareto dominance & \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/tests/test_pmtp_aladin_sota_202612.py} \\
+IBM Quantum Hardware Checks & Calibration \& TREX/PSD readout-mitigation on Heron r2 & Quantum checks do not validate classical SHM IPC or prove classical speedup & \url{https://quantum.ibm.com/jobs/dbkj659ffo6c73bbkp3g}, \url{https://quantum.ibm.com/jobs/dbrpp6mjjaos73ajdgo0} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Reproducible Empirical Evaluation}
+All classical IPC and numerical experiments were executed on physical hardware (Windows 11 AMD64, Python 3.15.0, NumPy 2.5.4, Rust \texttt{rustc} native FFI, FP64) with 20 warmup iterations and 200 timed trials per IPC configuration (\url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/benchmark_ipc_neutral.py}; raw JSON \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/benchmark_ipc_neutral_results.json}).
+
+\begin{table*}[t]
+\centering
+\caption{Neutral Inter-Process Communication Benchmark (200 Timed Trials, Warmup = 20, FP64)}
+\label{tab:ipc}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Dimension $D$ (Bytes) & Transport Method & \texttt{p50} ($\mu\text{s}$) & \texttt{p95} ($\mu\text{s}$) & Effective R+W (GB/s) & Speedup vs.\ JSON/TCP \\
+\midrule
+1024 (8,192 B) & JSON over TCP Loopback & 2,556.85 & 3,076.63 & 0.0064 & $1.0\times$ \\
+1024 (8,192 B) & PMTP SHM + SipHash-2-4 (Intra-process) & 330.95 & 477.45 & 0.0495 & $7.7\times$ \\
+1024 (8,192 B) & PMTP SHM + MAC (Cross-process OS IPC) & 278.30 & 406.68 & 0.0589 & $9.2\times$ \\
+\midrule
+4096 (32,768 B) & JSON over TCP Loopback & 9,535.70 & 18,645.64 & 0.0069 & $1.0\times$ \\
+4096 (32,768 B) & Raw \texttt{SharedMemory} \texttt{memcpy} (Unauth.) & 15.00 & 36.43 & 4.3691 & $635.7\times$ \\
+4096 (32,768 B) & PMTP SHM + SipHash-2-4 (Intra-process) & 272.85 & 356.42 & 0.2402 & $34.9\times$ \\
+4096 (32,768 B) & PMTP SHM + MAC (Cross-process OS IPC) & 509.05 & 830.56 & 0.1287 & $18.7\times$ \\
+\midrule
+16384 (131,072 B) & JSON over TCP Loopback & 35,898.35 & 148,549.02 & 0.0073 & $1.0\times$ \\
+16384 (131,072 B) & PMTP SHM + SipHash-2-4 (Intra-process) & 634.30 & 879.10 & 0.4133 & $56.6\times$ \\
+16384 (131,072 B) & PMTP SHM + MAC (Cross-process OS IPC) & 1,020.25 & 1,370.51 & 0.2569 & $35.2\times$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Stiefel Retraction Ablation}
+Over 50 timed trials per manifold configuration:
+\begin{itemize}
+    \item \textbf{$\mathrm{St}(8, 1024)$:} Naive column-wise $L_2$ normalization (\texttt{p50 = 97.70 us}) yields $\|\mathbf{W}^\top\mathbf{W}-\mathbf{I}_8\|_\infty = 0.9999999945$ ($\|\cdot\|_F = 1.4273$). Reduced QR (\texttt{p50 = 318.80 us}) yields $8.88 \times 10^{-16}$ ($\|\cdot\|_F = 1.01 \times 10^{-15}$). PMTP \texttt{polar\_safe\_v2} (\texttt{p50 = 6,823.90 us}) achieves $\|\cdot\|_\infty = 8.88 \times 10^{-16}$ ($\|\cdot\|_F = 1.26 \times 10^{-15}$) with condition classification and non-finite rejection.
+    \item \textbf{$\mathrm{St}(16, 4096)$:} Column-wise $L_2$ (\texttt{p50 = 766.90 us}) fails orthogonality ($0.9999999946$, $\|\cdot\|_F = 1.4357$); reduced QR (\texttt{p50 = 5,210.60 us}) attains $8.88 \times 10^{-16}$ ($\|\cdot\|_F = 1.78 \times 10^{-15}$); PMTP \texttt{polar\_safe\_v2} (\texttt{p50 = 81,432.80 us}) attains $8.88 \times 10^{-16}$ ($\|\cdot\|_F = 1.73 \times 10^{-15}$).
+\end{itemize}
+
+\subsection{Helena Carrier Quantization and Decoupled Quantum Hardware Traces}
+In \url{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/tests/test_pmtp_aladin_sota_202612.py}, \texttt{PRO-KV}~\cite{mohamed2026prokv} improves biased vector cosine fidelity from \texttt{0.994028} to \texttt{0.999864} (\texttt{norm\_err = 0.00}); \texttt{ScaleShift}~\cite{an2026scaleshift} (16-element micro-blocks) raises outlier-heavy cosine fidelity from \texttt{0.775054} to \texttt{0.997899} (\texttt{norm\_err = 1.11e-16}), and the native Rust AVX2 DLL roundtrip achieves \texttt{0.998317} (\texttt{norm\_err = 0.00}, Python/Rust max diff \texttt{5.55e-17}). Separately, IBM Heron r2 QPU jobs (\texttt{ibm\_kingston}: \url{https://quantum.ibm.com/jobs/dbkj659ffo6c73bbkp3g}, \url{https://quantum.ibm.com/jobs/dbkiat1kdqps7392h4tg}, \url{https://quantum.ibm.com/jobs/dbtrmb9jbrss73a6tuf0}; \texttt{ibm\_marrakesh}: \url{https://quantum.ibm.com/jobs/dbr7tt8k09pc73augnp0}, \url{https://quantum.ibm.com/jobs/dbrpotnv5hds73di68sg}; \texttt{ibm\_fez}: \url{https://quantum.ibm.com/jobs/dbrgrm8k09pc73av0cug}, \url{https://quantum.ibm.com/jobs/dbrpp6mjjaos73ajdgo0}) evaluate Pauli-twirled TREX readout mitigation~\cite{vandenberg2022trex} and PSD projection strictly within the quantum domain.
+
+\section{Reproducibility, Limitations, and Future Work}
+All adapters use standard \texttt{SafeTensors} (\texttt{trust\_remote\_code=False}) and \texttt{GGUF} formats (\url{https://huggingface.co/Polydim-Einsof}; e.g.\ \texttt{ollama pull hf.co/Polydim-Einsof/einsof2-qwen2.5-1.5b-stiefel-gguf}). Open directions include: (1) multi-writer NUMA seqlock contention benchmarks and durable cross-restart \texttt{(sequence, epoch\_nonce)} persistence; (2) paired multi-seed LLM token-reduction vs.\ downstream task-accuracy curves across GSM8K/MATH/tool-use; and (3) extending Lean~4 proofs to full binary ABI refinement.
+
+\begin{thebibliography}{99}
+
+\bibitem{cover2006}
+T.~M. Cover and J.~A. Thomas, \emph{Elements of Information Theory}, 2nd~ed. Wiley-Interscience, 2006.
+
+\bibitem{federer1959}
+H.~Federer, ``Curvature measures,'' \emph{Trans. Amer. Math. Soc.}, vol.~93, no.~3, pp.~418--491, 1959.
+
+\bibitem{aamari2019}
+E.~Aamari and C.~Levrard, ``Nonasymptotic rates for manifold estimation and reach estimation,'' \emph{Annals of Statistics}, vol.~47, no.~4, pp.~1777--1804, 2019.
+
+\bibitem{nakatsukasa2010}
+Y.~Nakatsukasa, Z.~Bai, and F.~Gygi, ``Optimizing Halley's iteration for computing the matrix polar decomposition,'' \emph{SIAM J. Sci. Comput.}, vol.~32, no.~5, pp.~2700--2720, 2010.
+
+\bibitem{aumasson2012}
+J.-P. Aumasson and D.~J. Bernstein, ``SipHash: A fast short-input PRF,'' in \emph{INDOCRYPT 2012}, LNCS vol.~7668, pp.~489--508, 2012.
+
+\bibitem{absil2008}
+P.-A. Absil, R.~Mahony, and R.~Sepulchre, \emph{Optimization Algorithms on Matrix Manifolds}. Princeton University Press, 2008.
+
+\bibitem{boumal2023}
+N.~Boumal, \emph{An Introduction to Optimization on Smooth Manifolds}. Cambridge University Press, 2023.
+
+\bibitem{garcia2026admissibility}
+A.~Garc\'ia Traba, ``Three-Level Admissibility Gating in Distributed Micro-Vector Communication: Unifying St(k,D) Geometry, Gauge Resolution, and Zero-Copy Shared Memory,'' \emph{Research Square}, 2026, DOI: \texttt{10.21203/rs.3.rs-12089030/v1}.
+
+\bibitem{hao2024coconut}
+S.~Hao et al., ``Training Large Language Models to Reason in a Continuous Latent Space,'' \emph{arXiv:2412.06769}, 2024.
+
+\bibitem{liu2026tools}
+Y.~Liu et al., ``Tools Need Not Speak in Text: Latent Context Compression for Agents,'' \emph{arXiv:2611.06500}, 2026.
+
+\bibitem{alavi2026collapse}
+K.~Alavi, M.~Lange, and R.~Sifa, ``When Continuous Latent Reasoning Fails: A Controlled Study of Representation Collapse,'' \emph{arXiv:2612.06444v1}, 2026.
+
+\bibitem{hao2026radial}
+Y.~Hao et al., ``Wander, Don't Drift: Controlling Radial Excess in Latent Reasoning,'' \emph{arXiv:2612.10208v1}, 2026.
+
+\bibitem{ju2026lite}
+J.~Ju and M.~Lee, ``LiTe: A Linear Probe Is Enough to Stop Latent Reasoning,'' \emph{arXiv:2612.12575v1}, 2026.
+
+\bibitem{edelman1998}
+A.~Edelman, T.~A. Arias, and S.~T. Smith, ``The geometry of algorithms with orthogonality constraints,'' \emph{SIAM J. Matrix Anal. Appl.}, vol.~20, no.~2, pp.~303--353, 1998.
+
+\bibitem{li2024stella}
+C.~Li et al., ``Riemannian Optimization for LoRA on the Stiefel Manifold (StelLA),'' in \emph{Findings of ACL}, 2024.
+
+\bibitem{zhou2026proland}
+C.~Zhou et al., ``ProLand: A New Infeasible Manifold Optimization Method for LoRA Fine-Tuning,'' \emph{arXiv:2611.00236}, 2026.
+
+\bibitem{macias2018cayley}
+E.~Mac\'ias-Virg\'os, M.~J. Pereira-S\'aez, and D.~Tanr\'e, ``Cayley transform on Stiefel manifolds,'' \emph{J. Geometry and Physics}, vol.~123, pp.~53--60, 2018.
+
+\bibitem{wang2026geodesics}
+R.~T. Wang and L.-H. Lim, ``No closed-form formula for Stiefel geodesics,'' \emph{arXiv:2610.37568}, 2026.
+
+\bibitem{neumaier1974}
+A.~Neumaier, ``Rundungsfehleranalyse einiger Verfahren zur Summation endlicher Summen,'' \emph{ZAMM}, vol.~54, no.~1, pp.~39--51, 1974.
+
+\bibitem{kulisch2013}
+U.~Kulisch, \emph{Computer Arithmetic and Validity: Theory, Implementation, and Applications}. De Gruyter, 2013.
+
+\bibitem{mohamed2026prokv}
+R.~M.~W. Mohamed et al., ``Your KV Cache Quantizer Forgot to Subtract the Mean: Pre-RoPE Offset Removal with PRO-KV,'' \emph{arXiv:2612.19709v1}, 2026.
+
+\bibitem{luo2026carrierkv}
+J.~Luo et al., ``CarrierKV: An Edge LLM Accelerator with Positional Carrier Decomposition for Low-Bit KV Cache,'' \emph{arXiv:2611.26857}, 2026.
+
+\bibitem{an2026scaleshift}
+B.~An, D.~Son, and J.-J. Kim, ``ScaleShift: Shifting Block Scales to Accelerate Decode Attention on NVFP4 KV Caches,'' \emph{arXiv:2612.20134v1}, 2026.
+
+\bibitem{vaswani2017}
+A.~Vaswani et al., ``Attention Is All You Need,'' in \emph{NeurIPS}, 2017.
+
+\bibitem{qin2024mooncake}
+R.~Qin et al., ``Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving,'' \emph{arXiv:2407.00079}, 2024.
+
+\bibitem{dlpack2024}
+DLPack Contributors, ``DLPack: Open In-Memory Tensor Structure,'' \texttt{dmlc/dlpack}, 2024.
+
+\bibitem{boissonnat2019}
+C.~Boissonnat, A.~Lieutier, and M.~Wintraecken, ``The reach, metric distortion, geodesic convexity and the variation of tangent spaces,'' \emph{J. Appl. Comput. Topology}, vol.~3, pp.~29--58, 2019.
+
+\bibitem{gray1974}
+A.~Gray, ``The volume of a small geodesic ball of a Riemannian manifold,'' \emph{Michigan Math. J.}, vol.~20, no.~4, pp.~329--344, 1974.
+
+\bibitem{shewchuk1997}
+J.~R. Shewchuk, ``Adaptive precision floating-point arithmetic and fast robust geometric predicates,'' \emph{Discrete Comput. Geom.}, vol.~18, pp.~305--363, 1997.
+
+\bibitem{higham2008}
+N.~J. Higham, \emph{Functions of Matrices: Theory and Computation}. SIAM, 2008.
+
+\bibitem{vandenberg2022trex}
+E.~van den Berg, Z.~K. Minev, and K.~Temme, ``Model-free readout-error mitigation for quantum expectation values (TREX),'' \emph{Phys. Rev. A}, vol.~105, 032620, 2022.
+
+\bibitem{bayones2026}
+L.~Bayones, D.~Narain, and R.~Rossi-Pool, ``The geometry of cognition: from neural populations to neurotechnology,'' \emph{arXiv:2610.36541}, 2026.
+
+\bibitem{hu2026decentralized}
+R.~Hu, H.~Qiu, and W.~Xu, ``Nearly Optimal Regret for Decentralized Online Riemannian Optimization,'' \emph{arXiv:2612.16122v1}, 2026.
+
+\end{thebibliography}
+
+\end{document}

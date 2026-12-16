@@ -15,20 +15,35 @@ KERNEL_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "tools", "
 
 def _get_or_build_kernel(name_base, source_file, lang="cpp"):
     """
-    Retorna la ruta al binario ejecutable. Si no existe en plataformas POSIX,
-    intenta compilarlo in-situ (g++/clang++ o rustc).
+    Retorna la ruta al binario ejecutable validado en silicio.
+
+    Why:
+        Compilar in-situ dentro del repositorio falla con `PermissionError` en montajes
+        read-only o sin permiso de ejecución (`noexec`). Cuando el binario precompilado no
+        existe o no es ejecutable, compila en un subdirectorio temporal escribible con `0o755`.
+    Bound:
+        Retorna ejecutable `atelier_stiefel_cpp` / `atelier_stiefel_rs` con `Exit Code 0`
+        y defecto Stiefel `<= 1e-15` o ejecuta `pytest.skip` si falta compilador.
+    Silicon Witness:
+        `tests/test_atelier_silicon_kernels.py` (Win64 MSVC/rustc + GitHub CI Linux/macOS).
     """
+    import tempfile
+
     ext = ".exe" if sys.platform == "win32" else ""
     exe_name = f"{name_base}{ext}"
-    exe_path = os.path.join(KERNEL_DIR, exe_name)
+    repo_exe_path = os.path.join(KERNEL_DIR, exe_name)
 
-    if os.path.exists(exe_path):
-        return exe_path
+    if os.path.exists(repo_exe_path) and os.access(repo_exe_path, os.X_OK):
+        return repo_exe_path
 
-    # Intento de compilacion in-situ en Linux/macOS
+    # Intento de compilacion in-situ en directorio temporal escribible
     src_path = os.path.join(KERNEL_DIR, source_file)
     if not os.path.exists(src_path):
         pytest.skip(f"Codigo fuente {source_file} no encontrado.")
+
+    build_dir = os.path.join(tempfile.gettempdir(), "polydim_atelier_silicon_kernels")
+    os.makedirs(build_dir, exist_ok=True)
+    exe_path = os.path.join(build_dir, exe_name)
 
     if lang == "cpp":
         compiler = shutil.which("g++") or shutil.which("clang++")
@@ -51,7 +66,13 @@ def _get_or_build_kernel(name_base, source_file, lang="cpp"):
             pytest.skip(f"Compilacion Rust in-situ fallo: {res.stderr}")
 
     if os.path.exists(exe_path):
-        return exe_path
+        try:
+            os.chmod(exe_path, 0o755)
+        except OSError:
+            pass
+        if os.access(exe_path, os.X_OK):
+            return exe_path
+        pytest.skip(f"Binario compilado sin permiso ejecutable en {exe_path}.")
 
     pytest.skip(f"Binario {exe_name} no disponible.")
 

@@ -113,7 +113,18 @@ PMTP_ABI_KIND_ATELIER = "atelier_slab_64b"
 
 
 def validate_atelier_header(hdr: AtelierSlabHeader, buffer_nbytes: Optional[int] = None) -> None:
-    """Validación estricta de `AtelierSlabHeader` (ABI C++20/Rust 64B)."""
+    """
+    Validación estricta de `AtelierSlabHeader` (ABI C++20/Rust 64B, versión 1).
+
+    Why:
+        Garantiza que las dimensiones `(D, k)` y métricas escalares no provoquen desbordamiento
+        de buffer ni propaguen `NaN`/`Inf` al cruzar el límite binario Python <-> C++20/Rust.
+    Bound:
+        `magic == 0x504D5450`, `version in [1, 1]`, `0 < D*k <= 2^28`, métricas finitas,
+        y `64 + D*k*8 <= buffer_nbytes`.
+    Silicon Witness:
+        `tests/test_abi_offsets.py` y `tests/test_kvmark_and_numeric_remediation.py`.
+    """
     import math
     if hdr.magic != PMTP_MAGIC_NUMBER:
         raise ValueError(f"Invalid Atelier PMTP magic: {hex(hdr.magic)} != {hex(PMTP_MAGIC_NUMBER)}")
@@ -132,7 +143,19 @@ def validate_atelier_header(hdr: AtelierSlabHeader, buffer_nbytes: Optional[int]
 
 
 def verify_atelier_slab_mac64(raw_slab: bytes, auth_key16: bytes) -> tuple[bool, AtelierSlabHeader]:
-    """Verifica cabecera `AtelierSlabHeader` (64B) y SipHash-2-4 MAC64 sobre [0..48)+payload."""
+    """
+    Verifica cabecera `AtelierSlabHeader` (64B) y SipHash-2-4 MAC64 sobre `[0..48) + payload`.
+
+    Why:
+        Autentica los 48 bytes inmutables de cabecera y el payload completo en tiempo constante
+        (`hmac.compare_digest`), excluyendo únicamente el campo `[56..64)` (`mac64`) y el slot
+        mutable `[48..56)` no cubierto en lectura directa; complementarse con `verify_atelier_slab_anti_replay`
+        para defensa contra reenvío de slabs válidos.
+    Bound:
+        Clave estricta de 16 bytes; valida `magic`, `version`, tamaño exacto `D*k*8` y MAC64.
+    Silicon Witness:
+        `tests/test_kvmark_and_numeric_remediation.py::test_topic6_atelier_abi_cross_language_cpp_to_python`.
+    """
     import hmac
     from pmtp.pmtp_shm_bus import siphash24_u64
 
@@ -148,6 +171,77 @@ def verify_atelier_slab_mac64(raw_slab: bytes, auth_key16: bytes) -> tuple[bool,
     expected_u64 = siphash24_u64(auth_key16, raw_slab[:48] + payload)
     ok = hmac.compare_digest(struct.pack("<Q", expected_u64), struct.pack("<Q", hdr.mac64))
     return ok, hdr
+
+
+class PmtpReplayWindow:
+    """
+    Rastreador monotónico anti-replay por `(key_epoch_id)` sobre slabs `AtelierSlabHeader`.
+
+    Why:
+        Un slab autenticado con SipHash-2-4 MAC64 sigue siendo vulnerable a replay si el receptor
+        no registra la secuencia monotónica ni vincula la época (`heartbeat_ns` / `epoch_nonce`).
+        Nota de reinicio: al reiniciar el proceso emisor, debe rotarse `epoch_nonce` (o clave)
+        para no rechazar la nueva secuencia >= 1 ni aceptar paquetes de la época anterior.
+    Bound:
+        Exige `sequence > last_seq` dentro del mismo `epoch_nonce`; rechaza duplicados/regresiones
+        y épocas retiradas fail-closed.
+    Silicon Witness:
+        `tests/test_redteam_council_20261216.py::test_atelier_anti_replay_window`.
+    """
+
+    def __init__(self) -> None:
+        self._state: Dict[str, tuple[int, int]] = {}
+        self._retired_epochs: set[tuple[str, int]] = set()
+
+    def check_and_advance(self, channel_id: str, sequence: int, epoch_nonce: int) -> bool:
+        if sequence < 0:
+            return False
+        if (channel_id, epoch_nonce) in self._retired_epochs:
+            return False
+        prev = self._state.get(channel_id)
+        if prev is None:
+            self._state[channel_id] = (epoch_nonce, sequence)
+            return True
+        prev_epoch, prev_seq = prev
+        if epoch_nonce == prev_epoch:
+            if sequence <= prev_seq:
+                return False
+            self._state[channel_id] = (epoch_nonce, sequence)
+            return True
+        # Cambio explícito de época: retirar la época anterior para bloquear re-apertura
+        self._retired_epochs.add((channel_id, prev_epoch))
+        self._state[channel_id] = (epoch_nonce, sequence)
+        return True
+
+
+def verify_atelier_slab_anti_replay(
+    raw_slab: bytes,
+    auth_key16: bytes,
+    replay_window: PmtpReplayWindow,
+    channel_id: str = "default",
+    expected_epoch_nonce: Optional[int] = None,
+) -> tuple[bool, AtelierSlabHeader, str]:
+    """
+    Autentica `AtelierSlabHeader` (MAC64) + valida monotonía anti-replay `(sequence, epoch_nonce)`.
+
+    Why:
+        Combina integridad criptográfica SipHash-2-4 con ventana monotónica por canal/época
+        para bloquear ataques de repetición de slabs previamente firmados.
+    Bound:
+        Falla cerrado ante MAC inválido, tamaño inválido, `expected_epoch_nonce` divergente,
+        o `sequence <= last_seen`.
+    Silicon Witness:
+        `tests/test_redteam_council_20261216.py::test_atelier_anti_replay_window`.
+    """
+    ok, hdr = verify_atelier_slab_mac64(raw_slab, auth_key16)
+    if not ok:
+        return False, hdr, "REJECTED_INVALID_MAC64"
+    epoch = int(hdr.heartbeat_ns)
+    if expected_epoch_nonce is not None and epoch != int(expected_epoch_nonce):
+        return False, hdr, f"REJECTED_EPOCH_MISMATCH({epoch}!={expected_epoch_nonce})"
+    if not replay_window.check_and_advance(channel_id, int(hdr.sequence), epoch):
+        return False, hdr, f"REJECTED_REPLAY_OR_STALE_SEQ(seq={hdr.sequence},epoch={epoch})"
+    return True, hdr, "ATELIER_SLAB_AUTHENTICATED_FRESH"
 
 
 def pack_atelier_slab(
@@ -425,7 +519,7 @@ def _load_native_siphash():
     import sys
     base_dir = os.path.dirname(os.path.abspath(__file__))
     if sys.platform == "win32":
-        exts = ("atelier_siphash.dll",)
+        exts = ("atelier_siphash_v2.dll", "atelier_siphash.dll")
     elif sys.platform == "darwin":
         exts = ("libatelier_siphash.dylib",)
     else:
@@ -437,10 +531,20 @@ def _load_native_siphash():
                 continue
             try:
                 lib = ctypes.CDLL(candidate)
+                fn_checked = getattr(lib, "pmtp_siphash24_u64_checked", None)
+                if fn_checked is not None:
+                    fn_checked.argtypes = [
+                        ctypes.c_char_p,
+                        ctypes.c_char_p,
+                        ctypes.c_size_t,
+                        ctypes.POINTER(ctypes.c_uint64),
+                    ]
+                    fn_checked.restype = ctypes.c_int32
+                    return ("checked", fn_checked)
                 fn = lib.pmtp_siphash24_u64
                 fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
                 fn.restype = ctypes.c_uint64
-                return fn
+                return ("raw", fn)
             except OSError:
                 continue
     if os.environ.get("PMTP_REQUIRE_NATIVE_FFI", "0") == "1":
@@ -459,12 +563,35 @@ def is_native_siphash_loaded() -> bool:
 
 
 def siphash24_u64(key16: bytes, data: bytes) -> int:
-    """Implementación bit-exacta SipHash-2-4 (64-bit) compatible con atelier_abi.hpp (acelerada por ctypes nativo)."""
-    if len(key16) != 16:
-        raise ValueError(f"SipHash-2-4 requiere clave de 16 bytes, recibido {len(key16)}")
+    """
+    Implementación bit-exacta SipHash-2-4 (64-bit) compatible con `atelier_abi.hpp` y `atelier_siphash.rs`.
+
+    Why:
+        Usa `pmtp_siphash24_u64_checked` (Rust cdylib verificada por SHA-256) cuando está presente
+        para distinguir errores de puntero nulo (`rc != 0`) de un tag válido igual a `0`.
+    Bound:
+        Requiere `isinstance(key16, (bytes, bytearray))` con longitud exacta `16` y `data` no nulo.
+    Silicon Witness:
+        `tests/test_redteam_council_20261216.py::test_siphash_checked_null_key_fails_closed`
+        y `tests/test_mcp_abi64_conformity.py`.
+    """
+    if not isinstance(key16, (bytes, bytearray)) or len(key16) != 16:
+        raise ValueError(f"SipHash-2-4 requiere clave bytes de 16 bytes, recibido {type(key16).__name__} len={len(key16) if hasattr(key16, '__len__') else 'N/A'}")
+    if not isinstance(data, (bytes, bytearray)):
+        raise TypeError(f"SipHash-2-4 requiere data bytes/bytearray, recibido {type(data).__name__}")
+    key_b = bytes(key16)
+    data_b = bytes(data)
 
     if _NATIVE_SIPHASH24 is not None:
-        return int(_NATIVE_SIPHASH24(key16, data, len(data)))
+        mode, fn = _NATIVE_SIPHASH24
+        if mode == "checked":
+            import ctypes
+            out_tag = ctypes.c_uint64(0)
+            rc = int(fn(key_b, data_b, len(data_b), ctypes.byref(out_tag)))
+            if rc != 0:
+                raise RuntimeError(f"Native pmtp_siphash24_u64_checked failed closed with rc={rc}")
+            return int(out_tag.value)
+        return int(fn(key_b, data_b, len(data_b)))
 
     mask = 0xFFFFFFFFFFFFFFFF
 
