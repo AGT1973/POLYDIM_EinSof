@@ -62,12 +62,27 @@ jobs:
             cd ../..
             if [ "${{ runner.os }}" = "Linux" ]; then
               rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.so
+              rustc --crate-type cdylib -O polydim/transport/helena_avx2_kernel.rs -o polydim/transport/libhelena_avx2_kernel.so
+              python -c "import hashlib, json; p='pmtp/atelier_siphash_manifest.json'; d=json.load(open(p)); d['libatelier_siphash.so']=hashlib.sha256(open('pmtp/libatelier_siphash.so','rb').read()).hexdigest(); json.dump(d, open(p,'w'), indent=2)"
             else
               rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.dylib
+              rustc --crate-type cdylib -O polydim/transport/helena_avx2_kernel.rs -o polydim/transport/libhelena_avx2_kernel.dylib
+              python -c "import hashlib, json; p='pmtp/atelier_siphash_manifest.json'; d=json.load(open(p)); d['libatelier_siphash.dylib']=hashlib.sha256(open('pmtp/libatelier_siphash.dylib','rb').read()).hexdigest(); json.dump(d, open(p,'w'), indent=2)"
             fi
             rustc -O tests/test_pmtp_hardened_all_items.rs -o test_pmtp_hardened_rust
             ./test_pmtp_hardened_rust
           fi
+
+      - name: Compile Native Rust Helena Kernel (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Get-Command rustc -ErrorAction SilentlyContinue) {
+            Write-Host "Compiling Rust Helena SIMD kernel (helena_avx2_kernel.dll)..."
+            rustc --crate-type cdylib -C opt-level=3 polydim/transport/helena_avx2_kernel.rs -o polydim/transport/helena_avx2_kernel.dll
+          } else {
+            Write-Host "rustc not found on Windows runner; skipping optional native Helena DLL."
+          }
 
       - name: Execute Silicon & Stiefel Test (test_en_vivo.py)
         run: |

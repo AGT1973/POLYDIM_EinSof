@@ -21,8 +21,20 @@ import numpy as np
 
 
 def _load_helena_avx2_dll():
-    dll_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "helena_avx2_kernel.dll")
-    if not os.path.exists(dll_path):
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    if os.name == "nt":
+        candidates = ("helena_avx2_kernel.dll",)
+    elif os.uname().sysname == "Darwin" if hasattr(os, "uname") else False:
+        candidates = ("libhelena_avx2_kernel.dylib", "helena_avx2_kernel.dylib")
+    else:
+        candidates = ("libhelena_avx2_kernel.so", "helena_avx2_kernel.so")
+    dll_path = None
+    for name in candidates:
+        p = os.path.join(base_dir, name)
+        if os.path.exists(p):
+            dll_path = p
+            break
+    if dll_path is None:
         return None
     try:
         lib = ctypes.CDLL(dll_path)
