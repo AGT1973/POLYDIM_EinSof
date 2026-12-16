@@ -194,20 +194,42 @@ def get_mcp_auth_key16() -> bytes:
         flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
         if hasattr(os, "O_BINARY"):
             flags |= os.O_BINARY
+        # Escribir primero en archivo temporal 0600 y enlazar atomicamente con os.link
+        # para que .pmtp_mcp_session.key NUNCA sea visible con 0 bytes ante lectores concurrentes.
+        tmp_file = SLAB_DIR / f".pmtp_mcp_session.{os.getpid()}.{os.urandom(6).hex()}.tmp"
         try:
-            fd = os.open(str(key_file), flags, 0o600)
+            fd = os.open(str(tmp_file), flags, 0o600)
             try:
                 os.write(fd, raw_secret)
                 os.fsync(fd)
             finally:
                 os.close(fd)
             try:
-                os.chmod(key_file, 0o600)
+                os.chmod(tmp_file, 0o600)
             except OSError:
                 pass
-        except FileExistsError:
-            # Otro proceso concurrente creo la clave atomicamente primero; leer la existente.
-            pass
+            try:
+                os.link(str(tmp_file), str(key_file))
+            except FileExistsError:
+                # Otro hilo/proceso publico la clave completa atomicamente primero.
+                pass
+            except OSError:
+                # Fallback si el filesystem no soporta hardlinks (p. ej. FAT32/exFAT).
+                try:
+                    fd_fb = os.open(str(key_file), flags, 0o600)
+                    try:
+                        os.write(fd_fb, raw_secret)
+                        os.fsync(fd_fb)
+                    finally:
+                        os.close(fd_fb)
+                except FileExistsError:
+                    pass
+        finally:
+            try:
+                if tmp_file.exists():
+                    tmp_file.unlink()
+            except OSError:
+                pass
     if key_file.is_symlink():
         raise PermissionError(f"Symlink rechazado para clave de sesion MCP: {key_file}")
     raw_bytes = key_file.read_bytes()
