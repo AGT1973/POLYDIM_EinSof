@@ -18,6 +18,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from pmtp import PmtpShmBus, PmtpChannel  # noqa: E402
 from pmtp.pmtp_types import HEADER_COMPACT_SIZE  # noqa: E402
 
+_HAS_DLPACK_1_0 = tuple(int(x) for x in np.__version__.split(".")[:2]) >= (2, 1)
+
 
 def _unit_vec(dim=1024, seed=42):
     v = np.random.default_rng(seed).standard_normal(dim).astype(np.float64)
@@ -162,6 +164,7 @@ def test_max_dim_fail_closed_cap():
         bus.cleanup()
 
 
+@pytest.mark.skipif(not _HAS_DLPACK_1_0, reason="DLPack 1.0 zero-copy read-only export requires NumPy >= 2.1")
 def test_dlpack_zero_copy_capsule_and_device():
     bus = PmtpShmBus(prefix="t_sec_dlpack", max_slabs=2, max_dim=512)
     try:
@@ -280,18 +283,19 @@ def test_cross_process_attach_watchdog_protection_and_idempotent_dlpack_lease():
         sid = int(desc.split("_")[2])
 
         # 1. H-04 & RT-13: El lease permanece retenido mientras `consumed` (DLPack) viva y se libera una sola vez tras GC
-        with bus.get_zero_copy_dlpack_tensor(sid, verify_mac=True) as leased:
-            consumed = np.from_dlpack(leased)
-            assert not consumed.flags.writeable
-            assert np.allclose(consumed, v, atol=1e-15)
-        del leased
-        gc.collect()
-        hdr_pinned = bus.read_header(sid)
-        assert (hdr_pinned.state_and_readers & 0x7FFFFFFFFFFFFFFF) > 0
-        del consumed
-        gc.collect()
-        hdr_after = bus.read_header(sid)
-        assert (hdr_after.state_and_readers & 0x7FFFFFFFFFFFFFFF) == 0
+        if _HAS_DLPACK_1_0:
+            with bus.get_zero_copy_dlpack_tensor(sid, verify_mac=True) as leased:
+                consumed = np.from_dlpack(leased)
+                assert not consumed.flags.writeable
+                assert np.allclose(consumed, v, atol=1e-15)
+            del leased
+            gc.collect()
+            hdr_pinned = bus.read_header(sid)
+            assert (hdr_pinned.state_and_readers & 0x7FFFFFFFFFFFFFFF) > 0
+            del consumed
+            gc.collect()
+            hdr_after = bus.read_header(sid)
+            assert (hdr_after.state_and_readers & 0x7FFFFFFFFFFFFFFF) == 0
 
         # 2. H-02 & H-03: Watchdog / reaper no destruyen slabs con lector activo aunque venza el TTL
         held = bus.get_zero_copy_dlpack_tensor(sid, verify_mac=True)

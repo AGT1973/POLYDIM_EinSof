@@ -10,6 +10,8 @@ import pytest
 from pmtp.pmtp_admissibility import PmtpAdmissibilityGate
 from pmtp.pmtp_shm_bus import PmtpShmBus
 
+_HAS_DLPACK_1_0 = tuple(int(x) for x in np.__version__.split(".")[:2]) >= (2, 1)
+
 
 def _unique_prefix() -> str:
     return "rtfix_" + uuid.uuid4().hex[:8]
@@ -56,6 +58,7 @@ def test_rt12_double_buffer_rotation_during_lease_and_tamper_detection():
         bus.release_all()
 
 
+@pytest.mark.skipif(not _HAS_DLPACK_1_0, reason="DLPack 1.0 zero-copy read-only export requires NumPy >= 2.1")
 def test_rt13_dlpack_consumer_retains_lease_until_garbage_collected():
     bus = PmtpShmBus(prefix=_unique_prefix(), lease_ttl_seconds=30.0)
     try:
