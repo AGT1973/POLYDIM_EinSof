@@ -17,6 +17,11 @@ except ImportError:
     torch = None
     _HAS_TORCH = False
 
+try:
+    from .pmtp_procrustes import _neumaier_frobenius_norm
+except ImportError:
+    from pmtp_procrustes import _neumaier_frobenius_norm
+
 class PmtpStiefelAdapter:
     """
     Adaptador Isométrico Universal sobre la Variedad de Stiefel St(D, r) con:
@@ -148,7 +153,7 @@ class PmtpStiefelAdapter:
 
                 diff = float(np.linalg.norm(Q_next - Q, ord="fro"))
                 Q = Q_next
-                defect = float(np.max(np.abs(np.dot(Q.T, Q) - eye_r)))
+                defect = _neumaier_frobenius_norm(np.dot(Q.T, Q) - eye_r)
                 if not np.isfinite(defect):
                     break
                 if (diff <= qdwh_tol or L > 1.0 - 1e-14) and defect <= max(tol, 1e-13):
@@ -163,7 +168,7 @@ class PmtpStiefelAdapter:
                     break
 
             if np.all(np.isfinite(Q)):
-                defect = float(np.max(np.abs(np.dot(Q.T, Q) - eye_r)))
+                defect = _neumaier_frobenius_norm(np.dot(Q.T, Q) - eye_r)
                 if defect <= max(tol, 1e-13) and kappa_est <= float(kappa_fatal):
                     return Q, kappa_est, L0_est, "ACCEPTED_QDWH_POLAR"
         except np.linalg.LinAlgError:
@@ -285,20 +290,21 @@ class PmtpStiefelAdapter:
             return H_out
 
     def compute_orthogonality_defect(self) -> float:
-        """Calcula ||W^T W - I||_inf en precisión float64."""
+        """Calcula ||W^T W - I||_F (Frobenius compensada con math.fsum) en precisión float64."""
         gram = np.dot(self.W.T, self.W)
         eye = np.eye(self.d_latent, dtype=np.float64)
-        return float(np.max(np.abs(gram - eye)))
+        return _neumaier_frobenius_norm(gram - eye)
 
     @classmethod
     def symplectic_polar_retract(cls, X: np.ndarray) -> dict:
         """
-        Retracción Polar sobre la Variedad de Stiefel Simpléctica Compacta SpSt(2k, 2n) = St(2k, 2n) ∩ Sp(2k, 2n)
+        Retracción Polar sobre el subespacio compacto unitario-simpléctico U(n, k) ~= St(2k, 2n) ∩ Sp(2k, 2n)
         con Inversa de Forma Cerrada W^+ = -J_{2k} W^T J_{2n} (ALADIN SOTA C16.1).
-        Garantiza simultáneamente:
-          1) ||W^T W - I_{2k}||_inf <= 1e-15 (Isometría Stiefel)
-          2) ||W^T J_{2n} W - J_{2k}||_inf <= 1e-15 (Invariancia Simpléctica de Hamiltoniano)
-          3) ||W^+ W - I_{2k}||_inf <= 1e-15 (Inversa cerrada O(1) sin inversión matricial)
+        Rechaza entradas J-antilineales o singulares donde U0+iV0 = 0.
+        Garantiza simultáneamente (norma de Frobenius compensada):
+          1) ||W^T W - I_{2k}||_F <= 1e-14 (Isometría Stiefel)
+          2) ||W^T J_{2n} W - J_{2k}||_F <= 1e-14 (Invariancia Simpléctica de Hamiltoniano)
+          3) ||W^+ W - I_{2k}||_F <= 1e-14 (Inversa cerrada O(1) sin inversión matricial)
         """
         X_arr = np.asarray(X, dtype=np.float64)
         if X_arr.ndim != 2 or (X_arr.shape[0] % 2 != 0) or (X_arr.shape[1] % 2 != 0):
@@ -317,7 +323,9 @@ class PmtpStiefelAdapter:
         Z = U0 + 1j * V0
         max_abs = float(np.max(np.abs(Z)))
         if max_abs <= 0.0 or not math.isfinite(max_abs):
-            raise ValueError("Proyección simpléctica singular.")
+            raise ValueError(
+                "Proyección simpléctica singular: componente U(n,k) nula (U0=V0=0; entrada J-antilineal o nula)."
+            )
         Z = Z / max_abs
 
         Q, R = np.linalg.qr(Z, mode="reduced")
@@ -350,9 +358,9 @@ class PmtpStiefelAdapter:
         J_2k = np.block([[np.zeros((k, k)), np.eye(k)], [-np.eye(k), np.zeros((k, k))]])
         J_2n_W = np.vstack([W[n:, :], -W[:n, :]])
 
-        stiefel_defect = float(np.max(np.abs((W.T @ W) - I_2k)))
-        symplectic_defect = float(np.max(np.abs((W.T @ J_2n_W) - J_2k)))
-        inverse_defect = float(np.max(np.abs((W_pinv @ W) - I_2k)))
+        stiefel_defect = _neumaier_frobenius_norm((W.T @ W) - I_2k)
+        symplectic_defect = _neumaier_frobenius_norm((W.T @ J_2n_W) - J_2k)
+        inverse_defect = _neumaier_frobenius_norm((W_pinv @ W) - I_2k)
 
         return {
             "W": W,
@@ -360,7 +368,7 @@ class PmtpStiefelAdapter:
             "stiefel_defect": stiefel_defect,
             "symplectic_defect": symplectic_defect,
             "closed_form_inverse_defect": inverse_defect,
-            "status": "CERTIFIED_SYMPLECTIC_STIEFEL" if max(stiefel_defect, symplectic_defect, inverse_defect) <= 1e-15 else "PRECISION_WARN"
+            "status": "CERTIFIED_SYMPLECTIC_STIEFEL" if max(stiefel_defect, symplectic_defect, inverse_defect) <= 1e-14 else "PRECISION_WARN"
         }
 
     @classmethod

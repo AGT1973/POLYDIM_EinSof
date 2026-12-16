@@ -75,7 +75,13 @@ def _validate_peer_endpoint(peer_host: str, peer_port: int) -> tuple[bool, str]:
         return True, "OK"
     try:
         ip = ipaddress.ip_address(host)
-        if (ip.is_loopback or ip.is_private) and not ip.is_link_local and not ip.is_multicast:
+        if (
+            (ip.is_loopback or ip.is_private)
+            and not ip.is_link_local
+            and not ip.is_multicast
+            and not ip.is_unspecified
+            and not ip.is_reserved
+        ):
             return True, "OK"
         return False, f"peer_host IP fuera de alcance LAN/loopback permitido: {peer_host}"
     except ValueError:
@@ -181,14 +187,33 @@ def get_mcp_auth_key16() -> bytes:
     if env_secret:
         return derive_pmtp_key16(env_secret.encode("utf-8"))
     key_file = SLAB_DIR / ".pmtp_mcp_session.key"
+    if key_file.is_symlink():
+        raise PermissionError(f"Symlink rechazado para clave de sesion MCP: {key_file}")
     if not key_file.exists():
         raw_secret = os.urandom(32)
-        atomic_write_bytes(key_file, raw_secret)
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+        if hasattr(os, "O_BINARY"):
+            flags |= os.O_BINARY
         try:
-            os.chmod(key_file, 0o600)
-        except OSError:
+            fd = os.open(str(key_file), flags, 0o600)
+            try:
+                os.write(fd, raw_secret)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            try:
+                os.chmod(key_file, 0o600)
+            except OSError:
+                pass
+        except FileExistsError:
+            # Otro proceso concurrente creo la clave atomicamente primero; leer la existente.
             pass
-    return derive_pmtp_key16(key_file.read_bytes())
+    if key_file.is_symlink():
+        raise PermissionError(f"Symlink rechazado para clave de sesion MCP: {key_file}")
+    raw_bytes = key_file.read_bytes()
+    if len(raw_bytes) < 16:
+        raise ValueError(f"Clave de sesion MCP truncada o vacia ({len(raw_bytes)}B): {key_file}")
+    return derive_pmtp_key16(raw_bytes)
 
 
 def pack_pmtp_slab(
@@ -218,9 +243,11 @@ def pack_pmtp_slab(
     if arr.ndim != 2:
         raise ValueError(f"Se esperaba tensor 1D o 2D, recibido ndim={arr.ndim}")
     D, k = arr.shape
+    if D < 1 or k < 1 or D > MAX_DIM_D or k > MAX_DIM_D:
+        raise ValueError(f"Dimensiones ({D}, {k}) fuera de rango [1, {MAX_DIM_D}].")
+    if (D * k * 8 + 64) > MAX_SLAB_BYTES:
+        raise ValueError(f"Tamano de slab ({D * k * 8 + 64} B) excede el maximo ({MAX_SLAB_BYTES} B).")
     payload = arr.tobytes()
-    if len(payload) + 64 > MAX_SLAB_BYTES:
-        raise ValueError(f"Tamano de slab ({len(payload)} B) excede el maximo ({MAX_SLAB_BYTES} B).")
     key16 = get_mcp_auth_key16() if auth_key16 is None else bytes(auth_key16)
     seq_u64 = int.from_bytes(hashlib.blake2s(clean_id.encode("utf-8"), digest_size=8).digest(), "little") or 1
     return pack_atelier_slab(
@@ -247,7 +274,16 @@ def unpack_pmtp_slab(raw: bytes, slab_id: str = "", auth_key16: bytes | None = N
     ok_mac, hdr_verified = verify_atelier_slab_mac64(raw, key16)
     if not ok_mac:
         raise PermissionError("Fallo de autenticacion SipHash-2-4 MAC64 en el slab PMTP recibido.")
-    arr = np.frombuffer(raw[64:], dtype=np.float64).reshape((hdr_verified.D, hdr_verified.k))
+    D_hdr = int(hdr_verified.D)
+    k_hdr = int(hdr_verified.k)
+    if D_hdr < 1 or k_hdr < 1 or D_hdr > MAX_DIM_D or k_hdr > MAX_DIM_D:
+        raise ValueError(f"Dimensiones de cabecera fuera de rango: ({D_hdr}, {k_hdr}).")
+    expected_payload = D_hdr * k_hdr * 8
+    if expected_payload + 64 > MAX_SLAB_BYTES or expected_payload != (len(raw) - 64):
+        raise ValueError(
+            f"Tamano de payload inconsistente o excesivo: esperado={expected_payload}, real={len(raw) - 64}."
+        )
+    arr = np.frombuffer(raw[64:], dtype=np.float64).reshape((D_hdr, k_hdr))
     if not np.all(np.isfinite(arr)):
         raise ValueError("El payload desempaquetado contiene NaN o Inf.")
     resolved_id = sanitize_slab_id(slab_id) if slab_id else f"seq_{hdr_verified.sequence:016x}"
@@ -269,6 +305,18 @@ def unpack_pmtp_slab(raw: bytes, slab_id: str = "", auth_key16: bytes | None = N
 def tool_stiefel_project(args: dict) -> dict:
     D = int(args.get("D", 256))
     k = int(args.get("k", 16))
+    if D < 1 or k < 1 or k > D or D > MAX_DIM_D:
+        return {
+            "status": "ERROR",
+            "exit_code": 1,
+            "error": f"Dimensiones invalidas para Stiefel St(k,D): D={D}, k={k} (1 <= k <= D <= {MAX_DIM_D}).",
+        }
+    if (D * k * 8 + 64) > MAX_SLAB_BYTES:
+        return {
+            "status": "ERROR",
+            "exit_code": 1,
+            "error": f"Tamano solicitado ({D}x{k} FP64 + 64B = {D * k * 8 + 64} B) excede MAX_SLAB_BYTES ({MAX_SLAB_BYTES} B).",
+        }
     seed = int(args.get("seed", 42))
     raw_slab_id = str(args.get("slab_id", f"slab_{D}_{k}"))
     slab_path = get_safe_slab_path(raw_slab_id)

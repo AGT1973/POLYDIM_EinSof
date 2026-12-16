@@ -381,6 +381,44 @@ def derive_pmtp_key16(key_raw: bytes) -> bytes:
     return hashlib.sha256(key_raw).digest()[:16]
 
 
+def _verify_native_manifest_sha256(candidate: str, filename: str, base_dir: str) -> bool:
+    """Verifica el SHA-256 de una biblioteca nativa contra atelier_siphash_manifest.json (H-05)."""
+    import hashlib
+    import json
+    import os
+    import warnings
+
+    manifest_path = os.path.join(base_dir, "atelier_siphash_manifest.json")
+    if not os.path.exists(manifest_path):
+        warnings.warn(
+            f"Manifesto SHA-256 ausente ({manifest_path}); se rechaza carga FFI de {filename}.",
+            RuntimeWarning,
+        )
+        return False
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+    except Exception as exc:
+        warnings.warn(f"Manifesto SHA-256 invalido ({manifest_path}): {exc}", RuntimeWarning)
+        return False
+    expected = manifest.get(filename) if isinstance(manifest, dict) else None
+    if not isinstance(expected, str) or len(expected) != 64:
+        warnings.warn(f"Entrada SHA-256 faltante o invalida para {filename} en manifesto.", RuntimeWarning)
+        return False
+    h = hashlib.sha256()
+    with open(candidate, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    actual = h.hexdigest().lower()
+    if actual != expected.lower():
+        warnings.warn(
+            f"SHA-256 mismatch para {filename}: esperado={expected.lower()}, actual={actual}; carga FFI rechazada.",
+            RuntimeWarning,
+        )
+        return False
+    return True
+
+
 def _load_native_siphash():
     import ctypes
     import os
@@ -395,6 +433,8 @@ def _load_native_siphash():
     for ext in exts:
         candidate = os.path.join(base_dir, ext)
         if os.path.exists(candidate):
+            if not _verify_native_manifest_sha256(candidate, ext, base_dir):
+                continue
             try:
                 lib = ctypes.CDLL(candidate)
                 fn = lib.pmtp_siphash24_u64
@@ -405,7 +445,7 @@ def _load_native_siphash():
                 continue
     if os.environ.get("PMTP_REQUIRE_NATIVE_FFI", "0") == "1":
         raise RuntimeError(
-            f"Native FFI SipHash library required (PMTP_REQUIRE_NATIVE_FFI=1) but not found in {base_dir}"
+            f"Native FFI SipHash library required (PMTP_REQUIRE_NATIVE_FFI=1) but not found or unverified in {base_dir}"
         )
     return None
 

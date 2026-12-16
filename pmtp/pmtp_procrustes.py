@@ -103,9 +103,9 @@ class PmtpOrthogonalProcrustes:
         # Solución de Procrustes analítica: W* = U V^T in R^(D1 x D2)
         W_opt = np.dot(U, Vt)
 
-        # Defecto de ortogonalidad ||W^T W - I_D2||_inf
+        # Defecto de ortogonalidad ||W^T W - I_D2||_F (Frobenius compensada)
         gram = np.dot(W_opt.T, W_opt)
-        defect = float(np.max(np.abs(gram - np.eye(D2, dtype=np.float64))))
+        defect = _neumaier_frobenius_norm(gram - np.eye(D2, dtype=np.float64))
         if not math.isfinite(defect):
             raise ValueError("Fail-closed: defecto de ortogonalidad no finito")
 
@@ -176,8 +176,8 @@ class PmtpOrthogonalProcrustes:
                 raise ValueError(f"stiefel_tol inválido: {stiefel_tol}")
 
         eye_k = np.eye(k, dtype=np.float64)
-        def1 = float(np.max(np.abs(np.dot(A.T, A) - eye_k)))
-        def2 = float(np.max(np.abs(np.dot(B.T, B) - eye_k)))
+        def1 = _neumaier_frobenius_norm(np.dot(A.T, A) - eye_k)
+        def2 = _neumaier_frobenius_norm(np.dot(B.T, B) - eye_k)
         if not (math.isfinite(def1) and math.isfinite(def2)) or def1 > tol_eff or def2 > tol_eff:
             raise ValueError(
                 f"Fail-closed: entradas fuera de St({k}, {D}) "
@@ -285,7 +285,7 @@ class PmtpOrthogonalProcrustes:
                     W = np.dot(W, 1.5 * eye_k - 0.5 * np.dot(W.T, W))
                 else:
                     gram_cached = np.dot(W.T, W)
-                    if float(np.max(np.abs(gram_cached - eye_k))) > tol:
+                    if _neumaier_frobenius_norm(gram_cached - eye_k) > tol:
                         W = np.dot(W, 1.5 * eye_k - 0.5 * gram_cached)
                         gram_cached = None
                 kappa = kappa_est

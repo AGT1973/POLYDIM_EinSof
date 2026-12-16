@@ -9,7 +9,7 @@ inter-agente sobre St(k, D) y su cociente de Grassmann Gr(k, D) = St(k, D)/O(k):
 
   Gate 1 (Compilabilidad): Descriptor/payload finito, dimensiones válidas y
           compatible con Mathesis (.mth) / PMTP.
-  Gate 2 (Validez Geométrica): Pertenencia a St(k, D), ||X^T X - I_k||_inf <= tol.
+  Gate 2 (Validez Geométrica): Pertenencia a St(k, D), ||X^T X - I_k||_F <= tol.
   Gate 3 (Preservación Semántica / Gauge-Fixing):
           - Modo 'grassmann_quotient': Invariancia bajo acción derecha O(k)
             verificando distancia geodésica en Gr(k, D) (P = U U^T).
@@ -22,7 +22,7 @@ import math
 from typing import Dict, Optional, Tuple
 import numpy as np
 
-from .pmtp_procrustes import PmtpOrthogonalProcrustes
+from .pmtp_procrustes import PmtpOrthogonalProcrustes, _neumaier_frobenius_norm
 
 
 @dataclass(frozen=True)
@@ -169,7 +169,7 @@ class PmtpAdmissibilityGate:
                 mode=mode,
                 reason="REJECTED_GATE2_OVERFLOW_OR_NAN",
             )
-        stiefel_defect = float(np.max(np.abs(gram - np.eye(k, dtype=np.float64))))
+        stiefel_defect = _neumaier_frobenius_norm(gram - np.eye(k, dtype=np.float64))
         if not math.isfinite(stiefel_defect) or not (stiefel_defect <= self.stiefel_tol):
             return AdmissibilityVerdict(
                 admitted=False,

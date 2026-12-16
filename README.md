@@ -3,7 +3,7 @@
 **Stop paying 10x–50x token overhead serializing matrices, tables, and embeddings into 1D JSON.**  
 POLYDIM gives AI agents (Claude, Gemini, GPT, Ollama, or local micro-models) three lightweight, verifiable primitives:
 
-1. **Zero-Copy Shared-Memory IPC (`PMTP` / `PmtpShmBus`):** Pass NumPy/DLPack tensors and structured numeric tables between local agents at **0 tokens** and sub-millisecond latency via `mmap` + SipHash-2-4 MAC-64 integrity (plus HMAC-BLAKE2s capability tokens in MCP servers, or compact 258-token `Helena` carriers across remote 1D APIs, cutting payload tokens by **93%–98%**).
+1. **Shared-Memory IPC (`PMTP` / `PmtpShmBus`) — True Zero-Copy DLPack vs Verified Private Snapshot:** Pass NumPy/DLPack tensors via `read_dlpack` / `PmtpLeasedArray.__dlpack__` (**zero-copy** under active lease + SipHash-2-4 MAC-64 verification on release) or `read_snapshot_private_verified` (explicit TOCTOU-safe `.copy()` under seqlock + MAC-64) at **0 tokens** and sub-millisecond latency via `mmap` (plus HMAC-BLAKE2s capability tokens in MCP servers, or compact 258-token `Helena` carriers across remote 1D APIs, cutting payload tokens by **93%–98%**).
 2. **Orthogonal Stability (`St(k, D)` Polar Retraction):** Prevents floating-point norm explosion and rank collapse in multi-step agent pipelines (`||W^T W - I_k||_F ~ 1e-15` in FP64).
 3. **Fail-Closed Numeric Boundary (`MathesisDuckVM` + `MVM`):** Rejects `bool`, `None`, `NaN`, `Inf`, `|n| > 2^53`, ragged lists, and categorical-only payloads before execution, isolating label strings in a separate `label_sideband`.
 

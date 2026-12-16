@@ -188,6 +188,52 @@ class TestMetrics:
             bus.stop_watchdog()
             bus.release_all()
 
+    def test_watchdog_no_deadlock(self):
+        """H-02: Verifica ausencia de deadlock entre _watchdog_gc() daemon y operaciones concurrentes bajo TTL=1s."""
+        import threading
+
+        ttl = 1.0
+        bus = make_bus(ttl=ttl)
+        errors: list[Exception] = []
+        stop_workers = threading.Event()
+        try:
+            bus.allocate_tensor_slab(slab_id=10, num_elements=16, dtype=np.float64)
+            bus.allocate_tensor_slab(slab_id=11, num_elements=16, dtype=np.float64)
+            bus.publish_snapshot_atomic(10, np.ones(16, dtype=np.float64))
+            bus.publish_snapshot_atomic(11, np.linspace(0.0, 1.0, 16, dtype=np.float64))
+            with bus._local_lock:
+                bus.slabs[10]["acquired_at"] = time.monotonic() - (ttl + 0.5)
+                bus.slabs[10]["last_activity_at"] = None
+
+            def reader_worker():
+                while not stop_workers.is_set():
+                    try:
+                        _ = bus.read_snapshot_private_verified(11)
+                    except Exception as exc:
+                        errors.append(exc)
+                        break
+                    time.sleep(0.01)
+
+            t = threading.Thread(target=reader_worker, daemon=True)
+            t.start()
+            deadline = time.monotonic() + 3.0
+            expired = False
+            while time.monotonic() < deadline:
+                with bus._local_lock:
+                    if bus.slabs[10].get("released", False):
+                        expired = True
+                        break
+                time.sleep(0.05)
+            stop_workers.set()
+            t.join(timeout=2.0)
+            assert not t.is_alive(), "Worker concurrente quedó bloqueado (deadlock)"
+            assert not errors, f"Errores en worker concurrente: {errors}"
+            assert expired, "El watchdog daemon no expiró el slab inactivo en <3s"
+        finally:
+            stop_workers.set()
+            bus.stop_watchdog()
+            bus.release_all()
+
     def test_metrics_property_returns_collector(self):
         """bus.metrics debe retornar siempre la misma instancia de PmtpMetricsCollector."""
         bus = make_bus(ttl=30.0)

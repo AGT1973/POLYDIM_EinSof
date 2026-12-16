@@ -24,7 +24,7 @@ POLYDIM SUITE is designed under strict minimal-privilege and zero-attack-surface
    - Memory segments are authenticated via **SipHash-2-4 MAC-64** (computed over immutable metadata `[0..48)` + payload) with constant-time equality checks.
    - Cryptographic keys are derived deterministically via `SHA-256[:16]` (`derive_pmtp_key16`, bit-exact across Python/C++20/Rust) from `PMTP_SHM_KEY` (use high-entropy >= 32 random bytes, e.g. `secrets.token_hex(32)`) or generated via cryptographically secure OS PRNG (`fill_csprng_bytes`).
    - Slabs implement deterministic zeroization (`explicit_zeroize` overwriting with `0x00`) before `close` and `unlink` (note: user-space `mmap` operates without root `mlock` limits; avoid placing unencrypted secrets in swap-backed SHM).
-   - Native Zero-Copy ingestion via DLPack (`__dlpack__`, `__dlpack_device__`) ensures zero redundant memory copies.
+   - Native Zero-Copy ingestion via DLPack (`read_dlpack` / `__dlpack__`, `__dlpack_device__`) ensures zero redundant memory copies under an active read-only lease with MAC verification at release, while `read_snapshot_private_verified` intentionally performs a private `.copy()` under seqlock + SipHash-2-4 MAC-64 to isolate callers from TOCTOU mutation.
    - Memory segments are strictly constrained to pre-allocated buffers with atomic seqlock generation counters.
    - Memory slabs are bounded, non-executable, and restricted to local process access.
    - Memory is explicitly unlinked and cleaned up via `bus.cleanup()` or context managers.

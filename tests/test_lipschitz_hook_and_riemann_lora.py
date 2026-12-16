@@ -52,6 +52,7 @@ def test_lipschitz_alpha_bound_enforced():
         handle.remove()
 
 
+@pytest.mark.slow
 def test_riemann_lora_cot_fp32_orthogonality():
     pytest.importorskip("torch")
     pytest.importorskip("transformers")

@@ -11,7 +11,7 @@ CERO C. CERO C++. CERO GCC/CLANG. CERO LLVM. CERO GLIBC.
 Remediaciones v1.4 (Auditoría 9-Sabios REM-19, REM-20, REM-26):
   1. Erradicación del bug de transposición magic bytes `"PTMP"` (0x50 0x54 0x4D 0x50) ->
      `"PMTP"` canónico (0x50 0x4D 0x54 0x50) en PE32+ y ELF64.
-  2. Alineación estricta con cabecera binaria PMTP ABI v2.1 (64 bytes, version=2,
+  2. Alineación estricta con cabecera binaria PMTP JIT ABI v2.1 (64 bytes, version=2 en JIT x86_64; distinto del contrato IPC AtelierSlabHeader v1,
      seq_num par en offset 16 incrementado en +2 por retracción, dim_k en offset 44).
   3. Soporte nativo en código máquina x86_64/SSE2 para Variedades de Stiefel Matriciales
      V_k(R^D) con k >= 1 (Modified Gram-Schmidt de Doble Pasada "Twice-is-Enough" MGS2
