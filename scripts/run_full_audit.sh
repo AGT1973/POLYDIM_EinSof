@@ -26,6 +26,8 @@ timeout 120 ./tools/atelier_kernel/atelier_stiefel_cpp 1024 16
 echo "[3/5] ($(date -u +%H:%M:%S)) Ejecutando suite completa pytest (ABI v1, memfd_create, 0600, MAC, QDWH, Rust/C++, QLoRA)..."
 rustc -O tools/atelier_kernel/atelier_stiefel.rs -o tools/atelier_kernel/atelier_stiefel_rs
 rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.so
+rustc --crate-type cdylib -O polydim/transport/helena_avx2_kernel.rs -o polydim/transport/libhelena_avx2_kernel.so
+python -c "import hashlib, json; p='pmtp/atelier_siphash_manifest.json'; d=json.load(open(p)); d['libatelier_siphash.so']=hashlib.sha256(open('pmtp/libatelier_siphash.so','rb').read()).hexdigest(); json.dump(d, open(p,'w'), indent=2)"
 export PMTP_REQUIRE_NATIVE_FFI=1
 timeout 300 python -m pytest tests -v --timeout=60
 
