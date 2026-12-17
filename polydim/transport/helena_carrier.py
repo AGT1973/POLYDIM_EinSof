@@ -421,9 +421,28 @@ class HelenaCarrier:
         )
 
     @staticmethod
+    def _bounded_zlib_decompress(compressed: bytes, expected_len: int, max_allowed_bytes: int = 64 * 1024 * 1024) -> bytes:
+        """Descomprime zlib con límite estricto previo para bloquear bombas de expansión."""
+        if expected_len <= 0 or expected_len > max_allowed_bytes:
+            raise ValueError(f"Unpacked size {expected_len} exceeds safe limit {max_allowed_bytes}")
+        decomp = zlib.decompressobj()
+        raw = decomp.decompress(compressed, max_length=expected_len)
+        if decomp.unconsumed_tail:
+            raise ValueError(f"Compressed payload exceeds expected size {expected_len} bytes (zlib bomb rejected)")
+        tail = decomp.flush()
+        if tail:
+            raw += tail
+        if not decomp.eof or len(raw) != expected_len:
+            raise ValueError(f"Truncated or mismatched zlib stream: got {len(raw)} bytes, expected {expected_len}")
+        return raw
+
+    @staticmethod
     def unpack_exact_fp64(payload_b64: str, dim: int = 4096) -> np.ndarray:
+        if dim <= 0:
+            raise ValueError(f"Invalid dimension: {dim}")
         compressed = base64.b64decode(payload_b64)
-        raw_bytes = zlib.decompress(compressed)
+        expected_bytes = int(dim) * 8
+        raw_bytes = HelenaCarrier._bounded_zlib_decompress(compressed, expected_bytes)
         vec = np.frombuffer(raw_bytes, dtype=np.float64).copy()
         if len(vec) != dim:
             raise ValueError(f"Unpacked dimension {len(vec)} does not match expected {dim}")
@@ -484,8 +503,11 @@ class HelenaCarrier:
                 idat_parts.append(cdata)
             elif ctype == b"IEND":
                 break
-        raw_scanlines = zlib.decompress(b"".join(idat_parts))
         stride = width * 4 + 1
+        if width <= 0 or height <= 0 or width > 16384 or height > 16384:
+            raise ValueError(f"Invalid PNG dimensions in Helena carrier: {width}x{height}")
+        expected_scanlines = height * stride
+        raw_scanlines = HelenaCarrier._bounded_zlib_decompress(b"".join(idat_parts), expected_scanlines)
         buf = bytearray()
         for r in range(height):
             row_start = r * stride
@@ -495,6 +517,8 @@ class HelenaCarrier:
         magic, dim, chk = struct.unpack("<II8s", bytes(buf[:16]))
         if magic != 0x484C4E41:
             raise ValueError("Invalid Helena magic inside PNG RGBA payload")
+        if dim == 0 or 16 + dim * 8 > len(buf):
+            raise ValueError(f"Invalid dimension {dim} for PNG RGBA payload buffer ({len(buf)} bytes)")
         payload = bytes(buf[16:16 + dim * 8])
         if hashlib.blake2s(payload, digest_size=8).digest() != chk:
             raise ValueError("BLAKE2s checksum mismatch in Helena PNG carrier")

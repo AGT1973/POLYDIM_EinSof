@@ -236,3 +236,10 @@ Este documento maestro está listo para ser publicado en cada canal siguiendo el
 * **LinkedIn:** Resumen ejecutivo de 3 párrafos enfocado en directores de laboratorio de IA y decanos universitarios con las capturas de silicio.
 * **Reddit (`r/MachineLearning`, `r/LocalLLaMA`):** Post técnico centrado en la eliminación del cuello de botella de KV Cache y la ejecución de 3.7 $\mu$s del compilador JIT en RAM.
 * **Discord (Comunidad Técnica):** Publicar el script de 1 línea de compilación para que los alumnos prueben el cartucho en sus propias máquinas.
+
+---
+
+## 9. CONTRATO ABI E INVARIANTES NUMÉRICOS (RED-TEAM 2026-12-17)
+
+- **Doble ABI de 64 bytes:** `PmtpCompactHeader` gobierna el bus doble-buffer Python (`pmtp/pmtp_shm_bus.py`) y `AtelierSlabHeader` gobierna el intercambio binario C++20/Rust (`pmtp/pmtp_types.py`). En ABI v1, `sequence` (`[48..56)`) queda fuera del alcance SipHash-2-4 (`[0..48)+payload`) y se protege con `PmtpReplayWindow` (`verify_atelier_slab_anti_replay`) hasta la transición a ABI v2.
+- **Escalera de Precisión Stiefel:** el defecto $\varepsilon = \|W^T W - I_k\|_F$ depende de $(D, k, \kappa)$ y de la aritmética FP64 (cota de admisibilidad `stiefel_tol = 1e-12`; retracción polar orden-4 con guarda espectral $\|E\|_F \le 0.45$ o fallback SVD preescalado; QR fail-closed ante overflow).

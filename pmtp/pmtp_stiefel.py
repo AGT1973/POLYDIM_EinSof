@@ -197,14 +197,34 @@ class PmtpStiefelAdapter:
 
     def project_to_spherical(self, h: np.ndarray) -> Tuple[np.ndarray, float]:
         """
-        Proyección con descomposición Dirección-Amplitud (u, rho) (T-MP16).
-        Regularización suave C^inf para eliminar barreras de gradiente y discontinuidad en el origen (SOTA Red Team).
+        Proyección Dirección-Amplitud `(u, rho)` sobre S^(r-1) con regularización suave C^inf (T-MP16).
+
+        Why:
+            Pre-escala `z_raw = h @ W` por `max_abs` con suma compensada `math.fsum` y `math.hypot`,
+            evitando overflow intermedio en `np.linalg.norm(z_raw)` y rechazando salidas no finitas.
+        Bound:
+            Rechaza `h`, `z_raw` o `rho` no finitos (`ValueError`, fail-closed); para vectores finitos
+            representables mantiene `| ||u||_2 - 1.0 | <= 1e-15` fuera de `eps_smooth = 1e-12`.
+        Silicon Witness:
+            `tests/test_redteam_council_20261216.py` y `tests/test_redteam_hardening_20261217.py`.
         """
-        z_raw = np.dot(h, self.W)
-        rho = float(np.linalg.norm(z_raw))
+        h_arr = np.asarray(h, dtype=np.float64)
+        if h_arr.size == 0 or not bool(np.all(np.isfinite(h_arr))):
+            raise ValueError("Non-finite or empty activation rejected in project_to_spherical (fail-closed)")
+        z_raw = np.dot(h_arr, self.W)
+        if not bool(np.all(np.isfinite(z_raw))):
+            raise ValueError("Non-finite projection output rejected in project_to_spherical (fail-closed)")
+        max_abs = float(np.max(np.abs(z_raw)))
         eps_smooth = 1e-12
-        rho_smooth = math.sqrt(rho * rho + eps_smooth * eps_smooth)
-        u = z_raw / rho_smooth
+        if max_abs == 0.0:
+            return np.zeros_like(z_raw, dtype=np.float64), 0.0
+        scaled = z_raw / max_abs
+        norm_scaled = math.sqrt(max(0.0, math.fsum((scaled * scaled).tolist())))
+        rho = max_abs * norm_scaled
+        if not math.isfinite(rho):
+            raise ValueError("Projection amplitude overflow rejected in project_to_spherical (fail-closed)")
+        rho_smooth = math.hypot(rho, eps_smooth)
+        u = (scaled / norm_scaled) * (rho / rho_smooth)
         return u, rho
 
     def inject_stiefel_residual(
@@ -280,14 +300,28 @@ class PmtpStiefelAdapter:
         if not enabled or abs(beta) == 0.0:
             return H.clone() if hasattr(H, "clone") else H.copy()
 
+        if (
+            not math.isfinite(float(rho_orig))
+            or not math.isfinite(float(rho_prime))
+            or not math.isfinite(float(beta))
+            or not bool(np.all(np.isfinite(u_orig)))
+            or not bool(np.all(np.isfinite(u_prime)))
+        ):
+            raise FloatingPointError("Entrada no finita en inject_sequence_residual")
+
         z_orig = rho_orig * u_orig
         z_prime = rho_prime * u_prime
         delta_z = z_prime - z_orig
+
+        if not bool(np.all(np.isfinite(delta_z))):
+            raise FloatingPointError("Delta z no finito en inject_sequence_residual")
 
         if np.all(delta_z == 0.0):
             return H.clone() if hasattr(H, "clone") else H.copy()
 
         delta_h_np = beta * np.dot(delta_z, self.W.T)
+        if not bool(np.all(np.isfinite(delta_h_np))):
+            raise FloatingPointError("Delta h no finito en inject_sequence_residual")
         if hasattr(H, "clone"):
             H_out = H.clone()
             delta_h_tensor = torch.from_numpy(delta_h_np).to(dtype=H.dtype, device=H.device)

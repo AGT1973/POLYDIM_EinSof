@@ -261,7 +261,10 @@ class PmtpAdmissibilityGate:
                 mode=mode,
                 reason="REJECTED_GATE3_INVALID_REFERENCE_ANCHOR",
             )
-        basis_cos = float(np.sum(X_arr * ref_arr) / max(1, k))
+        col_cosines = np.sum(X_arr * ref_arr, axis=0)
+        basis_cos_mean = float(np.sum(col_cosines) / max(1, k))
+        min_col_cos = float(np.min(col_cosines))
+        basis_cos = min(basis_cos_mean, min_col_cos)
 
         if anchor_operator is not None:
             spec_ok, _, spec_reason = self.validate_anchor_spectrum(anchor_operator, require_distinct_sv=False)
@@ -282,8 +285,16 @@ class PmtpAdmissibilityGate:
             aligned = grass_dist <= self.grassmann_tol
             reason = "ADMITTED_GRASSMANN_QUOTIENT" if aligned else f"REJECTED_GATE3_SUBSPACE_DRIFT({grass_dist:.3e})"
         else:
-            aligned = (grass_dist <= self.grassmann_tol) and (basis_cos >= self.basis_cosine_min)
-            reason = "ADMITTED_BASIS_FIXED" if aligned else f"REJECTED_GATE3_GAUGE_OR_ROTATION(cos={basis_cos:.4f})"
+            aligned = (
+                (grass_dist <= self.grassmann_tol)
+                and (basis_cos_mean >= self.basis_cosine_min)
+                and (min_col_cos >= self.basis_cosine_min)
+            )
+            reason = (
+                "ADMITTED_BASIS_FIXED"
+                if aligned
+                else f"REJECTED_GATE3_GAUGE_OR_ROTATION(mean_cos={basis_cos_mean:.4f},min_col_cos={min_col_cos:.4f})"
+            )
 
         return AdmissibilityVerdict(
             admitted=aligned,

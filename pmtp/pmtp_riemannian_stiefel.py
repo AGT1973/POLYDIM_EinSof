@@ -126,8 +126,16 @@ class PmtpRiemannianStiefel:
         if not np.isfinite(alpha) or not np.all(np.isfinite(W)) or not np.all(np.isfinite(Delta)):
             raise ValueError("Non-finite input (NaN/Inf) in qr_retraction")
         Delta_tan = cls.project_tangent(W, Delta)
+        max_dt = float(np.max(np.abs(Delta_tan)))
+        if max_dt > 0.0 and abs(float(alpha)) > (np.finfo(np.float64).max / 4.0) / max_dt:
+            raise np.linalg.LinAlgError("Step alpha * Delta_tan exceeds FP64 range in qr_retraction (overflow)")
         step = alpha * Delta_tan
-        Q, R_mat = np.linalg.qr(W + step, mode='reduced')
+        cand = W + step
+        if not bool(np.all(np.isfinite(cand))):
+            raise np.linalg.LinAlgError("Non-finite matrix W + alpha * Delta_tan in qr_retraction (overflow)")
+        Q, R_mat = np.linalg.qr(cand, mode='reduced')
+        if not bool(np.all(np.isfinite(Q))) or not bool(np.all(np.isfinite(R_mat))):
+            raise np.linalg.LinAlgError("Non-finite QR factor in qr_retraction")
         diag_R = np.diag(R_mat)
         phase = np.where(diag_R >= 0, 1.0, -1.0)
         return Q * phase
@@ -282,25 +290,42 @@ class PmtpRiemannianStiefel:
 
     @classmethod
     def _polar_retract_order4_exact(cls, Y: np.ndarray, iters: int = 4) -> np.ndarray:
-        """Retracción polar de orden 4 hacia St(D, r) con guarda SVD fail-closed."""
+        """Retracción polar de orden 4 hacia St(D, r) con guarda espectral y SVD fail-closed."""
         X = np.asarray(Y, dtype=np.float64)
         if X.ndim != 2 or X.shape[0] < X.shape[1] or not bool(np.all(np.isfinite(X))):
             raise ValueError("Fail-closed: entrada inválida o no finita en retracción polar RK4.")
         r = X.shape[1]
         eye = np.eye(r, dtype=np.float64)
-        # Pre-normalización por SVD si está lejos de St(D, r)
-        G0 = X.T @ X
-        if float(np.max(np.abs(G0 - eye))) > 0.45:
-            U, S, Vt = np.linalg.svd(X, full_matrices=False)
+        max_abs = float(np.max(np.abs(X)))
+        if max_abs == 0.0 or not math.isfinite(max_abs):
+            raise ValueError("Fail-closed: matriz nula o no finita en retracción polar RK4.")
+        # Evitar overflow en X.T @ X o divergencia cuando ||E||_2 >= 0.45 (||E||_inf no acota ||E||_2)
+        need_svd = max_abs > 1e75
+        if not need_svd:
+            G0 = X.T @ X
+            if not bool(np.all(np.isfinite(G0))):
+                need_svd = True
+            else:
+                E0 = G0 - eye
+                fro_e0 = float(np.linalg.norm(E0, ord="fro"))
+                if not math.isfinite(fro_e0) or fro_e0 > 0.45:
+                    need_svd = True
+        if need_svd:
+            U, S, Vt = np.linalg.svd(X / max_abs, full_matrices=False)
             if S.size == 0 or float(S[-1]) <= max(X.shape) * float(np.finfo(np.float64).eps) * float(S[0]):
                 raise ValueError("Fail-closed: colapso de rango durante integración RK4 Stiefel.")
             X = U @ Vt
         for _ in range(iters):
             G = X.T @ X
+            if not bool(np.all(np.isfinite(G))):
+                raise ValueError("Fail-closed: overflow en Gram durante retracción polar RK4.")
             E = G - eye
             if float(np.max(np.abs(E))) <= 2.0 * float(np.finfo(np.float64).eps):
                 break
-            X = X @ (eye - 0.5 * E + 0.375 * (E @ E) - 0.3125 * (E @ E @ E))
+            X_next = X @ (eye - 0.5 * E + 0.375 * (E @ E) - 0.3125 * (E @ E @ E))
+            if not bool(np.all(np.isfinite(X_next))):
+                raise ValueError("Fail-closed: divergencia numérica en retracción polar RK4.")
+            X = X_next
         return X
 
     @classmethod

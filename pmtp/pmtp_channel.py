@@ -12,6 +12,7 @@ Garantía de compatibilidad (verificada en tests/test_channel_fallback.py):
 """
 
 import json
+import math
 import sys
 from typing import Any, Dict, Optional, Tuple
 import numpy as np
@@ -52,12 +53,18 @@ class PmtpChannel:
             return msg
         try:
             vec = np.asarray(latent, dtype=np.float64).ravel()
-            if vec.size == 0 or not np.all(np.isfinite(vec)):
+            if vec.size == 0 or not bool(np.all(np.isfinite(vec))):
                 raise ValueError("latente vacío o con NaN/Inf")
-            nrm = float(np.linalg.norm(vec))
-            if nrm == 0.0:
+            max_abs = float(np.max(np.abs(vec)))
+            if max_abs == 0.0:
                 raise ValueError("latente nulo")
-            desc = self.bus.publish_tensor(vec / nrm)
+            scaled = vec / max_abs
+            norm_scaled = math.sqrt(max(0.0, math.fsum((scaled * scaled).tolist())))
+            nrm = max_abs * norm_scaled
+            if not math.isfinite(nrm) or nrm <= 0.0:
+                raise ValueError("norma latente no finita o fuera de rango FP64")
+            unit = scaled / norm_scaled
+            desc = self.bus.publish_tensor(unit)
             msg["pmtp"] = {"slab": desc, "dim": int(vec.size), "norm": nrm}
             self.fallback_active = False  # Auto-rearme tras éxito en SHM
         except Exception as exc:  # Degradación observable garantizada a UTF-8
@@ -72,9 +79,18 @@ class PmtpChannel:
         if not supports_pmtp or not meta or self.bus is None:
             return text, None
         try:
+            norm_val = float(meta["norm"])
+            if not math.isfinite(norm_val) or norm_val <= 0.0:
+                raise ValueError(f"norma PMTP inválida en metadatos: {norm_val}")
             unit = self.bus.read_tensor(meta["slab"], verify_stiefel=True)
+            expected_dim = meta.get("dim")
+            if expected_dim is not None and int(unit.size) != int(expected_dim):
+                raise ValueError(f"dimensión divergente en slab ({unit.size} != {expected_dim})")
+            out = unit * norm_val
+            if not bool(np.all(np.isfinite(out))):
+                raise ValueError("overflow no finito al reescalar latente en receive")
             self.fallback_active = False  # Auto-rearme tras lectura autenticada exitosa
-            return text, unit * float(meta["norm"])
+            return text, out
         except Exception as exc:
             self._record_degradation("receive", exc)
             return text, None

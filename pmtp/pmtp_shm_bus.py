@@ -542,7 +542,7 @@ class PmtpShmBus:
                 try:
                     hdr = self.read_header(sid)
                     r0 = hdr.state_and_readers & 0xFFFFFFFF
-                    r1 = (hdr.state_and_readers >> 32) & 0x7FFFFFFF
+                    r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
                     if r0 > 0 or r1 > 0:
                         # H-02 fix: nunca destruir ni unlikear memoria con lectores activos en SHM
                         continue
@@ -720,6 +720,8 @@ class PmtpShmBus:
             raise ValueError(f"Fail-closed: slab_id ({slab_id}) fuera de rango válido [0, {self.max_slabs}]")
         if slab_id > 0xFFFF:
             raise ValueError(f"Fail-closed: slab_id ({slab_id}) excede el límite de 16 bits (0xFFFF)")
+        if slab_id in self.slabs and not self.slabs[slab_id].get("released", False):
+            raise ValueError(f"Fail-closed: slab_id ({slab_id}) ya se encuentra activo; libérelo antes de reasignar")
         if self.max_slabs > 0 and len(self.slabs) >= self.max_slabs and slab_id not in self.slabs:
             raise ValueError(f"Fail-closed: se ha alcanzado el límite máximo de {self.max_slabs} slabs concurrentes")
         if num_elements <= 0:
@@ -1306,20 +1308,36 @@ class PmtpShmBus:
         return arr
 
     def release_slab(self, slab_descriptor: str):
-        """Retira un slab y zeroiza inmediatamente sus ranuras de payload."""
+        """Retira un slab marcando DESTROYING_BIT y zeroizando sus ranuras bajo lock."""
         parts = str(slab_descriptor).split("_")
         sid = int(parts[2])
         if sid in self.slabs:
-            info = self.slabs[sid]
-            info["released"] = True
-            shm = info["shm"]
-            try:
-                # Zeroizar payload al liberar slab (mantiene header con DESTROYING_BIT)
-                payload_start = HEADER_COMPACT_SIZE
-                payload_end = payload_start + 2 * info["payload_bytes"]
-                shm.buf[payload_start:payload_end] = b"\x00" * (payload_end - payload_start)
-            except Exception:
-                pass
+            with self._slab_guard(sid):
+                info = self.slabs.get(sid)
+                if info is None:
+                    return
+                shm = info["shm"]
+                try:
+                    hdr = self.read_header(sid)
+                    r0 = hdr.state_and_readers & 0xFFFFFFFF
+                    r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
+                    if r0 > 0 or r1 > 0:
+                        raise RuntimeError(
+                            f"Fail-closed: no se puede destruir slab {hex(sid)} con lectores activos (r0={r0}, r1={r1})"
+                        )
+                    destroy_sr = hdr.state_and_readers | (1 << 63)
+                    shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
+                except RuntimeError:
+                    raise
+                except Exception:
+                    pass
+                info["released"] = True
+                try:
+                    payload_start = HEADER_COMPACT_SIZE
+                    payload_end = payload_start + 2 * info["payload_bytes"]
+                    shm.buf[payload_start:payload_end] = b"\x00" * (payload_end - payload_start)
+                except Exception:
+                    pass
 
     def reap_expired_leases(self) -> int:
         """Recolecta y zeroiza únicamente slabs propios inactivos sin lectores activos en SHM (H-03 fix)."""
@@ -1340,7 +1358,7 @@ class PmtpShmBus:
                 try:
                     hdr = self.read_header(sid)
                     r0 = hdr.state_and_readers & 0xFFFFFFFF
-                    r1 = (hdr.state_and_readers >> 32) & 0x7FFFFFFF
+                    r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
                     if r0 > 0 or r1 > 0:
                         continue
                     cur_info["released"] = True
@@ -1398,7 +1416,7 @@ class PmtpShmBus:
                     if len(shm.buf) >= HEADER_COMPACT_SIZE:
                         hdr = PmtpCompactHeader.unpack(bytes(shm.buf[:HEADER_COMPACT_SIZE]), validate=False)
                         r0 = hdr.state_and_readers & 0xFFFFFFFF
-                        r1 = (hdr.state_and_readers >> 32) & 0x7FFFFFFF
+                        r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
                         if hdr.magic == PMTP_MAGIC_NUMBER and (r0 > 0 or r1 > 0):
                             continue
                         if hdr.magic == PMTP_MAGIC_NUMBER:
