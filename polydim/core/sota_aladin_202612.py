@@ -481,3 +481,142 @@ class LatentCartridgeCompressor:
             stiefel_defect=defect,
             blake2s_seal=seal,
         )
+
+
+# ---------------------------------------------------------------------------
+# OPTION_C [126337]: Conditional Counterdiabatic Complexity Audit (arXiv:2612.22336)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class CounterdiabaticScheduleReport:
+    n_qubits: int
+    total_time: float
+    trotter_steps: int
+    gauge_potential_norm: float
+    max_schedule_rate: float
+    adiabatic_error: float
+    counterdiabatic_error: float
+    adiabatic_2q_gates: int
+    counterdiabatic_2q_gates: int
+    net_error_reduction: float
+    gate_overhead_ratio: float
+    net_advantage_justified: bool
+
+
+class CounterdiabaticComplexityAuditor:
+    """
+    Audits digital counterdiabatic (CD) driving vs bare adiabatic simulation
+    on an N-qubit transverse-field Ising interpolation H(lam) = (1-lam)H_0 + lam H_1,
+    explicitly computing ||A_lam||, schedule rate d(lam)/dt, 2-qubit gate overhead,
+    and infidelity rather than assuming net circuit depth reduction (Dissent #3).
+    """
+
+    @staticmethod
+    def audit_schedule(
+        n_qubits: int = 4,
+        total_time: float = 1.5,
+        trotter_steps: int = 12,
+        coupling_j: float = 1.0,
+        transverse_h: float = 1.2,
+    ) -> CounterdiabaticScheduleReport:
+        if n_qubits < 2 or n_qubits > 8:
+            raise ValueError("n_qubits must lie in [2, 8] for exact Hilbert audit")
+        if total_time <= 0.0 or not math.isfinite(total_time):
+            raise ValueError("total_time must be finite > 0")
+        if trotter_steps < 2:
+            raise ValueError("trotter_steps must be >= 2")
+
+        dim = 1 << n_qubits
+        I2 = np.eye(2, dtype=np.complex128)
+        X = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.complex128)
+        Z = np.array([[1.0, 0.0], [0.0, -1.0]], dtype=np.complex128)
+        Y = np.array([[0.0, -1.0j], [1.0j, 0.0]], dtype=np.complex128)
+
+        def _op_1q(mat: np.ndarray, q: int) -> np.ndarray:
+            acc = np.array([[1.0]], dtype=np.complex128)
+            for idx in range(n_qubits):
+                acc = np.kron(acc, mat if idx == q else I2)
+            return acc
+
+        def _op_2q(m1: np.ndarray, q1: int, m2: np.ndarray, q2: int) -> np.ndarray:
+            acc = np.array([[1.0]], dtype=np.complex128)
+            for idx in range(n_qubits):
+                part = m1 if idx == q1 else (m2 if idx == q2 else I2)
+                acc = np.kron(acc, part)
+            return acc
+
+        H0 = sum((-transverse_h * _op_1q(X, q) for q in range(n_qubits)), np.zeros((dim, dim), dtype=np.complex128))
+        H1 = sum(
+            (-coupling_j * _op_2q(Z, q, Z, q + 1) for q in range(n_qubits - 1)),
+            np.zeros((dim, dim), dtype=np.complex128),
+        )
+        # First-order local adiabatic gauge potential ansatz A_lam = alpha * sum Y_q (and 2Q Z_q Y_{q+1})
+        A_1q = sum((_op_1q(Y, q) for q in range(n_qubits)), np.zeros((dim, dim), dtype=np.complex128))
+        A_2q = sum(
+            (_op_2q(Z, q, Y, q + 1) + _op_2q(Y, q, Z, q + 1) for q in range(n_qubits - 1)),
+            np.zeros((dim, dim), dtype=np.complex128),
+        )
+
+        # Target ground state of H1 and initial ground state of H0
+        _, vecs0 = np.linalg.eigh(H0)
+        _, vecs1 = np.linalg.eigh(H1)
+        psi_init = vecs0[:, 0]
+        psi_target = vecs1[:, 0]
+
+        dt = total_time / float(trotter_steps)
+        dH = H1 - H0
+        psi_ad = psi_init.copy()
+        psi_cd = psi_init.copy()
+        max_rate = 0.0
+        max_agp_norm = 0.0
+
+        def _expm_unitary(H: np.ndarray, step_dt: float) -> np.ndarray:
+            evals, evecs = np.linalg.eigh(0.5 * (H + H.conj().T))
+            phases = np.exp(-1.0j * evals * step_dt)
+            return (evecs * phases[None, :]) @ evecs.conj().T
+
+        for step in range(trotter_steps):
+            s = (step + 0.5) / float(trotter_steps)
+            lam = 0.5 * (1.0 - math.cos(math.pi * s))
+            lam_dot = (0.5 * math.pi / total_time) * math.sin(math.pi * s)
+            max_rate = max(max_rate, abs(lam_dot))
+
+            H_lam = (1.0 - lam) * H0 + lam * H1
+            # Variational AGP: minimize ||dH + i [A_lam, H_lam]||_F^2
+            term_1 = 1.0j * (A_1q @ H_lam - H_lam @ A_1q)
+            term_2 = 1.0j * (A_2q @ H_lam - H_lam @ A_2q)
+            basis = np.column_stack([term_1.reshape(-1), term_2.reshape(-1)])
+            rhs = (-dH).reshape(-1)
+            coeffs, _, _, _ = np.linalg.lstsq(basis, rhs, rcond=None)
+            A_lam = float(np.real(coeffs[0])) * A_1q + float(np.real(coeffs[1])) * A_2q
+            max_agp_norm = max(max_agp_norm, float(np.linalg.norm(A_lam, ord="fro")))
+
+            psi_ad = _expm_unitary(H_lam, dt) @ psi_ad
+            psi_cd = _expm_unitary(H_lam + lam_dot * A_lam, dt) @ psi_cd
+
+        fid_ad = float(abs(np.vdot(psi_target, psi_ad)) ** 2)
+        fid_cd = float(abs(np.vdot(psi_target, psi_cd)) ** 2)
+        err_ad = max(0.0, 1.0 - fid_ad)
+        err_cd = max(0.0, 1.0 - fid_cd)
+
+        # 2Q CNOT gate counts per Trotter step: ZZ needs 2 CNOTs per bond; ZY+YZ adds 4 CNOTs per bond
+        bonds = n_qubits - 1
+        gates_ad = trotter_steps * (2 * bonds)
+        gates_cd = trotter_steps * (6 * bonds)
+        gate_ratio = float(gates_cd) / float(max(gates_ad, 1))
+        net_err_red = err_ad - err_cd
+        justified = (err_cd < err_ad) and (net_err_red > 0.01)
+
+        return CounterdiabaticScheduleReport(
+            n_qubits=n_qubits,
+            total_time=float(total_time),
+            trotter_steps=trotter_steps,
+            gauge_potential_norm=max_agp_norm,
+            max_schedule_rate=max_rate,
+            adiabatic_error=err_ad,
+            counterdiabatic_error=err_cd,
+            adiabatic_2q_gates=gates_ad,
+            counterdiabatic_2q_gates=gates_cd,
+            net_error_reduction=net_err_red,
+            gate_overhead_ratio=gate_ratio,
+            net_advantage_justified=justified,
+        )

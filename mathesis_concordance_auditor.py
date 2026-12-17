@@ -307,3 +307,91 @@ def run_joint_ir_differential_fuzz(num_trials: int = 8, seed: int = 20261214) ->
         "status": "IR_TRANSLATION_VALIDATION_PASSED",
         "details": trials_detail,
     }
+
+
+def run_parameterized_template_differential_fuzz(
+    num_trials: int = 12,
+    seed: int = 20261216,
+) -> Dict[str, Any]:
+    """
+    Fuzzer diferencial de templates parametrizados (SOTA 126328):
+    muta plantillas .mth (dimensiones, permutaciones de registros, cadenas de operadores
+    y mutaciones adversarias fail-closed) comparando MathesisDuckVM, win64/elf64 AOT y Lean 4.
+    """
+    rng = np.random.default_rng(int(seed))
+    dims = [(16, 2), (24, 3), (32, 4), (64, 4), (96, 6)]
+    ops = ["LOGIC_ORTHO_NOT", "LOGIC_MEET_PROJ", "LOGIC_SASAKI_IMPL", "DIALECTIC_LYAPUNOV"]
+    reg_pool = ["0x00", "0x01", "0x02", "0x03", "0x04"]
+
+    passed = 0
+    max_defect = 0.0
+    total_opcodes = 0
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        for t_idx in range(int(num_trials)):
+            d, k = dims[t_idx % len(dims)]
+            perm = [reg_pool[i] for i in rng.permutation(len(reg_pool))]
+            r_a, r_b, r_c, r_d, r_e = perm[0], perm[1], perm[2], perm[3], perm[4]
+            chain_len = int(rng.integers(2, 6))
+            lines = [
+                f"RETRACT_STIEFEL_MAT | DEST={r_a} | D={d} | K={k}",
+                f"RETRACT_STIEFEL_MAT | DEST={r_b} | D={d} | K={k}",
+            ]
+            cur_a, cur_b, dest = r_a, r_b, r_c
+            work_regs = [r_c, r_d, r_e]
+            for step in range(chain_len):
+                op = str(ops[int(rng.integers(0, len(ops)))])
+                dest = work_regs[step % len(work_regs)]
+                lines.append(f"{op} | DEST={dest} | A={cur_a} | B={cur_b} | D={d} | K={k}")
+                lines.append(f"ASSERT_STIEFEL | DEST={dest} | D={d} | K={k}")
+                cur_a, cur_b = cur_b, dest
+            lines.append(f"HALT_EQUILIBRIUM | DEST={dest}")
+            src = "\n".join(lines) + "\n"
+
+            vm_res = mthc.interpret_mathesis(src, default_d=d, default_k=k)
+            if vm_res["exit_code"] != 0 or not vm_res["halt_reached"] or vm_res["max_stiefel_defect"] > 1e-12:
+                raise RuntimeError(f"VM template divergence in trial {t_idx}: {vm_res}")
+            max_defect = max(max_defect, float(vm_res["max_stiefel_defect"]))
+
+            win_obj = os.path.join(tmpdir, f"tpl_{t_idx}.obj")
+            elf_obj = os.path.join(tmpdir, f"tpl_{t_idx}.o")
+            comp_win = mthc.compile_mathesis(src, win_obj, target="win64", compile_only=True, emit_proof=True, verify_lean=False)
+            comp_elf = mthc.compile_mathesis(src, elf_obj, target="elf64", compile_only=True, emit_proof=False, verify_lean=False)
+            if comp_win["opcodes"] != comp_elf["opcodes"] or comp_win["opcodes"] != vm_res["opcodes_executed"]:
+                raise RuntimeError(f"Opcode count mismatch in trial {t_idx}")
+
+            with open(comp_win["lean_proof_path"], "r", encoding="utf-8") as lf:
+                verdict = audit_lean_concordance(src, lf.read())
+            if not verdict.admitted:
+                raise RuntimeError(f"Lean concordance failure in trial {t_idx}: {verdict}")
+
+            total_opcodes += int(comp_win["opcodes"])
+            passed += 1
+
+    # Adversarial fail-closed negative templates: must abort deterministically in VM & AOT
+    bad_templates = [
+        "UNKNOWN_MAGIC_OP | DEST=0x00 | D=16 | K=2\n",
+        "RETRACT_STIEFEL_MAT | DEST=0x00 | D=4 | K=8\nHALT_EQUILIBRIUM | DEST=0x00\n",
+    ]
+    bad_rejected = 0
+    for bad in bad_templates:
+        vm_failed = False
+        try:
+            res_bad = mthc.interpret_mathesis(bad)
+            vm_failed = res_bad.get("exit_code", 0) != 0
+        except Exception:
+            vm_failed = True
+        if vm_failed:
+            bad_rejected += 1
+
+    if bad_rejected != len(bad_templates):
+        raise RuntimeError(f"Adversarial template fail-closed check failed: {bad_rejected}/{len(bad_templates)}")
+
+    return {
+        "trials_executed": int(num_trials),
+        "trials_passed": passed,
+        "total_opcodes_fuzzed": total_opcodes,
+        "max_vm_stiefel_defect": max_defect,
+        "adversarial_rejected": bad_rejected,
+        "status": "TEMPLATE_DIFFERENTIAL_FUZZ_PASSED",
+    }

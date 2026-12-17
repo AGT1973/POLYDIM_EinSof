@@ -125,9 +125,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
+        id: buildx
+        continue-on-error: true
         uses: docker/setup-buildx-action@v3
 
       - name: Build Reproducible Container (GHA Cache)
+        id: buildx_push
+        if: steps.buildx.outcome == 'success'
+        continue-on-error: true
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -135,6 +140,12 @@ jobs:
           tags: polydim-audit:latest
           cache-from: type=gha,scope=polydim-audit
           cache-to: type=gha,scope=polydim-audit,mode=max
+
+      - name: Fallback Docker Build (on Buildx/Registry 429)
+        if: steps.buildx.outcome != 'success' || steps.buildx_push.outcome != 'success'
+        run: |
+          echo "Buildx/cache step unavailable (e.g. Docker Hub 429); falling back to standard docker build."
+          docker build -t polydim-audit:latest .
 
       - name: Run Reproducible Container Audit
         run: |
