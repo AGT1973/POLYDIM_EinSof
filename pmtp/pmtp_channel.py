@@ -11,11 +11,17 @@ Garantía de compatibilidad (verificada en tests/test_channel_fallback.py):
   * Auto-rearme: cuando una operación posterior vía SHM tiene éxito, PMTP_FLAG_FALLBACK_ACTIVE se limpia a False.
 """
 
+import hashlib
+import hmac
 import json
 import math
+import os
+import struct
 import sys
 from typing import Any, Dict, Optional, Tuple
 import numpy as np
+
+from .pmtp_procrustes import _chunked_fsum_sq
 
 
 class PmtpChannel:
@@ -26,6 +32,17 @@ class PmtpChannel:
         self.last_degradation: Optional[str] = None
         self.fallback_active: bool = False
         self.fallback_count: int = 0
+        self._fallback_auth_key: bytes = os.urandom(16)
+
+    def _meta_auth_key(self) -> bytes:
+        key = getattr(self.bus, "_auth_key", None)
+        if isinstance(key, (bytes, bytearray)) and len(key) > 0:
+            return bytes(key)
+        return self._fallback_auth_key
+
+    def _compute_meta_mac(self, slab_desc: str, dim: int, norm_val: float) -> str:
+        payload = f"{slab_desc}|{int(dim)}|".encode("utf-8") + struct.pack("<d", float(norm_val))
+        return hashlib.blake2s(payload, key=self._meta_auth_key(), digest_size=16).hexdigest()
 
     def _record_degradation(self, phase: str, exc: Exception) -> None:
         reason = f"{phase}: {type(exc).__name__}: {exc}"
@@ -59,13 +76,14 @@ class PmtpChannel:
             if max_abs == 0.0:
                 raise ValueError("latente nulo")
             scaled = vec / max_abs
-            norm_scaled = math.sqrt(max(0.0, math.fsum((scaled * scaled).tolist())))
+            norm_scaled = math.sqrt(max(0.0, _chunked_fsum_sq(scaled)))
             nrm = max_abs * norm_scaled
             if not math.isfinite(nrm) or nrm <= 0.0:
                 raise ValueError("norma latente no finita o fuera de rango FP64")
             unit = scaled / norm_scaled
             desc = self.bus.publish_tensor(unit)
-            msg["pmtp"] = {"slab": desc, "dim": int(vec.size), "norm": nrm}
+            meta_mac = self._compute_meta_mac(str(desc), int(vec.size), nrm)
+            msg["pmtp"] = {"slab": desc, "dim": int(vec.size), "norm": nrm, "mac": meta_mac}
             self.fallback_active = False  # Auto-rearme tras éxito en SHM
         except Exception as exc:  # Degradación observable garantizada a UTF-8
             self._record_degradation("send", exc)
@@ -79,12 +97,21 @@ class PmtpChannel:
         if not supports_pmtp or not meta or self.bus is None:
             return text, None
         try:
+            if not isinstance(meta, dict):
+                raise ValueError("metadatos PMTP inválidos")
             norm_val = float(meta["norm"])
             if not math.isfinite(norm_val) or norm_val <= 0.0:
                 raise ValueError(f"norma PMTP inválida en metadatos: {norm_val}")
-            unit = self.bus.read_tensor(meta["slab"], verify_stiefel=True)
+            slab_desc = meta.get("slab")
             expected_dim = meta.get("dim")
-            if expected_dim is not None and int(unit.size) != int(expected_dim):
+            meta_mac = meta.get("mac")
+            if expected_dim is None or not isinstance(meta_mac, str):
+                raise PermissionError("faltan dim o MAC autenticado en metadatos PMTP")
+            expected_mac = self._compute_meta_mac(str(slab_desc), int(expected_dim), norm_val)
+            if not hmac.compare_digest(expected_mac, meta_mac):
+                raise PermissionError("fallo de autenticación MAC en metadatos norm/dim/slab PMTP")
+            unit = self.bus.read_tensor(slab_desc, verify_stiefel=True)
+            if int(unit.size) != int(expected_dim):
                 raise ValueError(f"dimensión divergente en slab ({unit.size} != {expected_dim})")
             out = unit * norm_val
             if not bool(np.all(np.isfinite(out))):

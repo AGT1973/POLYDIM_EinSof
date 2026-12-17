@@ -10,11 +10,21 @@ import numpy as np
 from typing import Tuple, Optional
 
 
+def _chunked_fsum_sq(arr: np.ndarray, chunk_size: int = 8192) -> float:
+    """Suma compensada por bloques sin materializar listas O(D) en memoria Python."""
+    flat = np.asarray(arr, dtype=np.float64).ravel()
+    if flat.size == 0:
+        return 0.0
+    partials = [
+        float(np.dot(flat[start:start + chunk_size], flat[start:start + chunk_size]))
+        for start in range(0, flat.size, chunk_size)
+    ]
+    return float(math.fsum(partials))
+
+
 def _neumaier_sum_sq(arr: np.ndarray) -> float:
     """Suma compensada de Neumaier de los cuadrados de `arr` en FP64."""
-    flat = np.asarray(arr, dtype=np.float64).ravel()
-    sq = flat * flat
-    return float(math.fsum(sq))
+    return _chunked_fsum_sq(arr)
 
 
 def _neumaier_frobenius_norm(arr: np.ndarray) -> float:
@@ -29,8 +39,8 @@ def _neumaier_frobenius_norm(arr: np.ndarray) -> float:
         return 0.0
     if max_abs > 1e150 or max_abs < 1e-150:
         scaled = flat / max_abs
-        return max_abs * math.sqrt(max(0.0, float(math.fsum(scaled * scaled))))
-    return math.sqrt(max(0.0, float(math.fsum(flat * flat))))
+        return max_abs * math.sqrt(max(0.0, _chunked_fsum_sq(scaled)))
+    return math.sqrt(max(0.0, _chunked_fsum_sq(flat)))
 
 
 def _as_real_fp64_2d(arr: np.ndarray, name: str) -> np.ndarray:

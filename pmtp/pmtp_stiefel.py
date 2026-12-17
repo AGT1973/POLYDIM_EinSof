@@ -18,9 +18,9 @@ except ImportError:
     _HAS_TORCH = False
 
 try:
-    from .pmtp_procrustes import _neumaier_frobenius_norm
+    from .pmtp_procrustes import _neumaier_frobenius_norm, _chunked_fsum_sq
 except ImportError:
-    from pmtp_procrustes import _neumaier_frobenius_norm
+    from pmtp_procrustes import _neumaier_frobenius_norm, _chunked_fsum_sq
 
 class PmtpStiefelAdapter:
     """
@@ -203,8 +203,8 @@ class PmtpStiefelAdapter:
             Pre-escala `z_raw = h @ W` por `max_abs` con suma compensada `math.fsum` y `math.hypot`,
             evitando overflow intermedio en `np.linalg.norm(z_raw)` y rechazando salidas no finitas.
         Bound:
-            Rechaza `h`, `z_raw` o `rho` no finitos (`ValueError`, fail-closed); para vectores finitos
-            representables mantiene `| ||u||_2 - 1.0 | <= 1e-15` fuera de `eps_smooth = 1e-12`.
+            Rechaza `h`, `z_raw` o `rho` no finitos (`ValueError`, fail-closed); para `rho >= 1e-4`
+            mantiene `| ||u||_2 - 1.0 | <= 1e-15` con regularización suave `C^inf` cerca de `eps_smooth = 1e-12`.
         Silicon Witness:
             `tests/test_redteam_council_20261216.py` y `tests/test_redteam_hardening_20261217.py`.
         """
@@ -219,7 +219,7 @@ class PmtpStiefelAdapter:
         if max_abs == 0.0:
             return np.zeros_like(z_raw, dtype=np.float64), 0.0
         scaled = z_raw / max_abs
-        norm_scaled = math.sqrt(max(0.0, math.fsum((scaled * scaled).tolist())))
+        norm_scaled = math.sqrt(max(0.0, _chunked_fsum_sq(scaled)))
         rho = max_abs * norm_scaled
         if not math.isfinite(rho):
             raise ValueError("Projection amplitude overflow rejected in project_to_spherical (fail-closed)")
@@ -325,11 +325,20 @@ class PmtpStiefelAdapter:
         if hasattr(H, "clone"):
             H_out = H.clone()
             delta_h_tensor = torch.from_numpy(delta_h_np).to(dtype=H.dtype, device=H.device)
+            if not bool(torch.all(torch.isfinite(delta_h_tensor))):
+                raise FloatingPointError("Delta h no finito tras conversión a dtype de H")
             H_out[0, token_pos, :] = H_out[0, token_pos, :] + delta_h_tensor
+            if not bool(torch.all(torch.isfinite(H_out[0, token_pos, :]))):
+                raise FloatingPointError("H_out no finito tras inyección residual")
             return H_out
         else:
             H_out = H.copy()
-            H_out[0, token_pos, :] = H_out[0, token_pos, :] + delta_h_np.astype(H.dtype)
+            delta_h_cast = delta_h_np.astype(H.dtype)
+            if not bool(np.all(np.isfinite(delta_h_cast))):
+                raise FloatingPointError("Delta h no finito tras conversión a dtype de H")
+            H_out[0, token_pos, :] = H_out[0, token_pos, :] + delta_h_cast
+            if not bool(np.all(np.isfinite(H_out[0, token_pos, :]))):
+                raise FloatingPointError("H_out no finito tras inyección residual")
             return H_out
 
     def compute_orthogonality_defect(self) -> float:

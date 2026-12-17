@@ -137,6 +137,8 @@ class PmtpRiemannianStiefel:
         if not bool(np.all(np.isfinite(Q))) or not bool(np.all(np.isfinite(R_mat))):
             raise np.linalg.LinAlgError("Non-finite QR factor in qr_retraction")
         diag_R = np.diag(R_mat)
+        if np.any(np.abs(diag_R) <= 1e-12):
+            raise np.linalg.LinAlgError("Rank-deficient QR factor in qr_retraction (min|diag(R)| <= 1e-12)")
         phase = np.where(diag_R >= 0, 1.0, -1.0)
         return Q * phase
 

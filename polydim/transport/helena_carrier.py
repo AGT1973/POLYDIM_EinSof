@@ -422,27 +422,47 @@ class HelenaCarrier:
 
     @staticmethod
     def _bounded_zlib_decompress(compressed: bytes, expected_len: int, max_allowed_bytes: int = 64 * 1024 * 1024) -> bytes:
-        """Descomprime zlib con límite estricto previo para bloquear bombas de expansión."""
+        """Descomprime zlib con límite estricto previo para bloquear bombas de expansión y bytes residuales."""
         if expected_len <= 0 or expected_len > max_allowed_bytes:
             raise ValueError(f"Unpacked size {expected_len} exceeds safe limit {max_allowed_bytes}")
+        max_compressed = max_allowed_bytes + (max_allowed_bytes // 64) + 4096
+        if not isinstance(compressed, (bytes, bytearray, memoryview)) or len(compressed) > max_compressed:
+            raise ValueError("Compressed payload exceeds safe limit")
         decomp = zlib.decompressobj()
         raw = decomp.decompress(compressed, max_length=expected_len)
         if decomp.unconsumed_tail:
             raise ValueError(f"Compressed payload exceeds expected size {expected_len} bytes (zlib bomb rejected)")
-        tail = decomp.flush()
-        if tail:
-            raw += tail
+        if decomp.unused_data:
+            raise ValueError("Trailing bytes after zlib stream rejected in Helena carrier")
+        if not decomp.eof:
+            remaining = expected_len - len(raw)
+            if remaining <= 0:
+                raise ValueError(f"Zlib stream did not reach EOF within {expected_len} bytes (zlib bomb rejected)")
+            tail = decomp.flush(remaining)
+            if tail:
+                raw += tail
+            if decomp.unconsumed_tail or decomp.unused_data:
+                raise ValueError("Trailing or unconsumed data after zlib flush rejected")
         if not decomp.eof or len(raw) != expected_len:
             raise ValueError(f"Truncated or mismatched zlib stream: got {len(raw)} bytes, expected {expected_len}")
         return raw
 
     @staticmethod
     def unpack_exact_fp64(payload_b64: str, dim: int = 4096) -> np.ndarray:
-        if dim <= 0:
+        max_bytes = 64 * 1024 * 1024
+        if not isinstance(dim, int) or dim <= 0 or dim > (max_bytes // 8):
             raise ValueError(f"Invalid dimension: {dim}")
-        compressed = base64.b64decode(payload_b64)
+        if not isinstance(payload_b64, str):
+            raise ValueError("Invalid base64 payload type")
         expected_bytes = int(dim) * 8
-        raw_bytes = HelenaCarrier._bounded_zlib_decompress(compressed, expected_bytes)
+        max_compressed = expected_bytes + (expected_bytes // 64) + 4096
+        max_b64_len = ((max_compressed + 2) // 3) * 4 + 1024
+        if len(payload_b64) > max_b64_len:
+            raise ValueError(f"Base64 payload size {len(payload_b64)} exceeds bound {max_b64_len} for dim={dim}")
+        compressed = base64.b64decode(payload_b64)
+        if len(compressed) > max_compressed:
+            raise ValueError(f"Compressed payload size {len(compressed)} exceeds bound {max_compressed}")
+        raw_bytes = HelenaCarrier._bounded_zlib_decompress(compressed, expected_bytes, max_allowed_bytes=max_bytes)
         vec = np.frombuffer(raw_bytes, dtype=np.float64).copy()
         if len(vec) != dim:
             raise ValueError(f"Unpacked dimension {len(vec)} does not match expected {dim}")
@@ -484,36 +504,77 @@ class HelenaCarrier:
 
     @staticmethod
     def unpack_png_rgba_bytes(png_bytes: bytes) -> np.ndarray:
-        """Lossless pure-stdlib decoder for Helena PNG RGBA carrier."""
-        if not png_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        """Lossless pure-stdlib decoder for Helena PNG RGBA carrier with strict chunk bounds and CRC32 checks."""
+        max_bytes = 64 * 1024 * 1024
+        if not isinstance(png_bytes, (bytes, bytearray, memoryview)) or len(png_bytes) < 8:
+            raise ValueError("Invalid or truncated PNG byte stream in Helena PNG carrier")
+        if bytes(png_bytes[:8]) != b"\x89PNG\r\n\x1a\n":
             raise ValueError("Invalid PNG signature in Helena PNG carrier")
         pos = 8
+        total_len = len(png_bytes)
         width = height = 0
+        seen_ihdr = False
+        seen_iend = False
         idat_parts = []
-        while pos < len(png_bytes):
+        total_idat_bytes = 0
+        max_idat_bytes = max_bytes + (max_bytes // 64) + 4096
+
+        while pos < total_len:
+            if pos + 12 > total_len:
+                raise ValueError("Truncated PNG chunk header in Helena carrier")
             length = struct.unpack(">I", png_bytes[pos:pos + 4])[0]
-            ctype = png_bytes[pos + 4:pos + 8]
-            cdata = png_bytes[pos + 8:pos + 8 + length]
+            if length > max_bytes or pos + 12 + length > total_len:
+                raise ValueError(f"Truncated or oversized PNG chunk (length={length})")
+            ctype = bytes(png_bytes[pos + 4:pos + 8])
+            cdata = bytes(png_bytes[pos + 8:pos + 8 + length])
+            expected_crc = struct.unpack(">I", png_bytes[pos + 8 + length:pos + 12 + length])[0]
+            actual_crc = zlib.crc32(ctype + cdata) & 0xFFFFFFFF
+            if actual_crc != expected_crc:
+                raise ValueError(f"PNG chunk CRC32 mismatch in {ctype!r}: {actual_crc:#x} != {expected_crc:#x}")
             pos += 12 + length
+
             if ctype == b"IHDR":
-                width, height, bit_depth, color_type, _, _, _ = struct.unpack(">IIBBBBB", cdata)
-                if bit_depth != 8 or color_type != 6:
-                    raise ValueError("Unsupported PNG color format for Helena RGBA")
+                if seen_ihdr or len(cdata) != 13:
+                    raise ValueError("Invalid or duplicate IHDR chunk in Helena PNG carrier")
+                width, height, bit_depth, color_type, comp_m, filt_m, interlace = struct.unpack(">IIBBBBB", cdata)
+                if bit_depth != 8 or color_type != 6 or comp_m != 0 or filt_m != 0 or interlace != 0:
+                    raise ValueError("Unsupported PNG color/encoding format for Helena RGBA")
+                if width <= 0 or height <= 0 or width > 16384 or height > 16384:
+                    raise ValueError(f"Invalid PNG dimensions in Helena carrier: {width}x{height}")
+                expected_scanlines = height * (width * 4 + 1)
+                if expected_scanlines > max_bytes:
+                    raise ValueError(f"PNG scanlines ({expected_scanlines}) exceed safe limit {max_bytes}")
+                max_idat_bytes = expected_scanlines + (expected_scanlines // 64) + 4096
+                seen_ihdr = True
             elif ctype == b"IDAT":
+                if not seen_ihdr:
+                    raise ValueError("IDAT chunk before IHDR in Helena PNG carrier")
+                total_idat_bytes += len(cdata)
+                if total_idat_bytes > max_idat_bytes:
+                    raise ValueError(f"Cumulative IDAT size {total_idat_bytes} exceeds safe limit {max_idat_bytes}")
                 idat_parts.append(cdata)
             elif ctype == b"IEND":
+                if not seen_ihdr or len(cdata) != 0:
+                    raise ValueError("Invalid IEND chunk in Helena PNG carrier")
+                seen_iend = True
                 break
+
+        if not seen_ihdr or not seen_iend or pos != total_len or not idat_parts:
+            raise ValueError("Incomplete or trailing-data PNG stream in Helena carrier")
+
         stride = width * 4 + 1
-        if width <= 0 or height <= 0 or width > 16384 or height > 16384:
-            raise ValueError(f"Invalid PNG dimensions in Helena carrier: {width}x{height}")
         expected_scanlines = height * stride
-        raw_scanlines = HelenaCarrier._bounded_zlib_decompress(b"".join(idat_parts), expected_scanlines)
+        raw_scanlines = HelenaCarrier._bounded_zlib_decompress(
+            b"".join(idat_parts), expected_scanlines, max_allowed_bytes=max_bytes
+        )
         buf = bytearray()
         for r in range(height):
             row_start = r * stride
             if raw_scanlines[row_start] != 0:
                 raise ValueError("Unsupported PNG scanline filter in Helena carrier")
             buf.extend(raw_scanlines[row_start + 1:row_start + stride])
+        if len(buf) < 16:
+            raise ValueError("Truncated Helena header inside PNG RGBA payload")
         magic, dim, chk = struct.unpack("<II8s", bytes(buf[:16]))
         if magic != 0x484C4E41:
             raise ValueError("Invalid Helena magic inside PNG RGBA payload")

@@ -720,10 +720,11 @@ class PmtpShmBus:
             raise ValueError(f"Fail-closed: slab_id ({slab_id}) fuera de rango válido [0, {self.max_slabs}]")
         if slab_id > 0xFFFF:
             raise ValueError(f"Fail-closed: slab_id ({slab_id}) excede el límite de 16 bits (0xFFFF)")
-        if slab_id in self.slabs and not self.slabs[slab_id].get("released", False):
-            raise ValueError(f"Fail-closed: slab_id ({slab_id}) ya se encuentra activo; libérelo antes de reasignar")
-        if self.max_slabs > 0 and len(self.slabs) >= self.max_slabs and slab_id not in self.slabs:
-            raise ValueError(f"Fail-closed: se ha alcanzado el límite máximo de {self.max_slabs} slabs concurrentes")
+        with self._local_lock:
+            if slab_id in self.slabs and not self.slabs[slab_id].get("released", False):
+                raise ValueError(f"Fail-closed: slab_id ({slab_id}) ya se encuentra activo; libérelo antes de reasignar")
+            if self.max_slabs > 0 and len(self.slabs) >= self.max_slabs and slab_id not in self.slabs:
+                raise ValueError(f"Fail-closed: se ha alcanzado el límite máximo de {self.max_slabs} slabs concurrentes")
         if num_elements <= 0:
             raise ValueError(f"num_elements debe ser estrictamente positivo: {num_elements}")
         if self.max_dim > 0 and num_elements > self.max_dim:
@@ -1308,36 +1309,67 @@ class PmtpShmBus:
         return arr
 
     def release_slab(self, slab_descriptor: str):
-        """Retira un slab marcando DESTROYING_BIT y zeroizando sus ranuras bajo lock."""
-        parts = str(slab_descriptor).split("_")
-        sid = int(parts[2])
-        if sid in self.slabs:
-            with self._slab_guard(sid):
-                info = self.slabs.get(sid)
-                if info is None:
-                    return
-                shm = info["shm"]
-                try:
-                    hdr = self.read_header(sid)
-                    r0 = hdr.state_and_readers & 0xFFFFFFFF
-                    r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
-                    if r0 > 0 or r1 > 0:
-                        raise RuntimeError(
-                            f"Fail-closed: no se puede destruir slab {hex(sid)} con lectores activos (r0={r0}, r1={r1})"
-                        )
-                    destroy_sr = hdr.state_and_readers | (1 << 63)
-                    shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
-                except RuntimeError:
-                    raise
-                except Exception:
-                    pass
-                info["released"] = True
-                try:
-                    payload_start = HEADER_COMPACT_SIZE
-                    payload_end = payload_start + 2 * info["payload_bytes"]
-                    shm.buf[payload_start:payload_end] = b"\x00" * (payload_end - payload_start)
-                except Exception:
-                    pass
+        """Retira un slab marcando DESTROYING_BIT y zeroizando por bloques sus ranuras bajo lock (fail-closed)."""
+        desc_str = str(slab_descriptor)
+        expected_gen: Optional[int] = None
+        if desc_str.startswith("PMTP://"):
+            path = desc_str[len("PMTP://"):].split("/")
+            if len(path) < 3:
+                raise ValueError(f"Descriptor PMTP inválido: {desc_str}")
+            sid = int(path[1])
+            expected_gen = int(path[2])
+        else:
+            parts = desc_str.split("_")
+            sid = int(parts[2])
+            expected_gen = int(parts[3]) if len(parts) > 3 else None
+
+        with self._slab_guard(sid):
+            info = self.slabs.get(sid)
+            if info is None:
+                return
+            if info.get("quarantined", False):
+                raise RuntimeError(f"Fail-closed: slab {hex(sid)} ya se encuentra en QUARANTINED")
+            if info.get("released", False):
+                return
+            shm = info.get("shm")
+            try:
+                hdr = self.read_header(sid)
+                if expected_gen is not None and hdr.generation != expected_gen:
+                    raise RuntimeError(
+                        f"ABA generation mismatch on release_slab for slab {hex(sid)}: "
+                        f"expected {expected_gen}, got {hdr.generation}"
+                    )
+                r0 = hdr.state_and_readers & 0xFFFFFFFF
+                r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
+                if r0 > 0 or r1 > 0:
+                    raise RuntimeError(
+                        f"Fail-closed: no se puede destruir slab {hex(sid)} con lectores activos (r0={r0}, r1={r1})"
+                    )
+                destroy_sr = hdr.state_and_readers | (1 << 63)
+                shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
+            except RuntimeError:
+                raise
+            except Exception as exc:
+                info["quarantined"] = True
+                info["quarantine_reason"] = str(exc)
+                logger.error("PMTP release_slab: slab_id=%s puesto en QUARANTINED (%s)", hex(sid), exc)
+                raise RuntimeError(f"Fail-closed: slab {hex(sid)} puesto en QUARANTINED tras fallo de cabecera: {exc}") from exc
+
+            try:
+                payload_start = HEADER_COMPACT_SIZE
+                payload_end = payload_start + 2 * info["payload_bytes"]
+                total_payload = payload_end - payload_start
+                chunk = b"\x00" * min(65536, total_payload)
+                for off in range(payload_start, payload_end, len(chunk) if chunk else 1):
+                    end = min(off + len(chunk), payload_end)
+                    shm.buf[off:end] = chunk[:end - off]
+            except Exception as exc:
+                info["quarantined"] = True
+                info["quarantine_reason"] = str(exc)
+                logger.error("PMTP release_slab: fallo zeroizando slab_id=%s (%s) — QUARANTINED", hex(sid), exc)
+                raise RuntimeError(f"Fail-closed: fallo zeroizando payload de slab {hex(sid)}: {exc}") from exc
+
+            info["released"] = True
 
     def reap_expired_leases(self) -> int:
         """Recolecta y zeroiza únicamente slabs propios inactivos sin lectores activos en SHM (H-03 fix)."""

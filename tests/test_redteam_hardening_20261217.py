@@ -133,3 +133,104 @@ def test_shm_bus_blocks_active_slab_overwrite_and_sets_destroying_bit():
         assert bool(sr & (1 << 63))
     finally:
         bus.release_all()
+
+
+def test_gate3_basis_fixed_blocks_k201_householder_reflection():
+    from pmtp.pmtp_admissibility import PmtpAdmissibilityGate
+
+    gate = PmtpAdmissibilityGate()
+    rng = np.random.default_rng(17)
+    q_ref, _ = np.linalg.qr(rng.standard_normal((256, 201)))
+    v = np.ones((201, 1), dtype=np.float64) / math.sqrt(201.0)
+    H_ref = np.eye(201, dtype=np.float64) - 2.0 * (v @ v.T)
+    q_house = q_ref @ H_ref
+
+    v_basis = gate.evaluate(q_house, reference=q_ref, mode="basis_fixed")
+    assert v_basis.gate1_compilable and v_basis.gate2_stiefel_valid
+    assert not v_basis.gate3_semantic_aligned
+    assert not v_basis.admitted
+    assert "frob=" in v_basis.reason
+
+    v_grass = gate.evaluate(q_house, reference=q_ref, mode="grassmann_quotient")
+    assert v_grass.admitted
+
+    v_id = gate.evaluate(q_ref, reference=q_ref, mode="basis_fixed")
+    assert v_id.admitted
+
+
+def test_helena_carrier_rejects_trailing_unused_data_and_truncated_png():
+    from polydim.transport.helena_carrier import HelenaCarrier
+
+    raw = np.ones(8, dtype=np.float64).tobytes()
+    smuggled_b64 = base64.b64encode(zlib.compress(raw) + b"\x00\x01\x02\x03").decode("ascii")
+    with pytest.raises(ValueError, match="Trailing"):
+        HelenaCarrier.unpack_exact_fp64(smuggled_b64, dim=8)
+
+    oversized_b64 = "A" * 50000
+    with pytest.raises(ValueError, match="exceeds bound"):
+        HelenaCarrier.unpack_exact_fp64(oversized_b64, dim=8)
+
+    vec = np.linspace(-1.0, 1.0, 32, dtype=np.float64)
+    png_ok = HelenaCarrier.pack_png_rgba_bytes(vec)
+    assert np.allclose(HelenaCarrier.unpack_png_rgba_bytes(png_ok), vec, atol=0.0)
+
+    with pytest.raises(ValueError, match="Truncated"):
+        HelenaCarrier.unpack_png_rgba_bytes(png_ok[:25])
+
+    bad_crc = bytearray(png_ok)
+    bad_crc[30] ^= 0xFF
+    with pytest.raises(ValueError, match="CRC32"):
+        HelenaCarrier.unpack_png_rgba_bytes(bytes(bad_crc))
+
+    with pytest.raises(ValueError, match="trailing-data"):
+        HelenaCarrier.unpack_png_rgba_bytes(png_ok + b"\x00\x01")
+
+
+def test_shm_bus_release_slab_fail_closed_quarantine_and_aba_gen():
+    from pmtp.pmtp_shm_bus import PmtpShmBus
+
+    bus = PmtpShmBus(prefix="rt_fq", max_dim=64, max_slabs=4)
+    try:
+        desc1 = bus.publish_tensor(np.array([1.0] + [0.0] * 7, dtype=np.float64))
+        sid = int(desc1.split("_")[2])
+        # Update same slab to generation=2
+        bus.publish_snapshot_atomic(sid, np.array([0.0, 1.0] + [0.0] * 6, dtype=np.float64))
+        with pytest.raises(RuntimeError, match="ABA generation mismatch"):
+            bus.release_slab(desc1)
+        assert not bus.slabs[sid].get("released", False)
+
+        # Corrupt magic in header -> release_slab must quarantine (fail-closed) rather than mark released
+        shm = bus.slabs[sid]["shm"]
+        shm.buf[:4] = b"\x00\x00\x00\x00"
+        with pytest.raises(RuntimeError, match="QUARANTINED"):
+            bus.release_slab(f"SLAB_ID_{sid}_2")
+        assert bus.slabs[sid].get("quarantined", False) is True
+        assert bus.slabs[sid].get("released", False) is False
+    finally:
+        bus.release_all()
+
+
+def test_pmtp_channel_mac_binds_positive_norm_and_stiefel_narrowing_guard():
+    from pmtp.pmtp_channel import PmtpChannel
+    from pmtp.pmtp_shm_bus import PmtpShmBus
+    from pmtp.pmtp_stiefel import PmtpStiefelAdapter
+
+    bus = PmtpShmBus(prefix="rt_mac", max_dim=64, max_slabs=4)
+    ch = PmtpChannel(bus=bus, emit_warn_logs=False)
+    try:
+        vec = np.array([3.0, 4.0, 0.0, 0.0], dtype=np.float64)
+        msg = ch.send("ok", vec)
+        assert msg["pmtp"] is not None and "mac" in msg["pmtp"]
+
+        # Positive finite spoofed norm must fail MAC check
+        tampered = {"text": msg["text"], "pmtp": {**msg["pmtp"], "norm": 999.0}}
+        txt, out = ch.receive(tampered, supports_pmtp=True)
+        assert txt == "ok" and out is None and ch.fallback_active is True
+    finally:
+        bus.release_all()
+
+    ad = PmtpStiefelAdapter(16, 4)
+    H_fp16 = np.zeros((1, 3, 16), dtype=np.float16)
+    u_ok = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+    with pytest.raises(FloatingPointError):
+        ad.inject_sequence_residual(H_fp16, u_ok, 1e6, np.zeros(4), 0.0, beta=1.0)

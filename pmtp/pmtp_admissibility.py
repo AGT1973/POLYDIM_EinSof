@@ -261,10 +261,48 @@ class PmtpAdmissibilityGate:
                 mode=mode,
                 reason="REJECTED_GATE3_INVALID_REFERENCE_ANCHOR",
             )
-        col_cosines = np.sum(X_arr * ref_arr, axis=0)
-        basis_cos_mean = float(np.sum(col_cosines) / max(1, k))
+        if k <= 0:
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=True,
+                gate3_semantic_aligned=False,
+                stiefel_defect=stiefel_defect,
+                grassmann_distance=grass_dist,
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE3_EMPTY_COLUMNS",
+            )
+
+        D = X_arr.shape[0]
+        col_cosines = np.zeros(k, dtype=np.float64)
+        diff_frob_sq = 0.0
+        chunk_size = 65536
+        for start in range(0, D, chunk_size):
+            x_blk = X_arr[start:start + chunk_size, :]
+            r_blk = ref_arr[start:start + chunk_size, :]
+            col_cosines += np.einsum("ij,ij->j", x_blk, r_blk)
+            d_blk = x_blk - r_blk
+            diff_frob_sq += float(np.einsum("ij,ij->", d_blk, d_blk))
+
+        if not bool(np.all(np.isfinite(col_cosines))) or not math.isfinite(diff_frob_sq):
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=True,
+                gate3_semantic_aligned=False,
+                stiefel_defect=stiefel_defect,
+                grassmann_distance=grass_dist,
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE3_NON_FINITE_COSINES",
+            )
+
+        basis_cos_mean = float(np.sum(col_cosines) / k)
         min_col_cos = float(np.min(col_cosines))
         basis_cos = min(basis_cos_mean, min_col_cos)
+        diff_frob = math.sqrt(max(0.0, diff_frob_sq))
+        max_frob_err = min(1.0, 2.0 * math.sqrt(max(0.0, 1.0 - float(self.basis_cosine_min))))
 
         if anchor_operator is not None:
             spec_ok, _, spec_reason = self.validate_anchor_spectrum(anchor_operator, require_distinct_sv=False)
@@ -289,11 +327,16 @@ class PmtpAdmissibilityGate:
                 (grass_dist <= self.grassmann_tol)
                 and (basis_cos_mean >= self.basis_cosine_min)
                 and (min_col_cos >= self.basis_cosine_min)
+                and (diff_frob <= max_frob_err)
             )
             reason = (
                 "ADMITTED_BASIS_FIXED"
                 if aligned
-                else f"REJECTED_GATE3_GAUGE_OR_ROTATION(mean_cos={basis_cos_mean:.4f},min_col_cos={min_col_cos:.4f})"
+                else (
+                    f"REJECTED_GATE3_GAUGE_OR_ROTATION("
+                    f"mean_cos={basis_cos_mean:.4f},min_col_cos={min_col_cos:.4f},"
+                    f"frob={diff_frob:.4f}/{max_frob_err:.4f})"
+                )
             )
 
         return AdmissibilityVerdict(
