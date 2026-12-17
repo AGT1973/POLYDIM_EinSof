@@ -10,6 +10,26 @@ Politica de Despacho:
   - Envolvente Helena (Regla 3 / 3.1): Todo payload tensorial externo se envuelve con
     encode_4bit_quant_carrier / encode_png_carrier de helena_carrier_bridge.py.
 """
+try:  # [API_USAGE_LEDGER] registro real de uso de API keys -> PG16 api_usage_ledger
+    import os as _l_os
+    import sys as _l_sys
+    from pathlib import Path as _l_Path
+
+    _l_here = _l_Path(__file__).resolve()
+    _l_candidates = [
+        _l_os.environ.get("POLYDIM_SCRIPTS_DIR"),
+        str(_l_here.parent),
+        str(_l_here.parents[2] / "POLYDIM_EINSOF" / "scripts") if len(_l_here.parents) > 2 else "",
+    ]
+    for _l_dir in _l_candidates:
+        if _l_dir and (_l_Path(_l_dir) / "api_usage_ledger.py").exists():
+            if _l_dir not in _l_sys.path:
+                _l_sys.path.insert(0, _l_dir)
+            break
+    import api_usage_ledger as _l_ledger
+    _l_ledger.install()
+except Exception:
+    pass
 import argparse
 import asyncio
 import base64
@@ -58,11 +78,12 @@ def _resolve_gandalf_vault_dir() -> Path:
 
 
 GANDALF_VAULT_DIR = _resolve_gandalf_vault_dir()
-CAROUSEL_STATE_FILE = (
-    GANDALF_VAULT_DIR / "carousel_keys.json"
-    if (GANDALF_VAULT_DIR / "carousel_keys.json").exists()
-    else Path(r"C:\Users\eluithi\.gemini\config\mcp_carousel_state.json")
+CAROUSEL_STATE_FILE = Path(
+    os.environ.get("MCP_CAROUSEL_STATE_PATH")
+    or (Path.home() / ".gemini" / "config" / "mcp_carousel_state.json")
 )
+if not CAROUSEL_STATE_FILE.exists() and (GANDALF_VAULT_DIR / "carousel_keys.json").exists():
+    CAROUSEL_STATE_FILE = GANDALF_VAULT_DIR / "carousel_keys.json"
 GANDALF_ENV_FILE = GANDALF_VAULT_DIR / "keys.env"
 DEFAULT_BAILIAN_BASE = "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"
 OLLAMA_CANDIDATES = ("http://127.0.0.1:11434", "http://192.168.100.21:11434")
@@ -207,16 +228,22 @@ def _mark_carousel_cooldown(hub, key_value, reason):
     try:
         data = _load_carousel_cooldowns()
         now = int(time.time())
-        entries = data.setdefault(hub, [])
-        for entry in entries:
-            if entry.get("api_key") == key_value:
-                entry["fecha_consumo"] = now
-                entry["is_active"] = False
-                entry["ultimo_motivo_paro"] = reason[:120]
-                entry["veces_agotada"] = entry.get("veces_agotada", 0) + 1
-                break
-        CAROUSEL_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        CAROUSEL_STATE_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        carousel_hub = hub[:-5] if hub.endswith("_free") else hub
+        target_hubs = [hub] if hub == carousel_hub else [hub, carousel_hub]
+        updated = False
+        for th in target_hubs:
+            entries = data.get(th, [])
+            for entry in entries:
+                if entry.get("api_key") == key_value:
+                    entry["fecha_consumo"] = now
+                    entry["is_active"] = False
+                    entry["ultimo_motivo_paro"] = reason[:120]
+                    entry["veces_agotada"] = entry.get("veces_agotada", 0) + 1
+                    updated = True
+                    break
+        if updated:
+            CAROUSEL_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            CAROUSEL_STATE_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
     except Exception:
         pass
 
@@ -235,24 +262,29 @@ def resolve_candidate_keys(hub, vault):
             blocked.add(e.get("api_key"))
 
     candidates = []
+    seen = set()
     for kname in PROVIDER_KEY_POOLS.get(hub, []):
         val = vault.get(kname)
-        if val and val not in blocked and val not in [c[1] for c in candidates]:
+        if val and val not in blocked and val not in seen:
             candidates.append((kname, val))
-    if not candidates:
-        for idx, e in enumerate(cooldowns):
-            cval = str(e.get("api_key") or "").strip()
-            if cval and cval not in blocked and cval not in [c[1] for c in candidates]:
-                candidates.append((f"carousel_{carousel_hub}_{idx+1}", cval))
+            seen.add(val)
+    # Siempre encadenar todas las keys activas del carrusel para rotacion completa ante 429/401
+    for idx, e in enumerate(cooldowns):
+        cval = str(e.get("api_key") or "").strip()
+        if cval and cval not in blocked and cval not in seen:
+            alias = (e.get("metadata") or {}).get("alias") or f"carousel_{carousel_hub}_{idx+1}"
+            candidates.append((str(alias), cval))
+            seen.add(cval)
     if not candidates:
         for kname in PROVIDER_KEY_POOLS.get(hub, []):
             val = vault.get(kname)
-            if val and val not in [c[1] for c in candidates]:
+            if val and val not in seen:
                 candidates.append((kname, val))
+                seen.add(val)
     return candidates
 
 
-def _http_post_json(url, headers, body, timeout=45):
+def _http_post_json(url, headers, body, timeout=25):
     req = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST"
     )
@@ -260,13 +292,77 @@ def _http_post_json(url, headers, body, timeout=45):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _call_with_rotation(hub, candidates, request_fn, label, model):
-    """Ejecuta una llamada HTTP rotando claves ante 401/403/429 sin exponer secretos."""
+def _is_model_not_found(status_code, err_body):
+    low = (err_body or "").lower()
+    if status_code == 404:
+        return True
+    return status_code == 400 and any(
+        tok in low
+        for tok in (
+            "model_not_found",
+            "does not exist",
+            "no longer available",
+            "not found for api version",
+            "unknown model",
+            "not a valid model",
+        )
+    )
+
+
+def _discover_live_model(kind, hub, base_url, key, failed_model, extra_headers=None):
+    """Consulta /models en vivo ante HTTP 404 sin quemar claves del carrusel."""
+    skip_kw = ("embed", "whisper", "guard", "tts", "image", "orpheus", "lyria", "audio", "realtime", "dall-e", "moderation", "aqa")
+    try:
+        if kind == "gemini":
+            url = f"https://generativelanguage.googleapis.com/v1beta/models?key={key}"
+            req = urllib.request.Request(url, headers={"User-Agent": "polydim-sabios/2.0"})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                items = json.loads(r.read().decode("utf-8")).get("models", [])
+            ids = [
+                m["name"].replace("models/", "")
+                for m in items
+                if "generateContent" in m.get("supportedGenerationMethods", [])
+                and not any(s in m["name"].lower() for s in skip_kw)
+                and m["name"].replace("models/", "") != failed_model
+            ]
+            for pref in ("gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-flash-latest"):
+                if pref in ids:
+                    return pref
+            return next((x for x in ids if "gemini-" in x or "gemma-" in x), None)
+        url = f"{base_url.rstrip('/')}/models"
+        headers = {"Authorization": f"Bearer {key}", "User-Agent": "polydim-sabios/2.0"}
+        if extra_headers:
+            headers.update(extra_headers)
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as r:
+            items = json.loads(r.read().decode("utf-8")).get("data", [])
+        ids = [
+            m.get("id", "")
+            for m in items
+            if m.get("id") and m.get("id") != failed_model and not any(s in m["id"].lower() for s in skip_kw)
+        ]
+        if hub == "openrouter_free":
+            free_ids = [x for x in ids if x == "openrouter/free" or x.endswith(":free")]
+            for pref in ("openrouter/free", "google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"):
+                if pref in free_ids:
+                    return pref
+            return free_ids[0] if free_ids else None
+        for pref in ("openai/gpt-oss-120b", "qwen/qwen3.8-27b", "gemma-4-31B-it", "GLM-5.3"):
+            if pref in ids:
+                return pref
+        return ids[0] if ids else None
+    except Exception:
+        return None
+
+
+def _call_with_rotation(hub, candidates, request_fn, label, model, discover_fn=None):
+    """Ejecuta una llamada HTTP rotando claves ante 401/403/429 y auto-descubriendo ante 404."""
     t0 = time.time()
     last_err = "Sin claves configuradas en active_vault"
-    for kname, key in candidates:
+    tried_404_discovery = False
+    for kname, key in candidates[:5]:
         try:
-            text = request_fn(key)
+            text = request_fn(key, model)
             return {
                 "sabio": label,
                 "model": model,
@@ -274,11 +370,32 @@ def _call_with_rotation(hub, candidates, request_fn, label, model):
                 "key_alias": kname,
                 "status": "OK",
                 "latency_ms": round((time.time() - t0) * 1000),
-                "opinion": text.strip()[:600],
+                "opinion": text.strip()[:max(600, getattr(request_fn, "clip_chars", 600))],
             }
         except urllib.error.HTTPError as e:
             err_body = e.read().decode("utf-8", errors="replace")[:240]
             last_err = f"HTTP {e.code} ({kname}): {err_body}"
+            if _is_model_not_found(e.code, err_body):
+                if discover_fn and not tried_404_discovery:
+                    tried_404_discovery = True
+                    alt_model = discover_fn(key, model)
+                    if alt_model:
+                        try:
+                            text = request_fn(key, alt_model)
+                            return {
+                                "sabio": label,
+                                "model": alt_model,
+                                "replaced_obsolete_model": model,
+                                "auto_discovered": True,
+                                "hub": hub,
+                                "key_alias": kname,
+                                "status": "OK",
+                                "latency_ms": round((time.time() - t0) * 1000),
+                                "opinion": text.strip()[:max(600, getattr(request_fn, "clip_chars", 600))],
+                            }
+                        except Exception as e2:
+                            last_err = f"HTTP {e.code} -> auto-discovery {alt_model} fail ({kname}): {e2}"
+                break
             err_low = err_body.lower()
             should_rotate = e.code in (401, 402, 403, 429) or (
                 e.code == 400 and any(w in err_low for w in ("credit", "balance", "billing", "quota"))
@@ -305,7 +422,7 @@ def call_openai_compat(hub, base_url, model, prompt, max_tokens, vault, label, e
     candidates = resolve_candidate_keys(hub, vault)
     url = f"{base_url.rstrip('/')}/chat/completions"
 
-    def _do(key):
+    def _do(key, target_model=model):
         headers = {
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
@@ -313,9 +430,9 @@ def call_openai_compat(hub, base_url, model, prompt, max_tokens, vault, label, e
         }
         if extra_headers:
             headers.update(extra_headers)
-        effective_tokens = max(max_tokens, 1024) if any(x in model for x in ("qwen4", "deepseek-v4", "kimi-k3.1", "gemini-4", "gpt-oss", "opus-5.5")) else max_tokens
+        effective_tokens = max(max_tokens * 4, 4096) if any(x in target_model for x in ("qwen4", "deepseek-v4", "kimi-k3.1", "gemini-4", "gpt-oss", "fable-5", "mythos-5", "astra", "glm-5.4", "grok-4.7")) else max_tokens
         body = {
-            "model": model,
+            "model": target_model,
             "messages": [{"role": "user", "content": prompt}],
         }
         if "api.openai.com" in base_url or hub == "openai":
@@ -323,18 +440,46 @@ def call_openai_compat(hub, base_url, model, prompt, max_tokens, vault, label, e
         else:
             body["max_tokens"] = effective_tokens
             body["temperature"] = temperature
-        data = _http_post_json(url, headers, body, timeout=75)
+        if "openrouter.ai" in base_url:
+            body["reasoning"] = {"max_tokens": 1024}
+        req_timeout = 75
+        data = _http_post_json(url, headers, body, timeout=req_timeout)
         msg = data["choices"][0]["message"]
-        return msg.get("content") or msg.get("reasoning_content") or msg.get("reasoning") or json.dumps(msg)[:300]
+        txt = (msg.get("content") or msg.get("reasoning_content") or msg.get("reasoning") or "").strip()
+        if not txt:
+            raise ValueError(f"Empty content returned by {target_model}")
+        return txt
 
-    return _call_with_rotation(hub, candidates, _do, label, model)
+    _do.clip_chars = max(900, max_tokens * 6)
+    res = _call_with_rotation(
+        hub,
+        candidates[:2] if hub == "kimi" else candidates,
+        _do,
+        label,
+        model,
+        discover_fn=lambda k, fm: _discover_live_model("openai", hub, base_url, k, fm, extra_headers=extra_headers),
+    )
+    if res.get("status") != "OK" and hub == "kimi":
+        or_res = call_openai_compat(
+            "openrouter",
+            "https://openrouter.ai/api/v1",
+            "moonshotai/kimi-k3.1-pro",
+            prompt,
+            max_tokens,
+            vault,
+            "Kimi K3.1 Pro (OpenRouter Failover)",
+            extra_headers={"HTTP-Referer": "https://github.com/AGT1973/POLYDIM_EinSof", "X-Title": "POLYDIM-Sabios"},
+        )
+        if or_res.get("status") == "OK":
+            return or_res
+    return res
 
 
 def call_anthropic(model, prompt, max_tokens, vault, label):
     candidates = resolve_candidate_keys("claude", vault)
     url = "https://api.anthropic.com/v1/messages"
 
-    def _do(key):
+    def _do(key, target_model=model):
         headers = {
             "x-api-key": key,
             "anthropic-version": "2023-06-01",
@@ -342,14 +487,20 @@ def call_anthropic(model, prompt, max_tokens, vault, label):
             "User-Agent": "polydim-sabios/2.0",
         }
         body = {
-            "model": model,
-            "max_tokens": max_tokens,
+            "model": target_model,
+            "max_tokens": max(max_tokens * 3, 1536),
             "messages": [{"role": "user", "content": prompt}],
         }
-        data = _http_post_json(url, headers, body, timeout=75)
-        blocks = [b.get("text", "") for b in data.get("content", []) if b.get("type") == "text"]
-        return "\n".join(blocks).strip()
+        data = _http_post_json(url, headers, body)
+        blocks = [b.get("text", "") for b in data.get("content", []) if b.get("type") == "text" and b.get("text")]
+        if not blocks:
+            blocks = [b.get("thinking", "") for b in data.get("content", []) if b.get("thinking")]
+        txt = "\n".join(blocks).strip()
+        if not txt:
+            raise ValueError(f"Empty Anthropic response for {target_model}")
+        return txt
 
+    _do.clip_chars = max(900, max_tokens * 6)
     res = _call_with_rotation("claude", candidates, _do, label, model)
     if res.get("status") != "OK":
         or_res = call_openai_compat(
@@ -368,31 +519,49 @@ def call_anthropic(model, prompt, max_tokens, vault, label):
     return res
 
 
-def call_gemini(model, prompt, max_tokens, vault, label):
-    candidates = resolve_candidate_keys("gemini", vault)
+def call_gemini(model, prompt, max_tokens, vault, label, hub="gemini"):
+    candidates = resolve_candidate_keys(hub, vault)
 
-    def _do(key):
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    def _do(key, target_model=model):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent?key={key}"
+        out_budget = max(max_tokens * 4, 4096) if "gemini-4" in target_model else max(max_tokens * 2, 1024)
         body = {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"maxOutputTokens": max(max_tokens, 1024), "temperature": 0.2},
+            "generationConfig": {"maxOutputTokens": out_budget, "temperature": 0.2},
         }
-        data = _http_post_json(url, {"Content-Type": "application/json"}, body)
+        data = _http_post_json(url, {"Content-Type": "application/json"}, body, timeout=75)
         parts = data["candidates"][0]["content"]["parts"]
         answer_parts = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")]
         if not answer_parts:
             answer_parts = [p.get("text", "") for p in parts if p.get("text")]
-        return "".join(answer_parts)
+        text = "".join(answer_parts).strip()
+        if not text:
+            raise ValueError(f"Empty response from {target_model} (thinking tokens exhausted output budget)")
+        return text
 
-    return _call_with_rotation("gemini", candidates, _do, label, model)
+    _do.clip_chars = max(600, max_tokens * 6)
+    return _call_with_rotation(
+        hub,
+        candidates,
+        _do,
+        label,
+        model,
+        discover_fn=lambda k, fm: _discover_live_model("gemini", hub, "", k, fm),
+    )
 
 
 def probe_ollama_models():
+    embed_kw = ("minilm", "embed", "bge", "nomic", "mxbai")
     for base in OLLAMA_CANDIDATES:
         try:
             with urllib.request.urlopen(f"{base}/api/tags", timeout=3) as r:
                 data = json.loads(r.read().decode("utf-8"))
-                return base, [m["name"] for m in data.get("models", [])]
+                names = [
+                    m["name"]
+                    for m in data.get("models", [])
+                    if not any(k in m["name"].lower() for k in embed_kw)
+                ]
+                return base, names
         except Exception:
             continue
     return None, []
@@ -410,7 +579,7 @@ def call_ollama(base, model, prompt, max_tokens):
                 "stream": False,
                 "options": {"temperature": 0.1, "num_predict": max_tokens},
             },
-            timeout=35,
+            timeout=90,
         )
         return {
             "sabio": f"ALADIN/Ollama ({model})",
@@ -432,33 +601,39 @@ def call_ollama(base, model, prompt, max_tokens):
 
 
 def build_free_sabios_roster():
-    """Roster Free-Tier ($0 USD) sin gasto de saldo."""
+    """Roster Free-Tier ($0 USD) — Verificado contra catalogos /models vivos 2026-12-16."""
     or_headers = {"HTTP-Referer": "https://github.com/AGT1973/POLYDIM_EinSof", "X-Title": "POLYDIM-Sabios-Free"}
     return [
-        {"label": "Groq Free (llama-3.3-70b-versatile)", "kind": "openai", "hub": "groq", "base": "https://api.groq.com/openai/v1", "model": "llama-3.3-70b-versatile", "tier": "FREE_0_USD"},
-        {"label": "SambaNova Free (DeepSeek-R1-Distill-Llama-70B)", "kind": "openai", "hub": "sambanova", "base": "https://api.sambanova.ai/v1", "model": "DeepSeek-R1-Distill-Llama-70B", "tier": "FREE_0_USD"},
-        {"label": "OpenRouter Free (deepseek/deepseek-r1:free)", "kind": "openai", "hub": "openrouter_free", "base": "https://openrouter.ai/api/v1", "model": "deepseek/deepseek-r1:free", "headers": or_headers, "tier": "FREE_0_USD"},
-        {"label": "Google AI Studio Free (gemini-2.5-flash)", "kind": "gemini", "hub": "gemini_free", "model": "gemini-2.5-flash", "tier": "FREE_0_USD"},
+        {"label": "Groq Free (openai/gpt-oss-120b)", "kind": "openai", "hub": "groq", "base": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b", "tier": "FREE_0_USD"},
+        {"label": "Groq Free (qwen/qwen3.8-27b)", "kind": "openai", "hub": "groq", "base": "https://api.groq.com/openai/v1", "model": "qwen/qwen3.8-27b", "tier": "FREE_0_USD"},
+        {"label": "OpenRouter Free (openrouter/free)", "kind": "openai", "hub": "openrouter_free", "base": "https://openrouter.ai/api/v1", "model": "openrouter/free", "headers": or_headers, "tier": "FREE_0_USD"},
+        {"label": "OpenRouter Free (google/gemma-4-31b-it:free)", "kind": "openai", "hub": "openrouter_free", "base": "https://openrouter.ai/api/v1", "model": "google/gemma-4-31b-it:free", "headers": or_headers, "tier": "FREE_0_USD"},
+        {"label": "Google AI Studio Free (gemini-3-flash-preview)", "kind": "gemini", "hub": "gemini_free", "model": "gemini-3-flash-preview", "tier": "FREE_0_USD"},
+        {"label": "Google AI Studio Free (gemini-3.1-flash-lite)", "kind": "gemini", "hub": "gemini_free", "model": "gemini-3.1-flash-lite", "tier": "FREE_0_USD"},
     ]
 
 
 def build_sabios_roster(bailian_base):
-    """Roster SOTA pago (requiere --paid explicitamente)."""
+    """Roster SOTA pago — Verificado contra catalogos vivos 2026-12-07."""
     or_headers = {"HTTP-Referer": "https://github.com/AGT1973/POLYDIM_EinSof", "X-Title": "POLYDIM-Sabios"}
     return [
-        {"label": "Kimi K3.1 Pro (Moonshot Direct Paid)", "kind": "openai", "hub": "kimi_paid", "base": "https://api.moonshot.ai/v1", "model": "kimi-k3.1-pro", "temperature": 1.0, "tier": "PAID"},
-        {"label": "DeepSeek V4 Pro (Direct Paid)", "kind": "openai", "hub": "deepseek", "base": "https://api.deepseek.com/v1", "model": "deepseek-v4-pro", "tier": "PAID"},
-        {"label": "Claude Opus 5.5 (Anthropic Direct)", "kind": "claude", "hub": "claude", "model": "claude-opus-5-5", "tier": "PAID"},
-        {"label": "Qwen3.8 Max (Alibaba Bailian SG)", "kind": "openai", "hub": "bailian", "base": bailian_base, "model": "qwen3.8-max", "tier": "PAID"},
-        {"label": "DeepSeek V4.1 Flash (Bailian SG)", "kind": "openai", "hub": "bailian", "base": bailian_base, "model": "deepseek-v4.1-flash", "tier": "PAID"},
-        {"label": "Gemini 3.8 Flash (Google Direct Paid)", "kind": "gemini", "hub": "gemini_paid", "model": "gemini-3.8-flash", "tier": "PAID"},
-        {"label": "Gemini 4 Hydrogen (Google Direct)", "kind": "gemini", "hub": "gemini_paid", "model": "gemini-4-hydrogen", "tier": "PAID"},
-        {"label": "Zhipu Z.ai GLM-5.4 (Direct Paid)", "kind": "openai", "hub": "zhipu_paid", "base": "https://api.z.ai/api/paas/v4", "model": "glm-5.4", "tier": "PAID"},
-        {"label": "Cerebras gpt-oss-120b (WSE)", "kind": "openai", "hub": "cerebras", "base": "https://api.cerebras.ai/v1", "model": "gpt-oss-120b", "tier": "PAID"},
+        {"label": "Claude Opus 5.5 (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "anthropic/claude-opus-5.5", "headers": or_headers, "tier": "PAID"},
         {"label": "OpenAI Astra (Direct Paid $30)", "kind": "openai", "hub": "openai", "base": "https://api.openai.com/v1", "model": "gpt-6.2-astra", "tier": "PAID"},
-        {"label": "OpenAI GPT-6.2 Astra (OpenRouter #1)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "openai/gpt-6.2-astra", "headers": or_headers, "tier": "PAID"},
-        {"label": "DeepSeek V4 Pro (OpenRouter #2)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "deepseek/deepseek-v4-pro-0813", "headers": or_headers, "tier": "PAID"},
-        {"label": "Gemini 4 Carbon (OpenRouter #3)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "google/gemini-4-carbon", "headers": or_headers, "tier": "PAID"},
+        {"label": "OpenAI Astra Pro (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "openai/gpt-6.2-astra-pro", "headers": or_headers, "tier": "PAID"},
+        {"label": "Google Gemini 3.8 Flash (Direct Paid)", "kind": "gemini", "hub": "gemini_paid", "model": "gemini-3.8-flash", "tier": "PAID"},
+        {"label": "Google Gemini 4 (Direct Paid)", "kind": "gemini", "hub": "gemini_paid", "model": "gemini-4-hydrogen", "tier": "PAID"},
+        {"label": "Google Neon (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "google/gemini-4-neon", "headers": or_headers, "tier": "PAID"},
+        {"label": "Qwen3.8 Max (Bailian SG)", "kind": "openai", "hub": "bailian", "base": bailian_base, "model": "qwen3.8-max", "tier": "PAID"},
+        {"label": "DeepSeek V4.1 Flash (Bailian SG)", "kind": "openai", "hub": "bailian", "base": bailian_base, "model": "deepseek-v4.1-flash", "tier": "PAID"},
+        {"label": "DeepSeek V4 Pro (Direct Paid)", "kind": "openai", "hub": "deepseek", "base": "https://api.deepseek.com/v1", "model": "deepseek-v4-pro", "tier": "PAID"},
+        {"label": "DeepSeek V4 Pro (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "deepseek/deepseek-v4-pro-0813", "headers": or_headers, "tier": "PAID"},
+        {"label": "Qwen4 35B-A3B MoE (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "qwen/qwen4-35b-a3b", "headers": or_headers, "tier": "PAID"},
+        {"label": "Zhipu Z.ai GLM-5.4 (Direct Paid)", "kind": "openai", "hub": "zhipu_paid", "base": "https://api.z.ai/api/paas/v4", "model": "glm-5.4", "tier": "PAID"},
+        {"label": "Z.ai GLM-5.4 (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "z-ai/glm-5.4", "headers": or_headers, "tier": "PAID"},
+        {"label": "Kimi K3.1 Pro (Moonshot Direct Paid)", "kind": "openai", "hub": "kimi_paid", "base": "https://api.moonshot.ai/v1", "model": "kimi-k3.1-pro", "temperature": 1.0, "tier": "PAID"},
+        {"label": "Kimi K3.1 Pro (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "moonshotai/kimi-k3.1-pro", "headers": or_headers, "tier": "PAID"},
+        {"label": "xAI Grok 4.7 (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "x-ai/grok-4.7", "headers": or_headers, "tier": "PAID"},
+        {"label": "Cerebras WSE (qwen-3.8-27b)", "kind": "openai", "hub": "cerebras", "base": "https://api.cerebras.ai/v1", "model": "qwen-3.8-27b", "tier": "PAID"},
     ]
 
 
@@ -592,11 +767,11 @@ async def run_sabios_fanout(
             ))
         elif kind == "gemini":
             tasks.append(asyncio.to_thread(
-                call_gemini, item["model"], prompt, max_tokens, vault, item["label"]
+                call_gemini, item["model"], prompt, max_tokens, vault, item["label"], item.get("hub", "gemini")
             ))
 
     if ollama_base and ollama_models:
-        for slug in ollama_models[:3]:
+        for slug in ollama_models[:1]:
             tasks.append(asyncio.to_thread(call_ollama, ollama_base, slug, prompt, max_tokens))
 
     results = await asyncio.gather(*tasks, return_exceptions=True)

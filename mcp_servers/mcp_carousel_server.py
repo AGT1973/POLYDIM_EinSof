@@ -354,7 +354,8 @@ def main():
                                     "properties": {
                                         "prompt": {"type": "string", "description": "Consulta tecnica o problema para el Tribunal de Sabios."},
                                         "max_tokens": {"type": "integer", "description": "Limite de tokens por sabio (defecto 160)."},
-                                        "include_local": {"type": "boolean", "description": "Incluir nodos locales ALADIN/Ollama si estan en linea (defecto true)."}
+                                        "include_local": {"type": "boolean", "description": "Incluir nodos locales ALADIN/Ollama si estan en linea (defecto true)."},
+                                        "allow_paid": {"type": "boolean", "description": "false = /council Free-Tier ($0 USD, defecto); true = /deep-council SOTA pagas + free."}
                                     },
                                     "required": ["prompt"]
                                 }
@@ -411,7 +412,10 @@ def main():
                     p_txt = args.get("prompt", "")
                     m_tok = int(args.get("max_tokens", 160))
                     inc_loc = bool(args.get("include_local", True))
-                    res_sabios = asyncio.run(sabios_dispatcher.run_sabios_fanout(p_txt, max_tokens=m_tok, include_local=inc_loc))
+                    allow_paid = bool(args.get("allow_paid", False))
+                    res_sabios = asyncio.run(sabios_dispatcher.run_sabios_fanout(
+                        p_txt, max_tokens=m_tok, include_local=inc_loc, allow_paid=allow_paid
+                    ))
                     text_out = json.dumps(res_sabios, ensure_ascii=False, indent=2)
                 elif name == "carousel_sync_vault_keys":
                     scripts_dir = r"E:\POLYDIM_EINSOF\scripts"

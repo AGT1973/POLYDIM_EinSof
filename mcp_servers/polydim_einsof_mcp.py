@@ -220,13 +220,13 @@ TOOLS = [
     },
     {
         "name": "ask_student_api_pool",
-        "description": "Ejecuta inferencia usando API Keys gratuitas de alumnos/carrusel (Google AI Studio gemini-3.8-flash/gemini-3.5-flash-lite, Groq, Cerebras, OpenRouter) sin OAuth de navegador. Rota automaticamente ante 429/503.",
+        "description": "Ejecuta inferencia usando API Keys gratuitas de alumnos/carrusel (Google AI Studio gemini-3.5-flash-lite/gemini-3-flash-preview, Groq openai/gpt-oss-120b, Cerebras qwen-3.8-27b, OpenRouter openrouter/free) sin OAuth de navegador. Rota automaticamente ante 429/503 y auto-descubre /models ante 404.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "prompt": {"type": "string", "description": "Consulta tecnica, educativa o de codigo."},
                 "provider": {"type": "string", "description": "Proveedor: auto, gemini, groq, cerebras, openrouter (por defecto auto).", "default": "auto"},
-                "model": {"type": "string", "description": "Modelo opcional (ej: gemini-3.8-flash, gemini-3.5-flash-lite, openai/gpt-oss-120b, qwen-3.8-27b)."},
+                "model": {"type": "string", "description": "Modelo opcional (ej: gemini-3.5-flash-lite, gemini-3-flash-preview, openai/gpt-oss-120b, qwen-3.8-27b, openrouter/free)."},
                 "student_alias": {"type": "string", "description": "Alias o email opcional del alumno en metadata del carrusel para usar su API Key primero."},
                 "api_key": {"type": "string", "description": "API Key explicita opcional para esta llamada (no se registra en logs)."},
                 "temperature": {"type": "number", "description": "Temperatura 0.0 a 1.0 (por defecto 0.2).", "default": 0.2}
@@ -395,13 +395,31 @@ _CAROUSEL_STATE_PATH = Path(os.environ.get(
 _PROVIDER_DEFAULTS = {
     "gemini": {
         "hubs": ("gemini_free", "gemini"),
-        "model": "gemini-3.8-flash",
-        "fallback_models": ("gemini-3.5-flash-lite",),
+        "model": "gemini-3.5-flash-lite",
+        "fallback_models": ("gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.8-flash"),
         "env": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     },
-    "groq": {"hubs": ("groq",), "model": "openai/gpt-oss-120b", "base": "https://api.groq.com/openai/v1", "env": ("GROQ_API_KEY",)},
-    "cerebras": {"hubs": ("cerebras",), "model": "qwen-3.8-27b", "base": "https://api.cerebras.ai/v1", "env": ("CEREBRAS_API_KEY",)},
-    "openrouter": {"hubs": ("openrouter",), "model": "qwen/qwen3-coder:free", "base": "https://openrouter.ai/api/v1", "env": ("OPENROUTER_API_KEY",)},
+    "groq": {
+        "hubs": ("groq",),
+        "model": "openai/gpt-oss-120b",
+        "fallback_models": ("qwen/qwen3.8-27b",),
+        "base": "https://api.groq.com/openai/v1",
+        "env": ("GROQ_API_KEY",),
+    },
+    "cerebras": {
+        "hubs": ("cerebras",),
+        "model": "qwen-3.8-27b",
+        "fallback_models": ("gpt-oss-120b",),
+        "base": "https://api.cerebras.ai/v1",
+        "env": ("CEREBRAS_API_KEY",),
+    },
+    "openrouter": {
+        "hubs": ("openrouter_free", "openrouter"),
+        "model": "openrouter/free",
+        "fallback_models": ("google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"),
+        "base": "https://openrouter.ai/api/v1",
+        "env": ("OPENROUTER_API_KEY",),
+    },
 }
 
 
@@ -509,6 +527,46 @@ def _invoke_openai_compat_rest(base_url: str, api_key: str, model: str, prompt: 
     return (msg.get("content") or msg.get("reasoning") or "").strip() or "(Sin texto)"
 
 
+def _discover_live_pool_model(prov: str, spec: dict, key: str, failed_models: set[str]) -> str | None:
+    """Queries live /models endpoint on HTTP 404 without putting valid keys in cooldown."""
+    skip_kw = ("embed", "whisper", "guard", "tts", "image", "orpheus", "lyria", "audio", "realtime", "dall-e", "moderation", "aqa")
+    try:
+        if prov == "gemini":
+            url = f"https://generativelanguage.googleapis.com/v1beta/models?key={key}"
+            req = urllib.request.Request(url, headers={"User-Agent": "POLYDIM-Einsof-MCP/2.1"})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                items = json.loads(r.read().decode("utf-8")).get("models", [])
+            ids = [
+                m["name"].replace("models/", "")
+                for m in items
+                if "generateContent" in m.get("supportedGenerationMethods", [])
+                and not any(s in m["name"].lower() for s in skip_kw)
+                and m["name"].replace("models/", "") not in failed_models
+            ]
+            for pref in ("gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-flash-latest"):
+                if pref in ids:
+                    return pref
+            return next((x for x in ids if "gemini-" in x or "gemma-" in x), None)
+        url = f"{spec['base'].rstrip('/')}/models"
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}", "User-Agent": "POLYDIM-Einsof-MCP/2.1"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            items = json.loads(r.read().decode("utf-8")).get("data", [])
+        ids = [
+            m.get("id", "")
+            for m in items
+            if m.get("id") and m.get("id") not in failed_models and not any(s in m["id"].lower() for s in skip_kw)
+        ]
+        if prov == "openrouter":
+            free_ids = [x for x in ids if x == "openrouter/free" or x.endswith(":free")]
+            for pref in ("openrouter/free", "google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"):
+                if pref in free_ids:
+                    return pref
+            return free_ids[0] if free_ids else None
+        return ids[0] if ids else None
+    except Exception:
+        return None
+
+
 def call_student_api_pool(
     prompt: str,
     provider: str = "auto",
@@ -534,14 +592,18 @@ def call_student_api_pool(
             errors.append(f"{prov}: sin API keys activas")
             continue
 
+        tried_404_discovery = False
         for hub, alias, key in candidates:
             models_to_try = [target_model]
-            if prov == "gemini":
-                for fm in spec.get("fallback_models", ()):
-                    if fm != target_model:
-                        models_to_try.append(fm)
+            for fm in (spec["model"], *spec.get("fallback_models", ())):
+                if fm and fm not in models_to_try:
+                    models_to_try.append(fm)
 
-            for m_try in models_to_try:
+            idx = 0
+            failed_404 = set()
+            while idx < len(models_to_try):
+                m_try = models_to_try[idx]
+                idx += 1
                 try:
                     t0 = time.perf_counter()
                     if prov == "gemini":
@@ -555,7 +617,30 @@ def call_student_api_pool(
                 except urllib.error.HTTPError as e:
                     body = e.read().decode("utf-8", errors="replace")[:180]
                     errors.append(f"{prov}({alias}/{m_try}): HTTP {e.code}")
-                    if e.code == 503 and m_try != models_to_try[-1]:
+                    if e.code == 404 or (
+                        e.code in (400, 404)
+                        and any(
+                            tok in body.lower()
+                            for tok in (
+                                "model_not_found",
+                                "does not exist",
+                                "no longer available",
+                                "not found for api version",
+                                "unknown model",
+                                "not a valid model",
+                            )
+                        )
+                    ):
+                        failed_404.add(m_try)
+                        if idx >= len(models_to_try) and not tried_404_discovery:
+                            tried_404_discovery = True
+                            live_m = _discover_live_pool_model(prov, spec, key, failed_404)
+                            if live_m and live_m not in models_to_try:
+                                models_to_try.append(live_m)
+                        if idx < len(models_to_try):
+                            continue
+                        break
+                    if e.code == 503 and idx < len(models_to_try):
                         continue
                     if e.code in (401, 402, 403, 429) or (e.code == 400 and "quota" in body.lower()):
                         if not api_key:
@@ -564,7 +649,7 @@ def call_student_api_pool(
                     break
                 except Exception as e:
                     errors.append(f"{prov}({alias}/{m_try}): {type(e).__name__}: {e}")
-                    if m_try != models_to_try[-1]:
+                    if idx < len(models_to_try):
                         continue
                     break
 
