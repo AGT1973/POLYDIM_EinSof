@@ -5,19 +5,20 @@ POLYDIM-EINSOF — Instalador Soberano de 1-Clic para Antigravity IDE (v2.0 Hard
 Sello de Calibración: 19.11.2026 | Ecosistema POLYDIM-EINSOF | Ariel García Traba
 Configura y verifica en silicio el entorno EINSOF-II + Mathesis PMTP:
   1. Verifica Python >= 3.8 y asegura NumPy (>= 1.26 recomendado) antes de registrar MCP.
-  2. Descubre Ollama con failover multi-nodo: local (127.0.0.1:11434) -> ALADIN LAN (192.168.100.21:11434).
+  2. Descubre Ollama local (127.0.0.1:11434) y solo consulta un host LAN si se indica --aladin-host / ALADIN_HOST.
   3. Valida modelos reales disponibles (sin crear alias engañosos sobre modelos ajenos).
-  4. Respalda y configura ~/.gemini/config/mcp_config.json verificando rutas fisicas en disco.
+  4. Muestra diff unificado y pide confirmacion (o --yes) antes de modificar configuraciones MCP.
   5. Ejecuta smoke-test real JSON-RPC 2.0 stdio (Stiefel <= 1e-15 + rechazo k > D) antes de Exit Code 0.
 
 Uso:
-  python setup_einsof.py [--aladin-host 192.168.100.21] [--open-intro]
+  python setup_einsof.py [--aladin-host <LAN_IP>] [--yes] [--open-intro]
 """
 
 import sys
 import os
 import json
 import time
+import difflib
 import shutil
 import argparse
 import platform
@@ -29,7 +30,7 @@ from pathlib import Path
 SUITE_DIR = Path(__file__).resolve().parent
 MCP_DIR = SUITE_DIR / "mcp_servers"
 LOCAL_OLLAMA_URL = "http://127.0.0.1:11434"
-DEFAULT_ALADIN_IP = os.environ.get("ALADIN_HOST", "192.168.100.21")
+DEFAULT_ALADIN_IP = os.environ.get("ALADIN_HOST", "").strip()
 
 
 def print_banner():
@@ -74,13 +75,14 @@ def _probe_ollama(url: str, timeout: float = 2.0) -> tuple[bool, list[str]]:
         return False, []
 
 
-def check_or_start_ollama(aladin_ip: str) -> tuple[str | None, list[str], bool]:
+def check_or_start_ollama(aladin_ip: str = "") -> tuple[str | None, list[str], bool]:
     """Retorna (endpoint_activo, lista_modelos, es_local)."""
     env_url = os.environ.get("OLLAMA_HOST", "").strip()
     if env_url and not env_url.startswith(("http://", "https://")):
         env_url = f"http://{env_url}"
 
-    print(f"\n[2/5] Descubriendo motor Ollama (Local -> ALADIN {aladin_ip}:11434)...")
+    target_desc = f"Local -> LAN {aladin_ip}:11434" if aladin_ip else "Local 127.0.0.1:11434"
+    print(f"\n[2/5] Descubriendo motor Ollama ({target_desc})...")
     if env_url:
         ok, models = _probe_ollama(env_url, timeout=2.0)
         if ok:
@@ -109,13 +111,21 @@ def check_or_start_ollama(aladin_ip: str) -> tuple[str | None, list[str], bool]:
     except Exception as e:
         print(f"  [!] No se pudo iniciar Ollama local: {e}")
 
-    aladin_url = f"http://{aladin_ip}:11434"
-    ok, models = _probe_ollama(aladin_url, timeout=2.5)
-    if ok:
-        print(f"  [OK] Failover LAN activo -> Nodo ALADIN ONLINE en {aladin_url} ({len(models)} modelos).")
-        return aladin_url, models, False
+    remote_ip = (aladin_ip or "").strip()
+    if not remote_ip and sys.stdin and sys.stdin.isatty():
+        try:
+            remote_ip = input("  [?] IP/host de nodo Ollama LAN remoto opcional (Enter para omitir): ").strip()
+        except EOFError:
+            remote_ip = ""
 
-    print("  [!] Ningun servidor Ollama local o ALADIN responde actualmente.")
+    if remote_ip:
+        aladin_url = f"http://{remote_ip}:11434"
+        ok, models = _probe_ollama(aladin_url, timeout=2.5)
+        if ok:
+            print(f"  [OK] Failover LAN activo -> Nodo remoto ONLINE en {aladin_url} ({len(models)} modelos).")
+            return aladin_url, models, False
+
+    print("  [!] Ningun servidor Ollama local o remoto configurado responde actualmente.")
     print("      Las herramientas matematicas Stiefel/PMTP seguiran funcionando 100% en silicio local.")
     return None, [], False
 
@@ -191,21 +201,61 @@ def _resolve_mcp_paths() -> tuple[Path, Path | None]:
     return einsof_mcp, mathesis_mcp
 
 
-def configure_antigravity_mcp(endpoint: str | None, default_model: str) -> tuple[Path, dict]:
+def _confirm_file_write(target_path: Path, old_text: str, new_text: str, assume_yes: bool = False) -> bool:
+    """Muestra diff unificado y exige confirmacion explicita o --yes antes de escribir."""
+    if old_text == new_text:
+        print(f"  [=] Sin cambios pendientes en: {target_path}")
+        return False
+
+    diff_lines = list(
+        difflib.unified_diff(
+            old_text.splitlines(),
+            new_text.splitlines(),
+            fromfile=f"a/{target_path}",
+            tofile=f"b/{target_path}",
+            lineterm="",
+        )
+    )
+    print(f"\n  --- Diff propuesto para {target_path} ---")
+    for line in diff_lines[:60]:
+        print(f"  {line}")
+    if len(diff_lines) > 60:
+        print(f"  ... ({len(diff_lines) - 60} lineas adicionales)")
+
+    if assume_yes:
+        return True
+
+    if not sys.stdin or not sys.stdin.isatty():
+        print(f"  [!] Modo no interactivo sin --yes: escritura omitida en {target_path}.")
+        return False
+
+    try:
+        ans = input(f"  [?] Aplicar cambios en {target_path}? [s/N]: ").strip().lower()
+    except EOFError:
+        ans = ""
+    if ans in ("s", "si", "sí", "y", "yes"):
+        return True
+    print(f"  [!] Escritura omitida por el usuario en {target_path}.")
+    return False
+
+
+def configure_antigravity_mcp(
+    endpoint: str | None,
+    default_model: str,
+    assume_yes: bool = False,
+) -> tuple[Path, dict]:
     print("\n[4/5] Configurando integracion MCP en Antigravity IDE...")
     einsof_mcp, mathesis_mcp = _resolve_mcp_paths()
 
     config_dir = Path.home() / ".gemini" / "config"
-    config_dir.mkdir(parents=True, exist_ok=True)
     config_path = config_dir / "mcp_config.json"
 
+    old_primary_text = ""
     mcp_config = {"mcpServers": {}}
     if config_path.exists():
+        old_primary_text = config_path.read_text(encoding="utf-8")
         try:
-            mcp_config = json.loads(config_path.read_text(encoding="utf-8"))
-            backup_path = config_dir / "mcp_config.json.bak"
-            shutil.copy2(config_path, backup_path)
-            print(f"  [i] Respaldo previo guardado en: {backup_path}")
+            mcp_config = json.loads(old_primary_text)
         except Exception:
             mcp_config = {"mcpServers": {}}
 
@@ -237,8 +287,15 @@ def configure_antigravity_mcp(endpoint: str | None, default_model: str) -> tuple
             },
         }
 
-    config_path.write_text(json.dumps(mcp_config, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"  [OK] mcp_config.json actualizado en: {config_path}")
+    new_primary_text = json.dumps(mcp_config, indent=2, ensure_ascii=False)
+    if _confirm_file_write(config_path, old_primary_text, new_primary_text, assume_yes=assume_yes):
+        config_dir.mkdir(parents=True, exist_ok=True)
+        if config_path.exists():
+            backup_path = config_dir / "mcp_config.json.bak"
+            shutil.copy2(config_path, backup_path)
+            print(f"  [i] Respaldo previo guardado en: {backup_path}")
+        config_path.write_text(new_primary_text, encoding="utf-8")
+        print(f"  [OK] mcp_config.json actualizado en: {config_path}")
 
     # Sincronizar tambien con rutas adicionales de Antigravity/IDEs si existen en la maquina del alumno
     for extra_cfg in (
@@ -247,16 +304,22 @@ def configure_antigravity_mcp(endpoint: str | None, default_model: str) -> tuple
     ):
         if extra_cfg.parent.exists() and extra_cfg != config_path:
             try:
+                old_ext_text = ""
                 ext_data = {"mcpServers": {}}
                 if extra_cfg.exists():
-                    ext_data = json.loads(extra_cfg.read_text(encoding="utf-8"))
+                    old_ext_text = extra_cfg.read_text(encoding="utf-8")
+                    ext_data = json.loads(old_ext_text)
                 if not isinstance(ext_data, dict) or "mcpServers" not in ext_data:
                     ext_data = {"mcpServers": {}}
                 ext_data["mcpServers"]["polydim_einsof"] = mcp_config["mcpServers"]["polydim_einsof"]
                 if "mathesis_pmtp" in mcp_config["mcpServers"]:
                     ext_data["mcpServers"]["mathesis_pmtp"] = mcp_config["mcpServers"]["mathesis_pmtp"]
-                extra_cfg.write_text(json.dumps(ext_data, indent=2, ensure_ascii=False), encoding="utf-8")
-                print(f"  [OK] Configuracion MCP sincronizada en: {extra_cfg}")
+                new_ext_text = json.dumps(ext_data, indent=2, ensure_ascii=False)
+                if _confirm_file_write(extra_cfg, old_ext_text, new_ext_text, assume_yes=assume_yes):
+                    if extra_cfg.exists():
+                        shutil.copy2(extra_cfg, extra_cfg.with_suffix(extra_cfg.suffix + ".bak"))
+                    extra_cfg.write_text(new_ext_text, encoding="utf-8")
+                    print(f"  [OK] Configuracion MCP sincronizada en: {extra_cfg}")
             except Exception:
                 pass
 
@@ -365,30 +428,48 @@ def verify_mathesis_and_atelier(start_atelier: bool = False, port: int = 8766) -
         return f"ONLINE (http://127.0.0.1:{port}/)"
 
     if start_atelier and aiide_py.exists():
-        print(f"  [*] Iniciando Atelier Studio (aiide_server.py) en http://127.0.0.1:{port}/ ...")
+        log_dir = SUITE_DIR / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_path = log_dir / "aiide_server.log"
+        print(f"  [*] Iniciando Atelier Studio (aiide_server.py) en segundo plano en http://127.0.0.1:{port}/ ...")
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
-        subprocess.Popen(
-            [sys.executable, str(aiide_py), str(port)],
-            cwd=str(SUITE_DIR),
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=creationflags,
-        )
+        with open(log_path, "ab") as log_fp:
+            proc = subprocess.Popen(
+                [sys.executable, str(aiide_py), str(port)],
+                cwd=str(SUITE_DIR),
+                stdout=log_fp,
+                stderr=subprocess.STDOUT,
+                creationflags=creationflags,
+            )
+        stop_cmd = f"Stop-Process -Id {proc.pid}" if os.name == "nt" else f"kill {proc.pid}"
+        print(f"  [i] aiide_server.py en segundo plano | PID={proc.pid} | log={log_path}")
+        print(f"      Para detenerlo: {stop_cmd}")
         for _ in range(10):
             time.sleep(0.25)
             if _is_atelier_up():
-                print(f"  [OK] Atelier Studio iniciado en http://127.0.0.1:{port}/atelier")
-                return f"ONLINE (http://127.0.0.1:{port}/atelier)"
-        return f"STARTING (http://127.0.0.1:{port}/atelier)"
+                print(f"  [OK] Atelier Studio iniciado en http://127.0.0.1:{port}/atelier (PID={proc.pid})")
+                return f"ONLINE (http://127.0.0.1:{port}/atelier, PID={proc.pid})"
+        return f"STARTING (http://127.0.0.1:{port}/atelier, PID={proc.pid}, log={log_path})"
 
     return f"READY (python aiide_server.py -> http://127.0.0.1:{port}/atelier)"
 
 
-def install_student_skills_pack():
+def install_student_skills_pack(assume_yes: bool = False):
     skills_dir = SUITE_DIR / "skills"
     agents_skills_dir = SUITE_DIR / ".agents" / "skills"
     if not skills_dir.exists() and not agents_skills_dir.exists():
         return
+    if not assume_yes:
+        if not sys.stdin or not sys.stdin.isatty():
+            print("  [!] Modo no interactivo sin --yes: instalacion de skills en ~/.gemini omitida.")
+            return
+        try:
+            ans = input("  [?] Copiar pack de skills soberanas a ~/.gemini (y ~/.cursor si existe)? [s/N]: ").strip().lower()
+        except EOFError:
+            ans = ""
+        if ans not in ("s", "si", "sí", "y", "yes"):
+            print("  [!] Instalacion de skills omitida por el usuario.")
+            return
     print("  [*] Instalando y Activando Pack de Skills Soberanas para el Alumno...")
     home = Path.home()
     targets = [
@@ -429,7 +510,7 @@ def install_student_skills_pack():
     print(f"                        /verify-manifold, /redteam, /telaraña, /ask-sage, /save-tokens")
 
 
-def setup_pgvector_graphrag_and_rules() -> tuple[bool, str]:
+def setup_pgvector_graphrag_and_rules(assume_yes: bool = False) -> tuple[bool, str]:
     """
     [6/6] Elevacion Agentica y Memoria Persistente Soberana:
       - Inyecta las Reglas Constitucionales POLYDIM (Gandalf Corset, Ghost Protocol, Stiefel, PG16)
@@ -478,13 +559,17 @@ def setup_pgvector_graphrag_and_rules() -> tuple[bool, str]:
         SUITE_DIR / ".windsurfrules",
         SUITE_DIR / ".agents" / "AGENTS.md",
     ]
+    written_rules = 0
     for rf in target_rule_files:
         try:
-            rf.parent.mkdir(parents=True, exist_ok=True)
-            rf.write_text(rules_content, encoding="utf-8")
+            old_rf = rf.read_text(encoding="utf-8") if rf.exists() else ""
+            if _confirm_file_write(rf, old_rf, rules_content, assume_yes=assume_yes):
+                rf.parent.mkdir(parents=True, exist_ok=True)
+                rf.write_text(rules_content, encoding="utf-8")
+                written_rules += 1
         except Exception:
             pass
-    print("  [OK] Reglas Constitucionales de Silicio (Regla 0, 1, 2, 3 y 19) inyectadas en la IA del alumno.")
+    print(f"  [OK] Reglas Constitucionales revisadas ({written_rules} archivo(s) actualizado(s)).")
 
     setup_db_script = SUITE_DIR / "tools" / "setup_pgvector_graphrag.py"
     db_ok = False
@@ -541,7 +626,8 @@ def print_completion(endpoint: str | None, default_model: str, atelier_status: s
 
 def main():
     parser = argparse.ArgumentParser(description="Instalador Soberano POLYDIM-EINSOF v2.2 (19.11.2026) para Antigravity & Atelier")
-    parser.add_argument("--aladin-host", default=DEFAULT_ALADIN_IP, help="IP del nodo ALADIN LAN para failover Ollama")
+    parser.add_argument("--aladin-host", default=DEFAULT_ALADIN_IP, help="IP/host LAN opcional para failover Ollama remoto")
+    parser.add_argument("--yes", "-y", action="store_true", help="Confirma escritura de configuraciones MCP tras mostrar el diff")
     parser.add_argument("--open-intro", action="store_true", help="Abre introduction/index.html en el navegador al finalizar")
     parser.add_argument("--check-only", action="store_true", help="Ejecuta auditoria rapida sin modificar mcp_config.json")
     parser.add_argument("--start-atelier", action="store_true", help="Inicia el servidor Atelier Studio (aiide_server.py) en el puerto 8766")
@@ -559,18 +645,16 @@ def main():
             "mathesis_mcp": mathesis_mcp,
             "env": {"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"},
         })
-        install_student_skills_pack()
-        _, mem_st = setup_pgvector_graphrag_and_rules()
-        print(f"  [OK] Check-only completado exitosamente | Atelier: {atelier_st} | Memoria: {mem_st}")
+        print(f"  [OK] Check-only completado exitosamente (sin cambios en disco) | Atelier: {atelier_st}")
         return
 
     endpoint, models, is_local = check_or_start_ollama(args.aladin_host)
     default_model = resolve_einsof_model(endpoint, models, is_local)
-    _, server_info = configure_antigravity_mcp(endpoint, default_model)
+    _, server_info = configure_antigravity_mcp(endpoint, default_model, assume_yes=args.yes)
     atelier_st = verify_mathesis_and_atelier(start_atelier=(args.start_atelier or args.auto))
-    install_student_skills_pack()
+    install_student_skills_pack(assume_yes=args.yes)
     run_mcp_smoke_test(server_info)
-    _, mem_st = setup_pgvector_graphrag_and_rules()
+    _, mem_st = setup_pgvector_graphrag_and_rules(assume_yes=args.yes)
     print_completion(endpoint, default_model, atelier_st, mem_status=mem_st)
 
     if args.open_intro or args.auto:

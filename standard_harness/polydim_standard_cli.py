@@ -55,6 +55,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_srv.add_argument("--backend-type", choices=("auto", "ollama", "openai"), default="auto")
     p_srv.add_argument("--default-model", default="einsof-qwen-comm-slm:latest")
     p_srv.add_argument("--api-key", default="")
+    p_srv.add_argument(
+        "--allow-unauthenticated-lan",
+        action="store_true",
+        help="Permite exponer en red no-loopback sin --api-key (no recomendado).",
+    )
 
     p_doc = sub.add_parser("doctor", help="Diagnóstico en silicio del backend estándar local y modelos disponibles")
     p_doc.add_argument("--backend", default="http://127.0.0.1:11434")
@@ -100,6 +105,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
 
     if args.cmd == "serve":
+        is_loopback = args.host.strip().lower() in ("127.0.0.1", "localhost", "::1")
+        if not is_loopback and not args.api_key.strip() and not args.allow_unauthenticated_lan:
+            print(
+                "[ERROR] Rehusado bind no-loopback "
+                f"(--host {args.host}) sin --api-key. Usa --host 127.0.0.1 o provee --api-key <TOKEN>.",
+                file=sys.stderr,
+            )
+            return 2
+        if not is_loopback and not args.api_key.strip() and args.allow_unauthenticated_lan:
+            print(
+                f"[WARN] Gateway expuesto en {args.host}:{args.port} SIN autenticacion (--allow-unauthenticated-lan).",
+                file=sys.stderr,
+            )
         gw = UniversalHarnessGateway(
             GatewayConfig(
                 host=args.host,
