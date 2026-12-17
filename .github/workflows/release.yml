@@ -1,0 +1,58 @@
+name: POLYDIM Release Checksums & Provenance
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  package-and-sign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build deterministic source archives (.tar.gz and .zip)
+        run: |
+          mkdir -p dist
+          TAG="${GITHUB_REF_NAME:-main}"
+          SAFE_TAG="${TAG//\//-}"
+          git archive --format=tar.gz --prefix="POLYDIM_EinSof-${SAFE_TAG}/" -o "dist/POLYDIM_EinSof-${SAFE_TAG}.tar.gz" HEAD
+          git archive --format=zip --prefix="POLYDIM_EinSof-${SAFE_TAG}/" -o "dist/POLYDIM_EinSof-${SAFE_TAG}.zip" HEAD
+          (cd dist && sha256sum "POLYDIM_EinSof-${SAFE_TAG}.tar.gz" "POLYDIM_EinSof-${SAFE_TAG}.zip" > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Optional GPG sign SHA256SUMS (when GPG_PRIVATE_KEY secret is configured)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
+            printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+            echo "${GPG_PASSPHRASE:-}" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign dist/SHA256SUMS
+          else
+            echo "GPG_PRIVATE_KEY not configured; relying on GitHub Sigstore build provenance attestation."
+          fi
+
+      - name: Attest build provenance (Sigstore)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS
+
+      - name: Upload release assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS*

@@ -57,12 +57,30 @@ def test_setup_einsof_atelier_background_logs_and_prints_pid(tmp_path: Path, mon
     dummy_srv.write_text("import sys; print('atelier-boot', flush=True)\n", encoding="utf-8")
     monkeypatch.setattr(setup_einsof, "SUITE_DIR", fake_suite)
 
-    status = setup_einsof.verify_mathesis_and_atelier(start_atelier=True, port=59876)
+    class _FakeStdin:
+        def isatty(self):
+            return False
+
+    monkeypatch.setattr(sys, "stdin", _FakeStdin())
+    skipped = setup_einsof.verify_mathesis_and_atelier(start_atelier=True, port=59876, assume_yes=False)
+    assert skipped.startswith("SKIPPED_BY_USER")
+
+    status = setup_einsof.verify_mathesis_and_atelier(start_atelier=True, port=59876, assume_yes=True)
     out = capsys.readouterr().out
     assert "PID=" in out
     assert "Stop-Process -Id" in out or "kill " in out
     assert (fake_suite / "logs" / "aiide_server.log").exists()
     assert "PID=" in status
+
+
+def test_setup_einsof_confirm_command_requires_consent(monkeypatch):
+    class _FakeStdin:
+        def isatty(self):
+            return False
+
+    monkeypatch.setattr(sys, "stdin", _FakeStdin())
+    assert setup_einsof._confirm_command("pip install numpy", assume_yes=False) is False
+    assert setup_einsof._confirm_command("pip install numpy", assume_yes=True) is True
 
 
 def test_polydim_standard_cli_rejects_unauthenticated_non_loopback():

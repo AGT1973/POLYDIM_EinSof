@@ -43,7 +43,22 @@ def print_banner():
 """)
 
 
-def check_python_and_numpy():
+def _confirm_command(cmd_desc: str, assume_yes: bool = False) -> bool:
+    """Muestra un comando de instalacion/servidor y pide confirmacion explicita o --yes."""
+    print(f"  [>] Comando propuesto: {cmd_desc}")
+    if assume_yes:
+        return True
+    if not sys.stdin or not sys.stdin.isatty():
+        print("  [!] Modo no interactivo sin --yes: ejecucion omitida.")
+        return False
+    try:
+        ans = input("  [?] Ejecutar este paso? [s/N]: ").strip().lower()
+    except EOFError:
+        ans = ""
+    return ans in ("s", "si", "sí", "y", "yes")
+
+
+def check_python_and_numpy(assume_yes: bool = False):
     v = platform.python_version()
     print(f"[1/5] Python detectado: {v} en {sys.executable}")
     if sys.version_info < (3, 8):
@@ -53,7 +68,11 @@ def check_python_and_numpy():
         import numpy as np
         print(f"  [OK] Python compatible y NumPy v{np.__version__} disponible.")
     except ImportError:
-        print("  [!] NumPy no encontrado (requerido por el servidor MCP). Instalando wheel binario precompilado...")
+        cmd_str = f"{sys.executable} -m pip install --only-binary=:all: numpy"
+        if not _confirm_command(cmd_str, assume_yes=assume_yes):
+            print("  [X] NumPy requerido no instalado (confirmacion omitida). Instala manualmente y reintenta.")
+            sys.exit(1)
+        print("  [*] Instalando wheel binario precompilado de NumPy...")
         res = subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:", "numpy"], capture_output=True, text=True)
         if res.returncode != 0:
             res = subprocess.run([sys.executable, "-m", "pip", "install", "numpy"], capture_output=True, text=True)
@@ -75,7 +94,7 @@ def _probe_ollama(url: str, timeout: float = 2.0) -> tuple[bool, list[str]]:
         return False, []
 
 
-def check_or_start_ollama(aladin_ip: str = "") -> tuple[str | None, list[str], bool]:
+def check_or_start_ollama(aladin_ip: str = "", assume_yes: bool = False) -> tuple[str | None, list[str], bool]:
     """Retorna (endpoint_activo, lista_modelos, es_local)."""
     env_url = os.environ.get("OLLAMA_HOST", "").strip()
     if env_url and not env_url.startswith(("http://", "https://")):
@@ -94,22 +113,27 @@ def check_or_start_ollama(aladin_ip: str = "") -> tuple[str | None, list[str], b
         print(f"  [OK] Ollama local ONLINE en {LOCAL_OLLAMA_URL} ({len(models)} modelos).")
         return LOCAL_OLLAMA_URL, models, True
 
-    print("  [!] Ollama local no responde. Intentando iniciar 'ollama serve'...")
-    try:
-        if platform.system() == "Windows":
-            subprocess.Popen(["ollama", "serve"], creationflags=subprocess.CREATE_NO_WINDOW)
-        else:
-            subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(5):
-            time.sleep(1)
-            ok, models = _probe_ollama(LOCAL_OLLAMA_URL, timeout=2.0)
-            if ok:
-                print(f"  [OK] Ollama local iniciado ({len(models)} modelos).")
-                return LOCAL_OLLAMA_URL, models, True
-    except FileNotFoundError:
-        print("  [i] Binario local 'ollama' no instalado en PATH.")
-    except Exception as e:
-        print(f"  [!] No se pudo iniciar Ollama local: {e}")
+    print("  [!] Ollama local no responde en 127.0.0.1:11434.")
+    if _confirm_command("OLLAMA_HOST=127.0.0.1:11434 ollama serve", assume_yes=assume_yes):
+        try:
+            serve_env = os.environ.copy()
+            serve_env["OLLAMA_HOST"] = "127.0.0.1:11434"
+            if platform.system() == "Windows":
+                proc = subprocess.Popen(["ollama", "serve"], env=serve_env, creationflags=subprocess.CREATE_NO_WINDOW)
+            else:
+                proc = subprocess.Popen(["ollama", "serve"], env=serve_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            stop_cmd = f"Stop-Process -Id {proc.pid}" if os.name == "nt" else f"kill {proc.pid}"
+            print(f"  [i] ollama serve en segundo plano | PID={proc.pid} | detener: {stop_cmd}")
+            for _ in range(5):
+                time.sleep(1)
+                ok, models = _probe_ollama(LOCAL_OLLAMA_URL, timeout=2.0)
+                if ok:
+                    print(f"  [OK] Ollama local iniciado ({len(models)} modelos).")
+                    return LOCAL_OLLAMA_URL, models, True
+        except FileNotFoundError:
+            print("  [i] Binario local 'ollama' no instalado en PATH.")
+        except Exception as e:
+            print(f"  [!] No se pudo iniciar Ollama local: {e}")
 
     remote_ip = (aladin_ip or "").strip()
     if not remote_ip and sys.stdin and sys.stdin.isatty():
@@ -405,7 +429,7 @@ def run_mcp_smoke_test(server_info: dict):
         print(f"  [OK] Smoke-test mathesis_pmtp PASS | tools={len(m_tools)}")
 
 
-def verify_mathesis_and_atelier(start_atelier: bool = False, port: int = 8766) -> str:
+def verify_mathesis_and_atelier(start_atelier: bool = False, port: int = 8766, assume_yes: bool = True) -> str:
     mthc_py = SUITE_DIR / "mthc.py"
     setup_mth = SUITE_DIR / "setup_mathesis.py"
     aiide_py = SUITE_DIR / "aiide_server.py"
@@ -428,6 +452,8 @@ def verify_mathesis_and_atelier(start_atelier: bool = False, port: int = 8766) -
         return f"ONLINE (http://127.0.0.1:{port}/)"
 
     if start_atelier and aiide_py.exists():
+        if not _confirm_command(f"{sys.executable} {aiide_py} {port}", assume_yes=assume_yes):
+            return f"SKIPPED_BY_USER (python aiide_server.py {port})"
         log_dir = SUITE_DIR / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
         log_path = log_dir / "aiide_server.log"
@@ -635,11 +661,11 @@ def main():
     args = parser.parse_args()
 
     print_banner()
-    check_python_and_numpy()
+    check_python_and_numpy(assume_yes=args.yes)
     einsof_mcp, mathesis_mcp = _resolve_mcp_paths()
 
     if args.check_only:
-        atelier_st = verify_mathesis_and_atelier(start_atelier=False)
+        atelier_st = verify_mathesis_and_atelier(start_atelier=False, assume_yes=args.yes)
         run_mcp_smoke_test({
             "einsof_mcp": einsof_mcp,
             "mathesis_mcp": mathesis_mcp,
@@ -648,10 +674,10 @@ def main():
         print(f"  [OK] Check-only completado exitosamente (sin cambios en disco) | Atelier: {atelier_st}")
         return
 
-    endpoint, models, is_local = check_or_start_ollama(args.aladin_host)
+    endpoint, models, is_local = check_or_start_ollama(args.aladin_host, assume_yes=args.yes)
     default_model = resolve_einsof_model(endpoint, models, is_local)
     _, server_info = configure_antigravity_mcp(endpoint, default_model, assume_yes=args.yes)
-    atelier_st = verify_mathesis_and_atelier(start_atelier=(args.start_atelier or args.auto))
+    atelier_st = verify_mathesis_and_atelier(start_atelier=(args.start_atelier or args.auto), assume_yes=args.yes)
     install_student_skills_pack(assume_yes=args.yes)
     run_mcp_smoke_test(server_info)
     _, mem_st = setup_pgvector_graphrag_and_rules(assume_yes=args.yes)

@@ -403,8 +403,9 @@ def generate_service_definitions(
     ollama_port: int = DEFAULT_OLLAMA_PORT,
     gateway_port: int = DEFAULT_GATEWAY_PORT,
     api_key: str = "",
+    lan: bool = False,
 ) -> Dict[str, str]:
-    """Generates non-root macOS launchd plist and Linux systemd user service files with XML/systemd escaping and LAN auth key."""
+    """Generates non-root macOS launchd plist and Linux systemd user service files (loopback by default; --lan for LAN)."""
     _validate_unprivileged_port(ollama_port)
     _validate_unprivileged_port(gateway_port)
     config_dir.mkdir(parents=True, exist_ok=True)
@@ -423,6 +424,10 @@ def generate_service_definitions(
     gw_key_xml = _xml_escape(gw_key, xml_entities)
     py_exe_systemd = py_exe.replace("\\", "\\\\").replace('"', '\\"')
 
+    bind_host = "0.0.0.0" if lan else "127.0.0.1"
+    serve_net_arg = "        <string>--lan</string>\n" if lan else "        <string>--host</string>\n        <string>127.0.0.1</string>\n"
+    systemd_net_arg = "--lan" if lan else "--host 127.0.0.1"
+
     plist_path = config_dir / "org.polydim.miniserver.plist"
     plist_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -436,8 +441,7 @@ def generate_service_definitions(
         <string>-m</string>
         <string>polydim.miniserver</string>
         <string>serve</string>
-        <string>--lan</string>
-        <string>--port</string>
+{serve_net_arg}        <string>--port</string>
         <string>{gateway_port}</string>
         <string>--backend</string>
         <string>http://127.0.0.1:{ollama_port}</string>
@@ -445,7 +449,7 @@ def generate_service_definitions(
     <key>EnvironmentVariables</key>
     <dict>
         <key>OLLAMA_HOST</key>
-        <string>0.0.0.0:{ollama_port}</string>
+        <string>{bind_host}:{ollama_port}</string>
         <key>POLYDIM_GATEWAY_API_KEY</key>
         <string>{gw_key_xml}</string>
     </dict>
@@ -465,9 +469,9 @@ After=network-online.target
 
 [Service]
 Type=simple
-Environment="OLLAMA_HOST=0.0.0.0:{ollama_port}"
+Environment="OLLAMA_HOST={bind_host}:{ollama_port}"
 Environment="POLYDIM_GATEWAY_API_KEY={gw_key}"
-ExecStart="{py_exe_systemd}" -m polydim.miniserver serve --lan --port {gateway_port} --backend http://127.0.0.1:{ollama_port}
+ExecStart="{py_exe_systemd}" -m polydim.miniserver serve {systemd_net_arg} --port {gateway_port} --backend http://127.0.0.1:{ollama_port}
 Restart=on-failure
 RestartSec=5
 
@@ -752,6 +756,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_init.add_argument("--with-hf", action="store_true", help="Also download Hugging Face repo artifacts ($0 USD)")
     p_init.add_argument("--hf-repo", default="Polydim-Einsof/Hermes-3-Llama-3.1-8B-PMTP-Einsof")
     p_init.add_argument("--dry-run", action="store_true")
+    p_init.add_argument("--lan", action="store_true", help="Expose generated systemd/launchd service definitions on 0.0.0.0 (loopback 127.0.0.1 by default)")
 
     p_hf = sub.add_parser("pull-hf", help="Download $0 USD GGUF / safetensors from Hugging Face + standard audit")
     p_hf.add_argument("repo_id", help="Hugging Face repository ID (e.g. Polydim-Einsof/...)")
@@ -800,7 +805,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print(json.dumps({"status": "FAIL_DISK_SPACE", "disk_check": disk}, indent=2))
                 return 1
         services = {} if args.dry_run else generate_service_definitions(
-            cfg_dir, ollama_port=args.ollama_port, gateway_port=args.gateway_port
+            cfg_dir, ollama_port=args.ollama_port, gateway_port=args.gateway_port, lan=args.lan
         )
         gguf_res = pull_ollama_gguf_models(models_to_pull, dry_run=args.dry_run) if (args.pull_gguf or args.dry_run) else []
         hf_res = None

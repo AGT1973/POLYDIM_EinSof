@@ -85,11 +85,16 @@ def test_port_and_disk_adversarial_guards(tmp_path: Path):
 
 
 def test_init_and_backup_aladin_cli_workflows(tmp_path: Path, capsys):
-    # 1. Generate launchd + systemd service definitions
+    # 1. Generate launchd + systemd service definitions (loopback 127.0.0.1 by default; 0.0.0.0 only with lan=True)
     svcs = generate_service_definitions(tmp_path / "cfg", ollama_port=11434, gateway_port=11435)
     assert Path(svcs["macos_launchd_plist"]).exists()
     assert Path(svcs["linux_systemd_user_unit"]).exists()
-    assert "0.0.0.0:11434" in Path(svcs["macos_launchd_plist"]).read_text(encoding="utf-8")
+    plist_default = Path(svcs["macos_launchd_plist"]).read_text(encoding="utf-8")
+    assert "127.0.0.1:11434" in plist_default
+    assert "0.0.0.0:11434" not in plist_default
+
+    svcs_lan = generate_service_definitions(tmp_path / "cfg_lan", ollama_port=11434, gateway_port=11435, lan=True)
+    assert "0.0.0.0:11434" in Path(svcs_lan["macos_launchd_plist"]).read_text(encoding="utf-8")
 
     # 2. CLI `init --role backup-aladin --with-hf --dry-run`
     rc_init = miniserver_main([
