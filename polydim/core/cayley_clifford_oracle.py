@@ -49,6 +49,7 @@ class CayleyDicksonAlgebra:
     """Exact recursive Cayley-Dickson algebra of dimension D = 2**level (level in 0..6)."""
 
     _NAMES = {0: "R", 1: "C", 2: "H", 3: "O", 4: "S", 5: "CD32", 6: "CD64"}
+    _TABLE_CACHE: Dict[int, Tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
 
     def __init__(self, level: int) -> None:
         if not isinstance(level, int) or isinstance(level, bool) or not (0 <= level <= 6):
@@ -56,6 +57,42 @@ class CayleyDicksonAlgebra:
         self.level = level
         self.dim = 1 << level
         self.name = self._NAMES[level]
+        self._left_idx, self._left_sign, self._right_sign = self._get_tables(level)
+
+    @classmethod
+    def _build_sign_matrix(cls, level: int) -> np.ndarray:
+        """Build exact D x D sign matrix S where e_i * e_j = S[i, j] * e_{i ^ j}."""
+        if level == 0:
+            return np.ones((1, 1), dtype=np.float64)
+        sub = cls._build_sign_matrix(level - 1)
+        h = 1 << (level - 1)
+        conj_sign = np.ones(h, dtype=np.float64)
+        if h > 1:
+            conj_sign[1:] = -1.0
+        # (a0, a1)(b0, b1) = (a0*b0 - conj(b1)*a1, b1*a0 + a1*conj(b0))
+        s = np.empty((2 * h, 2 * h), dtype=np.float64)
+        s[:h, :h] = sub
+        s[:h, h:] = sub.T
+        s[h:, :h] = sub * conj_sign[None, :]
+        s[h:, h:] = -sub.T * conj_sign[None, :]
+        return s
+
+    @classmethod
+    def _get_tables(cls, level: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        cached = cls._TABLE_CACHE.get(level)
+        if cached is not None:
+            return cached
+        d = 1 << level
+        s = cls._build_sign_matrix(level)
+        k = np.arange(d, dtype=np.intp)[:, None]
+        j = np.arange(d, dtype=np.intp)[None, :]
+        kj = k ^ j
+        # L_x[k, j] = x[k ^ j] * S[k ^ j, j]; R_y[k, i] = y[k ^ i] * S[i, k ^ i]
+        left_sign = s[kj, j].astype(np.float64)
+        right_sign = s[j, kj].astype(np.float64)
+        entry = (kj, left_sign, right_sign)
+        cls._TABLE_CACHE[level] = entry
+        return entry
 
     def conj(self, x: np.ndarray) -> np.ndarray:
         v = _as_finite_vec(x, self.dim, "x").copy()
@@ -66,44 +103,20 @@ class CayleyDicksonAlgebra:
     def norm_sq(self, x: np.ndarray) -> float:
         return _fsum_sq(_as_finite_vec(x, self.dim, "x"))
 
-    def _mul_rec(self, a: np.ndarray, b: np.ndarray, d: int) -> np.ndarray:
-        if d == 1:
-            return np.array([a[0] * b[0]], dtype=np.float64)
-        half = d >> 1
-        a0, a1 = a[:half], a[half:]
-        b0, b1 = b[:half], b[half:]
-        b1_conj = b1.copy()
-        if half > 1:
-            b1_conj[1:] = -b1_conj[1:]
-        a0_conj = a0.copy()
-        if half > 1:
-            a0_conj[1:] = -a0_conj[1:]
-        # (a0, a1)(b0, b1) = (a0*b0 - conj(b1)*a1, b1*a0 + a1*conj(b0))
-        b0_conj = b0.copy()
-        if half > 1:
-            b0_conj[1:] = -b0_conj[1:]
-        lo = self._mul_rec(a0, b0, half) - self._mul_rec(b1_conj, a1, half)
-        hi = self._mul_rec(b1, a0, half) + self._mul_rec(a1, b0_conj, half)
-        return np.concatenate([lo, hi])
-
     def mul(self, a: np.ndarray, b: np.ndarray) -> np.ndarray:
         va = _as_finite_vec(a, self.dim, "a")
         vb = _as_finite_vec(b, self.dim, "b")
-        return self._mul_rec(va, vb, self.dim)
+        return (va[self._left_idx] * self._left_sign) @ vb
 
     def left_jacobian(self, x: np.ndarray) -> np.ndarray:
         """Exact matrix L_x such that L_x @ y == mul(x, y)."""
         vx = _as_finite_vec(x, self.dim, "x")
-        eye = np.eye(self.dim, dtype=np.float64)
-        cols = [self._mul_rec(vx, eye[j], self.dim) for j in range(self.dim)]
-        return np.column_stack(cols)
+        return vx[self._left_idx] * self._left_sign
 
     def right_jacobian(self, y: np.ndarray) -> np.ndarray:
         """Exact matrix R_y such that R_y @ x == mul(x, y)."""
         vy = _as_finite_vec(y, self.dim, "y")
-        eye = np.eye(self.dim, dtype=np.float64)
-        cols = [self._mul_rec(eye[i], vy, self.dim) for i in range(self.dim)]
-        return np.column_stack(cols)
+        return vy[self._left_idx] * self._right_sign
 
     def zero_divisor_witness(self) -> Tuple[np.ndarray, np.ndarray, float]:
         """Returns canonical non-zero (a, b, ||ab||) for D >= 16; empty-like zero norm=0 for D<=8."""
