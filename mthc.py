@@ -268,8 +268,10 @@ class ASTNode:
     line: int = 0
 
 class Parser:
+    MAX_OPCODES = 4096
+
     def __init__(self, tokens: List[Token], filename: str = "<stdin>"):
-        self.tokens = [t for t in tokens if t.type != TokenType.NEWLINE]
+        self.tokens = list(tokens)
         self.pos = 0
         self.filename = filename
 
@@ -323,10 +325,28 @@ class Parser:
     def parse_program(self) -> ASTNode:
         prog = ASTNode(ASTNodeType.PROGRAM)
         while self.current().type != TokenType.EOF:
-            if self.is_opcode_line():
-                prog.children.append(self.parse_opcode_stmt())
-            else:
+            while self.current().type in (TokenType.NEWLINE, TokenType.SEMICOLON):
                 self.advance()
+            if self.current().type == TokenType.EOF:
+                break
+            if self.is_opcode_line():
+                if len(prog.children) >= self.MAX_OPCODES:
+                    tok = self.current()
+                    raise SyntaxError(
+                        f"{self.filename}:{tok.line}:{tok.col}: Límite AST excedido (MAX_OPCODES={self.MAX_OPCODES})"
+                    )
+                stmt = self.parse_opcode_stmt()
+                prog.children.append(stmt)
+                nxt = self.current()
+                if nxt.type not in (TokenType.NEWLINE, TokenType.SEMICOLON, TokenType.EOF):
+                    raise SyntaxError(
+                        f"{self.filename}:{nxt.line}:{nxt.col}: Se esperaba fin de línea tras '{stmt.value}', obtuve {nxt.type.name} ({nxt.value!r})"
+                    )
+            else:
+                tok = self.current()
+                raise SyntaxError(
+                    f"{self.filename}:{tok.line}:{tok.col}: Token o sentencia no reconocida: {tok.type.name} ({tok.value!r})"
+                )
         return prog
 
     def parse_opcode_stmt(self) -> ASTNode:
@@ -2358,6 +2378,28 @@ def _emit_win64_program(
     return gen, opcode_count
 
 
+def emit_asm_listing(
+    source: str,
+    target: str = "win64",
+    filename: str = "<stdin>",
+) -> str:
+    """Emite un listado ensamblador x86_64/IR auditable previo a la codificación binaria."""
+    lexer = Lexer(source, filename)
+    tokens = lexer.tokenize()
+    parser = Parser(tokens, filename)
+    ast = parser.parse_program()
+    static_info = validate_program_static_bounds(ast)
+    lines = [
+        f"; MATHESIS x86_64 Audit Listing (target={target}, opcodes={len(ast.children)}, "
+        f"slab_stride={static_info.get('slab_stride_bytes', SLAB_STRIDE_BYTES)}B)"
+    ]
+    for idx, node in enumerate(ast.children):
+        attrs_fmt = " ".join(f"{k}={v}" for k, v in node.attrs.items() if k != "opcode")
+        lines.append(f"L{idx:04d}:  {node.value}  {attrs_fmt}".rstrip())
+    lines.append("        ret ; hardware_gate_epilogue")
+    return "\n".join(lines) + "\n"
+
+
 def compile_mathesis(
     source: str,
     output_path: str,
@@ -2626,6 +2668,8 @@ def main():
                     help='Activar descriptor de memoria compartida PmtpShmBus zero-copy')
     ap.add_argument('--emit-proof', action='store_true',
                     help='Emitir y verificar prueba Lean 4 de cotas/no-aliasing + certificado .cert.json (PCC)')
+    ap.add_argument('--emit-asm', action='store_true',
+                    help='Emitir listado ensamblador/IR auditable en stdout antes de compilar')
     ap.add_argument('-I', '--interpret', action='store_true',
                     help='Interpretar en tiempo real con MathesisDuckVM sin compilar binario en disco')
     ap.add_argument('--duck-slabs', metavar='JSON',
@@ -2674,6 +2718,11 @@ def main():
             source = f.read()
         input_label = args.input
         base = os.path.splitext(args.input)[0]
+
+    if args.emit_asm:
+        print(emit_asm_listing(source, target=args.target, filename=input_label), end="")
+        if not args.output and not args.json and not args.interpret:
+            sys.exit(0)
 
     if args.interpret:
         slabs_obj = json.loads(args.duck_slabs) if args.duck_slabs else None

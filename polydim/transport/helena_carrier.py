@@ -10,6 +10,7 @@ Supports:
 """
 
 import base64
+import binascii
 import ctypes
 import hashlib
 import math
@@ -149,6 +150,35 @@ def neumaier_unit_retract(vec: np.ndarray) -> np.ndarray:
 class HelenaCarrier:
     CARRIER_HEADER = "```pmtp-carrier"
     CARRIER_FOOTER = "```"
+    MAX_DIM = 8 * 1024 * 1024  # 8M FP64 coords = 64 MiB cap matching unpack_exact_fp64
+
+    @staticmethod
+    def _validate_dim(dim: int) -> int:
+        if isinstance(dim, bool) or not isinstance(dim, int) or dim <= 0 or dim > HelenaCarrier.MAX_DIM:
+            raise ValueError(f"Invalid dimension: {dim}")
+        return dim
+
+    @staticmethod
+    def _decode_bounded_b64(payload_b64: str, min_bytes: int, max_bytes: int) -> bytes:
+        if not isinstance(payload_b64, str):
+            raise ValueError("Invalid base64 payload type")
+        clean_b64 = payload_b64.strip()
+        if not clean_b64:
+            raise ValueError("Empty base64 payload rejected")
+        max_b64_len = ((max_bytes + 2) // 3) * 4 + 16
+        if len(clean_b64) > max_b64_len:
+            raise ValueError(
+                f"Base64 payload size {len(clean_b64)} exceeds bound {max_b64_len} (max_bytes={max_bytes})"
+            )
+        try:
+            raw = base64.b64decode(clean_b64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError(f"Invalid base64 payload: {exc}") from exc
+        if len(raw) < min_bytes or len(raw) > max_bytes:
+            raise ValueError(
+                f"Decoded payload size {len(raw)}B outside bounds [{min_bytes}, {max_bytes}]"
+            )
+        return raw
 
     @staticmethod
     def pack_1bit_spinor(vec: np.ndarray, slab_id: str = "helena_spinor") -> str:
@@ -176,9 +206,9 @@ class HelenaCarrier:
     @staticmethod
     def unpack_1bit_spinor(payload_b64: str, dim: int = 4096) -> np.ndarray:
         """Unpacks 1-bit spinor Base64 payload onto S^(D-1) with Neumaier retraction."""
-        if dim <= 0:
-            raise ValueError(f"Invalid dimension: {dim}")
-        raw = base64.b64decode(payload_b64)
+        dim = HelenaCarrier._validate_dim(dim)
+        expected_bytes = (dim + 7) // 8
+        raw = HelenaCarrier._decode_bounded_b64(payload_b64, expected_bytes, expected_bytes)
         bits = np.unpackbits(np.frombuffer(raw, dtype=np.uint8))[:dim]
         if len(bits) < dim:
             raise ValueError(f"Spinor payload truncated: got {len(bits)} bits, expected {dim}")
@@ -228,12 +258,10 @@ class HelenaCarrier:
         """
         Unpacks 4-bit Base64 payload and retracts back to S^(D-1) with Neumaier normalization.
         """
-        if dim <= 0:
-            raise ValueError(f"Invalid dimension: {dim}")
-        raw = np.frombuffer(base64.b64decode(payload_b64), dtype=np.uint8)
+        dim = HelenaCarrier._validate_dim(dim)
         expected_bytes = (dim + 1) // 2
-        if raw.size < expected_bytes:
-            raise ValueError(f"4-bit payload truncated: {raw.size}B < {expected_bytes}B")
+        raw_bytes = HelenaCarrier._decode_bounded_b64(payload_b64, expected_bytes, expected_bytes)
+        raw = np.frombuffer(raw_bytes, dtype=np.uint8)
         sigma = 1.0 / math.sqrt(dim)
         low, high = -3.0 * sigma, 3.0 * sigma
 
@@ -288,12 +316,10 @@ class HelenaCarrier:
     @staticmethod
     def unpack_4bit_prokv(payload_b64: str, dim: int = 4096) -> np.ndarray:
         """Unpacks PRO-KV 4-bit payload, restores mean offset mu, and retracts onto S^(D-1)."""
-        if dim <= 0:
-            raise ValueError(f"Invalid dimension: {dim}")
-        raw_all = base64.b64decode(payload_b64)
+        dim = HelenaCarrier._validate_dim(dim)
         expected_nibbles = (dim + 1) // 2
-        if len(raw_all) < 16 + expected_nibbles:
-            raise ValueError(f"PRO-KV payload truncated: {len(raw_all)}B < {16 + expected_nibbles}B")
+        expected_total = 16 + expected_nibbles
+        raw_all = HelenaCarrier._decode_bounded_b64(payload_b64, expected_total, expected_total)
         mu, sigma_c = struct.unpack("<dd", raw_all[:16])
         if not (math.isfinite(mu) and math.isfinite(sigma_c) and sigma_c > 0.0):
             raise ValueError("Non-finite or invalid PRO-KV header parameters")
@@ -363,19 +389,23 @@ class HelenaCarrier:
     @staticmethod
     def unpack_4bit_scaleshift(payload_b64: str, dim: int = 4096) -> np.ndarray:
         """Vectorized decoder for ScaleShift asymmetric micro-block 4-bit payload -> S^(D-1)."""
-        if dim <= 0:
-            raise ValueError(f"Invalid dimension: {dim}")
-        raw_all = base64.b64decode(payload_b64)
-        if len(raw_all) < 16:
-            raise ValueError("ScaleShift payload header truncated")
+        dim = HelenaCarrier._validate_dim(dim)
+        expected_nibbles = (dim + 1) // 2
+        max_blocks = dim  # minimum block_size=1
+        max_total = 16 + max_blocks * 8 + expected_nibbles
+        raw_all = HelenaCarrier._decode_bounded_b64(payload_b64, 16 + expected_nibbles, max_total)
         mu, block_size, n_blocks = struct.unpack("<dII", raw_all[:16])
-        if not math.isfinite(mu) or block_size == 0 or n_blocks != math.ceil(dim / block_size):
+        if (
+            not math.isfinite(mu)
+            or block_size == 0
+            or block_size > 1024
+            or n_blocks != math.ceil(dim / block_size)
+        ):
             raise ValueError("Invalid ScaleShift header metadata")
         min_end = 16 + n_blocks * 4
         max_end = min_end + n_blocks * 4
-        expected_nibbles = (dim + 1) // 2
-        if len(raw_all) < max_end + expected_nibbles:
-            raise ValueError("ScaleShift payload body truncated")
+        if len(raw_all) != max_end + expected_nibbles:
+            raise ValueError("ScaleShift payload length mismatch")
         b_min = np.frombuffer(raw_all[16:min_end], dtype=np.float32).astype(np.float64)
         b_max = np.frombuffer(raw_all[min_end:max_end], dtype=np.float32).astype(np.float64)
         if not (np.all(np.isfinite(b_min)) and np.all(np.isfinite(b_max))):
@@ -450,18 +480,10 @@ class HelenaCarrier:
     @staticmethod
     def unpack_exact_fp64(payload_b64: str, dim: int = 4096) -> np.ndarray:
         max_bytes = 64 * 1024 * 1024
-        if not isinstance(dim, int) or dim <= 0 or dim > (max_bytes // 8):
-            raise ValueError(f"Invalid dimension: {dim}")
-        if not isinstance(payload_b64, str):
-            raise ValueError("Invalid base64 payload type")
+        dim = HelenaCarrier._validate_dim(dim)
         expected_bytes = int(dim) * 8
         max_compressed = expected_bytes + (expected_bytes // 64) + 4096
-        max_b64_len = ((max_compressed + 2) // 3) * 4 + 1024
-        if len(payload_b64) > max_b64_len:
-            raise ValueError(f"Base64 payload size {len(payload_b64)} exceeds bound {max_b64_len} for dim={dim}")
-        compressed = base64.b64decode(payload_b64)
-        if len(compressed) > max_compressed:
-            raise ValueError(f"Compressed payload size {len(compressed)} exceeds bound {max_compressed}")
+        compressed = HelenaCarrier._decode_bounded_b64(payload_b64, 1, max_compressed)
         raw_bytes = HelenaCarrier._bounded_zlib_decompress(compressed, expected_bytes, max_allowed_bytes=max_bytes)
         vec = np.frombuffer(raw_bytes, dtype=np.float64).copy()
         if len(vec) != dim:

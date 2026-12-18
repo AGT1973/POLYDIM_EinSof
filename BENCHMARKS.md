@@ -145,3 +145,15 @@ $$S = \frac{1}{1 - 0.80} = 5.0\times \quad \text{up to} \quad S = \frac{1}{1 - 0
   - *Negativos verificados:* hooks Stiefel sin entrenar (`83%` vs `83%`); C2C `bf16` cross-model sin alinear (`36.7%` vs `55.0%` receptor solo vs `78.3%` texto, `-41.7` pts, `IC95 [-56.7, -25.0]`); Stiefel LoRA ingenuo sin escala Frobenius (`12%`/`2%` vs `24%` QLoRA).
 - **Puente Estándar Zero-Custom-Loader (`16 harnesses`, `trust_remote_code=False`):** [`standard_harness/README.md`](standard_harness/README.md) (`python -m standard_harness.polydim_standard_cli doctor`).
 
+---
+
+### 10. Taxonomía de Transporte SHM, Proyección Subespacial ($k < D$) y Paridad ABI 64B Cross-Compilada
+- **Separación explícita de modos de transporte:**
+  1. `zero-copy (DLPack v1+, lifetime=lease)`: expone cápsula read-only directa sobre la página SHM reteniendo el lease mientras viva el consumidor (`PmtpShmBus.get_zero_copy_dlpack_tensor`).
+  2. `snapshot-private (copy, TOCTOU-safe)`: copia defensiva verificada bajo seqlock + `SipHash-2-4` MAC64 (`read_snapshot_private_verified`), aislando al lector frente a escrituras concurrentes.
+  3. `JSON (1D roundtrip)`: representación serializada de referencia sin pérdida aritmética FP64, pero con mayor costo de formato, copia y tokens.
+- **Límite de isometría para subespacios $k < D$:** la propiedad $\|\mathbf{W}^\top \mathbf{W} - \mathbf{I}_k\|_F \le \varepsilon$ certifica isometría **solo sobre el subespacio imagen $\operatorname{Im}(\mathbf{W})$ de dimensión $k$**. Al proyectar $\mathbf{X} \in \mathbb{R}^{D \times N}$ desde $\mathbb{R}^D$ hacia $\mathrm{St}(k, D)$, la componente ortogonal descartada se cuantifica como:
+  $$\text{reconstruction\_error} = \frac{\|(\mathbf{I}_D - \mathbf{W}\mathbf{W}^\top)\mathbf{X}\|_F}{\|\mathbf{X}\|_F}$$
+- **Verificación ABI 64B Cross-Compilada:** [`tools/header_abi_probe.py`](tools/header_abi_probe.py) verifica `sizeof == 64`, `alignof == 64` y `offsetof` campo por campo entre Python `ctypes`, Rust (`tools/header_abi_probe.rs`, `rustc`) y C11 (`tools/header_abi_probe.c`).
+
+

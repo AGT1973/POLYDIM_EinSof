@@ -372,6 +372,7 @@ class PmtpShmBus:
         auth_key: Optional[bytes] = None,
         backend: str = "auto",
         lease_ttl_seconds: float = 30.0,
+        mac_mode: str = "siphash24",
     ):
         self.prefix = prefix
         self.max_slabs = max_slabs
@@ -395,6 +396,10 @@ class PmtpShmBus:
                 key_raw = os.urandom(32)
                 logger.debug("PMTP_SHM_KEY no definida; usando clave efímera intra-proceso")
         self._auth_key: bytes = derive_pmtp_key16(key_raw)
+        self._auth_key_32: bytes = hashlib.blake2s(b"PMTP_BLAKE2S_32:" + key_raw, digest_size=32).digest()
+        if mac_mode not in ("siphash24", "blake2s64"):
+            raise ValueError(f"Unsupported mac_mode: {mac_mode!r}")
+        self.mac_mode = mac_mode
 
         # Subsistema de métricas
         self._metrics = PmtpMetricsCollector(self)
@@ -593,13 +598,15 @@ class PmtpShmBus:
 
     def _compute_mac64(self, header_48b: bytes, payload_bytes: bytes) -> bytes:
         """
-        Calcula etiqueta MAC SipHash-2-4 (64 bits, 8 bytes little-endian) autenticada sobre
-        metadatos inmutables [0..48) + payload. El algoritmo SipHash-2-4 es bit-exacto con
-        C++20 (`atelier_abi.hpp`) y Rust (`atelier_stiefel.rs`); nota ABI: `PmtpCompactHeader`
-        [4..48) es exclusivo del bus Python y difiere de `AtelierSlabHeader` (`pmtp_types.py`).
-        Para intercambio binario directo con C++20/Rust usar `AtelierSlabHeader` (`ATELIER_HEADER_64B_FORMAT`).
+        Calcula etiqueta MAC de 64 bits (8 bytes little-endian) autenticada sobre
+        metadatos inmutables [0..48) + payload.
+        - `siphash24` (default): bit-exacto con C++20 (`atelier_abi.hpp`) y Rust (`atelier_siphash.rs`).
+        - `blake2s64`: keyed BLAKE2s (clave de 256 bits) truncado a 8 bytes.
         """
-        tag_u64 = siphash24_u64(self._auth_key, header_48b + payload_bytes)
+        msg = header_48b + payload_bytes
+        if self.mac_mode == "blake2s64":
+            return hashlib.blake2s(msg, key=self._auth_key_32, digest_size=8).digest()
+        tag_u64 = siphash24_u64(self._auth_key, msg)
         return struct.pack("<Q", tag_u64)
 
     @staticmethod
@@ -1108,35 +1115,90 @@ class PmtpShmBus:
         )
         return raw_view
 
-    def release_all(self):
-        """Zeroización determinista a 0x00, marcado de DESTROYING_BIT y unlink limpio solo en slabs propios."""
+    def release_all(self, strict: bool = False, force: bool = False, wait_ms: float = 20.0):
+        """
+        Zeroización determinista a 0x00, marcado de DESTROYING_BIT y unlink limpio en slabs propios.
+        Adquiere `_slab_guard(sid)` por slab y comprueba lectores activos (`r0`, `r1`):
+        - Sin lectores activos (o `force=True`): marca DESTROYING_BIT, zeroiza, cierra y unlinkea.
+        - Con lectores activos y `strict=True`: falla fail-closed (`RuntimeError`) sin destruir el slab.
+        - Con lectores activos y `strict=False` (teardown `finally:`): marca DESTROYING_BIT y libera
+          solo los descriptores locales sin zeroizar memoria viva de lectores activos.
+        """
         self.stop_watchdog()
+        busy_slabs = []
         with self._local_lock:
             for sid, info in list(self.slabs.items()):
-                shm = info["shm"]
                 is_attached = info.get("is_attached", False)
-                if not is_attached:
+                if is_attached:
+                    shm = info["shm"]
+                    try:
+                        self._safe_close_shm(shm)
+                    except Exception:
+                        pass
+                    self._close_lock_fd(info, unlink_lock=False)
+                    self.slabs.pop(sid, None)
+                    continue
+
+                with self._slab_guard(sid):
+                    cur_info = self.slabs.get(sid)
+                    if cur_info is None:
+                        continue
+                    shm = cur_info["shm"]
+                    active_readers = (0, 0)
+                    if not force and not cur_info.get("released", False):
+                        deadline = time.perf_counter() + max(0.0, wait_ms) / 1000.0
+                        while True:
+                            try:
+                                hdr = self.read_header(sid)
+                                r0 = hdr.state_and_readers & 0xFFFFFFFF
+                                r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
+                            except Exception:
+                                r0, r1 = 0, 0
+                            active_readers = (r0, r1)
+                            if (r0 == 0 and r1 == 0) or time.perf_counter() >= deadline:
+                                break
+                            gc.collect()
+                            time.sleep(0.002)
+
+                    has_active = (active_readers[0] > 0 or active_readers[1] > 0) and not force
+                    if has_active and strict:
+                        busy_slabs.append((hex(sid), active_readers[0], active_readers[1]))
+                        continue
+
                     try:
                         hdr = self.read_header(sid)
                         destroy_sr = hdr.state_and_readers | (1 << 63)
                         shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
                     except Exception:
                         pass
+
+                    if has_active:
+                        logger.warning(
+                            "PMTP release_all: slab_id=%s mantiene lectores activos %s; omitiendo zeroización/unlink para evitar corrupción",
+                            hex(sid),
+                            active_readers,
+                        )
+                    else:
+                        try:
+                            self._zeroize_shm(shm)
+                        except Exception:
+                            pass
                     try:
-                        self._zeroize_shm(shm)
+                        self._safe_close_shm(shm)
                     except Exception:
                         pass
-                try:
-                    self._safe_close_shm(shm)
-                except Exception:
-                    pass
-                if not is_attached:
-                    try:
-                        shm.unlink()
-                    except Exception:
-                        pass
-                self._close_lock_fd(info, unlink_lock=(not is_attached))
-            self.slabs.clear()
+                    if not has_active:
+                        try:
+                            shm.unlink()
+                        except Exception:
+                            pass
+                    self._close_lock_fd(cur_info, unlink_lock=(not has_active))
+                    self.slabs.pop(sid, None)
+
+        if busy_slabs:
+            raise RuntimeError(
+                f"Fail-closed: release_all bloqueado por lectores activos en slabs {busy_slabs}"
+            )
 
     def cleanup(self):
         """Alias de release_all para limpieza determinista con zeroización."""
