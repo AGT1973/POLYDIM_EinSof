@@ -109,7 +109,8 @@ def test_mcp_compile_mathesis_sandbox_and_cleanup():
     if sys.platform == "darwin":
         assert res.get("execution_skipped_reason") == "no_macho_emitter_for_darwin"
         return
-    assert res["execution_exit_code"] == 0
+    assert "execution_exit_code" in res, f"missing execution_exit_code: {res}"
+    assert res["execution_exit_code"] == 0, f"unexpected execution result: {res}"
     assert res["sandbox_mode"] in ("win32_minimal_env", "posix_rlimit_isolated")
 
     # Uninitialized zero slab must fail closed at the SSE2 Stiefel hardware gate

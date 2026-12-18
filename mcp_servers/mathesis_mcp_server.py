@@ -408,8 +408,10 @@ def tool_compile_mathesis(args: dict) -> dict:
         }
 
     pid_tag = f"{os.getpid()}_{time.time_ns()}"
-    tmp_mth = SLAB_DIR / f"mcp_prog_{pid_tag}.mth"
-    tmp_out = SLAB_DIR / (f"mcp_prog_{pid_tag}.exe" if os.name == "nt" else f"mcp_prog_{pid_tag}.elf")
+    exec_dir = SLAB_DIR if os.name == "nt" else (Path(tempfile.gettempdir()) / "pmtp_mcp_build")
+    exec_dir.mkdir(parents=True, exist_ok=True)
+    tmp_mth = exec_dir / f"mcp_prog_{pid_tag}.mth"
+    tmp_out = exec_dir / (f"mcp_prog_{pid_tag}.exe" if os.name == "nt" else f"mcp_prog_{pid_tag}.elf")
     try:
         atomic_write_bytes(tmp_mth, source_code.encode("utf-8"))
         cmd = [sys.executable, str(mthc_path), str(tmp_mth), "-o", str(tmp_out)]
