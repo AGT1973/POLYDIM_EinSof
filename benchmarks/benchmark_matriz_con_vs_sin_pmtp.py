@@ -87,6 +87,7 @@ def run_live_matrix_benchmark() -> dict:
             slot_offset = HEADER_COMPACT_SIZE + (target_slot * payload_len)
             target_view = np.ndarray(shape=(d,), dtype=np.float64, buffer=slab.buf, offset=slot_offset)
             target_view[:] = v_proj[:]
+            del target_view
             payload_raw = bytes(slab.buf[slot_offset:slot_offset + payload_len])
             t_c1 = time.perf_counter_ns()
 
@@ -122,10 +123,12 @@ def run_live_matrix_benchmark() -> dict:
             t_d0 = time.perf_counter_ns()
             dl_arr = np.from_dlpack(leased_dl)
             t_d1 = time.perf_counter_ns()
-            leased_dl.release_and_verify()
 
             assert np.allclose(read_view, v_proj, atol=1e-15)
             assert np.allclose(dl_arr, v_proj, atol=1e-15)
+            del dl_arr, read_view
+            leased_dl.release_and_verify()
+            del leased_dl
 
             t_proj_us = (t_p1 - t_p0) / 1000.0
             t_sync_us = (t_s1 - t_s0) / 1000.0
@@ -142,8 +145,9 @@ def run_live_matrix_benchmark() -> dict:
                 last_status = status
                 last_kappa = float(kappa)
 
-        # Clean per-dim slab so max_slabs stays minimal
-        bus.release_all()
+        # Clean per-dim slab so max_slabs stays minimal and unlinks cleanly on POSIX
+        del slab
+        bus.release_all(strict=True)
 
         med_json_ms = round(float(np.median(json_times_ms)), 4)
         med_proj_us = round(float(np.median(t_proj_list)), 2)
