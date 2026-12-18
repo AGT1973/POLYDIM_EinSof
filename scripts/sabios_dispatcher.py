@@ -52,7 +52,16 @@ except ImportError:
     psycopg2 = None
 
 _THIS_DIR = Path(__file__).resolve().parent
-_HELENA_CORE_DIR = _THIS_DIR if (_THIS_DIR / "helena_carrier_bridge.py").exists() else Path(r"e:\Polydim_2027_core\Qlora\core")
+_HELENA_CANDIDATES = [
+    _THIS_DIR,
+    _THIS_DIR / "client_kit",
+    _THIS_DIR.parent / "qlora_2027_core" / "core",
+    Path(r"e:\Polydim_2027_core\Qlora\core"),
+]
+_HELENA_CORE_DIR = next(
+    (c for c in _HELENA_CANDIDATES if (c / "helena_carrier_bridge.py").exists()),
+    _THIS_DIR,
+)
 if str(_HELENA_CORE_DIR) not in sys.path:
     sys.path.insert(0, str(_HELENA_CORE_DIR))
 
