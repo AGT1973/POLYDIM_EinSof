@@ -494,12 +494,16 @@ def _mark_pool_key_cooldown(hub: str, api_key: str, reason: str) -> None:
 
 
 def _invoke_gemini_rest(api_key: str, model: str, prompt: str, temp: float) -> str:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": temp, "maxOutputTokens": 2048},
     }
-    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+    )
     with urllib.request.urlopen(req, timeout=30) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     parts = data["candidates"][0]["content"]["parts"]
@@ -532,8 +536,11 @@ def _discover_live_pool_model(prov: str, spec: dict, key: str, failed_models: se
     skip_kw = ("embed", "whisper", "guard", "tts", "image", "orpheus", "lyria", "audio", "realtime", "dall-e", "moderation", "aqa")
     try:
         if prov == "gemini":
-            url = f"https://generativelanguage.googleapis.com/v1beta/models?key={key}"
-            req = urllib.request.Request(url, headers={"User-Agent": "POLYDIM-Einsof-MCP/2.1"})
+            url = "https://generativelanguage.googleapis.com/v1beta/models"
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "POLYDIM-Einsof-MCP/2.1", "x-goog-api-key": key},
+            )
             with urllib.request.urlopen(req, timeout=8) as r:
                 items = json.loads(r.read().decode("utf-8")).get("models", [])
             ids = [

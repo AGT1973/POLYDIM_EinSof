@@ -424,7 +424,9 @@ def generate_service_definitions(
     gw_key_xml = _xml_escape(gw_key, xml_entities)
     py_exe_systemd = py_exe.replace("\\", "\\\\").replace('"', '\\"')
 
-    bind_host = "0.0.0.0" if lan else "127.0.0.1"
+    # Mantener Ollama estrictamente en loopback 127.0.0.1 aun en modo --lan:
+    # solo el gateway autenticado polydim.miniserver serve escucha en la red.
+    ollama_bind_host = "127.0.0.1"
     serve_net_arg = "        <string>--lan</string>\n" if lan else "        <string>--host</string>\n        <string>127.0.0.1</string>\n"
     systemd_net_arg = "--lan" if lan else "--host 127.0.0.1"
 
@@ -449,7 +451,7 @@ def generate_service_definitions(
     <key>EnvironmentVariables</key>
     <dict>
         <key>OLLAMA_HOST</key>
-        <string>{bind_host}:{ollama_port}</string>
+        <string>{ollama_bind_host}:{ollama_port}</string>
         <key>POLYDIM_GATEWAY_API_KEY</key>
         <string>{gw_key_xml}</string>
     </dict>
@@ -469,7 +471,7 @@ After=network-online.target
 
 [Service]
 Type=simple
-Environment="OLLAMA_HOST={bind_host}:{ollama_port}"
+Environment="OLLAMA_HOST={ollama_bind_host}:{ollama_port}"
 Environment="POLYDIM_GATEWAY_API_KEY={gw_key}"
 ExecStart="{py_exe_systemd}" -m polydim.miniserver serve {systemd_net_arg} --port {gateway_port} --backend http://127.0.0.1:{ollama_port}
 Restart=on-failure

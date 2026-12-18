@@ -93,6 +93,37 @@ def test_cowork_install_skill_hardened():
     assert "127.0.0.1:11434" in skill_md
     assert "--host 127.0.0.1 --port 11435" in skill_md
     assert "SHA256SUMS" in skill_md
+    assert "ssh-keygen -Y verify" in skill_md
+    assert "allowed_signers" in skill_md
+    assert "--allow-unauthenticated-lan" in skill_md
     assert "--api-key" in skill_md
     assert "OLLAMA_HOST=0.0.0.0" not in skill_md
     assert "serve --host 0.0.0.0" not in skill_md
+    assert (ROOT / "allowed_signers").is_file()
+
+
+def test_setup_einsof_defaults_and_pgvector_no_hardcoded_password(monkeypatch):
+    import inspect
+    from tools import setup_pgvector_graphrag
+
+    sig = inspect.signature(setup_einsof.verify_mathesis_and_atelier)
+    assert sig.parameters["assume_yes"].default is False
+
+    monkeypatch.delenv("PGPASSWORD", raising=False)
+    pg_src = (ROOT / "tools" / "setup_pgvector_graphrag.py").read_text(encoding="utf-8")
+    assert '"123"' not in pg_src
+    assert 'os.environ.get("PGPASSWORD", "")' in pg_src
+    assert setup_pgvector_graphrag._confirm_step("pip install psycopg2-binary", assume_yes=False) is False
+
+
+def test_gemini_keys_use_header_and_sabios_defaults_free_only():
+    import inspect
+    from scripts import sabios_dispatcher
+
+    sig = inspect.signature(sabios_dispatcher.run_sabios_fanout)
+    assert sig.parameters["allow_paid"].default is False
+
+    for rel in ("scripts/sabios_dispatcher.py", "mcp_servers/polydim_einsof_mcp.py"):
+        src = (ROOT / rel).read_text(encoding="utf-8")
+        assert "?key={" not in src
+        assert "x-goog-api-key" in src

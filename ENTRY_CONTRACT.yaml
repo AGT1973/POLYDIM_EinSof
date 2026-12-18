@@ -1,0 +1,58 @@
+schema_version: "1.0"
+canonical_entry_doc: "README.md"
+author: "Ariel H. Garcia Traba (ORCID: 0009-0001-2787-6067)"
+license: "MIT"
+
+repositories:
+  primary: "https://github.com/AGT1973/polydim-suite"
+  canonical_mirror: "https://github.com/AGT1973/POLYDIM_EinSof"
+  huggingface_weights_only: "https://huggingface.co/Polydim-Einsof"
+  drive_work_2027_folder: "https://drive.google.com/drive/folders/1CEeBRSKSy5iC96a-odSJAsCTMWKKGtOB"
+  drive_audit_zip_direct: "https://drive.google.com/uc?export=download&id=1CpaIjfwocAcxExm-QE0Dkmej1AmK-Ffs"
+
+release_verification:
+  allowed_signers_file: "allowed_signers"
+  signer_identity: "polydim.einsof@gmail.com"
+  safe_extractor_module: "pmtp/safe_zip.py"
+
+canonical_lf_sha256:
+  mthc.py: "70743ac4e0fc689179592fe98bdc42b5e81c086250d4cc14712e135be5c72d2e"
+  setup_mathesis.py: "3c8c793c1bb6aed3a79a323c77d5d10d77d8339b741757a01c480b019d96d531"
+  tests/test_mthc_hardening_kit.py: "fece4ed7c06718e05a657c048e64fcf45294bd656e776ba649dafc041f1787f7"
+  primer_ejecutable.mth: "e9ab5569f8c54cdb6a193678bbe64d43e7be77fc2a0860183a6c60201ed8986d"
+  hello_polydim.py: "3d356ac24abf40ac0c3d814be7f29eb8ae6827dd62c1c3479e498d054c876229"
+  audit_zero_trust_ast.py: "81fae8ba9a5902b0471acdce40db0842e70d3d5ecf95dc1070c37b9ba3e7e4d8"
+  einsof_mvm_lab/everyday_mvms.py: "618d7808f62bbabf0dfa49ff94e93c9fa4d96cf728f1eda2cc105cc5fc181e93"
+  setup_einsof.py: "e877f5d9f8879b0549c18660ca1f8afb2bf1ce513c947bc69cd17d13c0e87379"
+  pmtp/safe_zip.py: "5ddde5d00dbfd69a644a0a3f4cfc8c51fa0055048f38d44ee40638a786b83a14"
+
+tiers:
+  tier_0_sandbox_readonly:
+    requires_human_consent: false_for_isolated_venv_with_user_prompt
+    mutates_global_config: false
+    commands:
+      - "python hello_polydim.py"
+      - "python -m einsof_mvm_lab.everyday_mvms --self-test"
+      - "python audit_zero_trust_ast.py"
+      - "pytest -q tests/test_everyday_mvms.py tests/test_cowork_security_hardening.py tests/test_onboarding_docs_sync.py"
+  tier_1_opt_in_mcp:
+    requires_human_consent: true
+    requires_diff_preview: true
+    mcp_servers:
+      - "mcp_servers/everyday_mvm_mcp.py"
+      - "mathesis_mcp_server.py"
+      - "mcp_servers/polydim_einsof_mcp.py"
+  tier_2_sovereign_server_and_native:
+    requires_human_consent: true
+    requires_diff_preview: true
+    requires_hardware_topology_question: true
+    commands:
+      - "python setup_mathesis.py"
+      - "python setup_einsof.py"
+      - "python -m standard_harness.polydim_standard_cli serve --host 127.0.0.1 --port 11435 --backend http://127.0.0.1:11434"
+
+forbidden_stale_markers:
+  - "057f515a8cacc4e39ec716d6498e4224afede9f9a7be619944016807522bd374"
+  - "test_mthc_suite.py"
+  - "EJECUTA INMEDIATAMENTE EN TU TERMINAL"
+  - "polydim.einsof/tests/polydim_einsof_colab_ii_alumnos.ipynb"

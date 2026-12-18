@@ -642,7 +642,9 @@ def run_self_test() -> Dict[str, Any]:
 
 if __name__ == "__main__":
     import json
-    if "--self-test" in sys.argv:
-        res = run_self_test()
-        print(json.dumps(res, ensure_ascii=False))
-        sys.exit(0 if res.get("status") == "PASS" else 1)
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print("Usage: python -m einsof_mvm_lab.everyday_mvms [--self-test]")
+        sys.exit(0)
+    res = run_self_test()
+    print(json.dumps(res, ensure_ascii=False))
+    sys.exit(0 if res.get("status") == "PASS" else 1)

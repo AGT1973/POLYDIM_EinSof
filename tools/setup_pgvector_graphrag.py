@@ -23,26 +23,44 @@ import os
 import sys
 import time
 import json
+import getpass
+import argparse
 import platform
 import subprocess
 from pathlib import Path
 
-# Credenciales por omisión para PostgreSQL local
+# Credenciales para PostgreSQL local (sin contraseñas hardcodeadas; usar PGPASSWORD o peer/.pgpass)
 DB_HOST = os.environ.get("PGHOST", "127.0.0.1")
 DB_PORT = int(os.environ.get("PGPORT", "5432"))
 DB_USER = os.environ.get("PGUSER", "postgres")
-DB_PASS = os.environ.get("PGPASSWORD", "123")
+DB_PASS = os.environ.get("PGPASSWORD", "")
 
 CANONICAL_DIM = 1536
 
 
-def check_python_psycopg():
+def _confirm_step(cmd_desc: str, assume_yes: bool = False) -> bool:
+    if assume_yes:
+        return True
+    if not sys.stdin or not sys.stdin.isatty():
+        print(f"  [!] Modo no interactivo sin --yes: paso omitido -> {cmd_desc}")
+        return False
+    try:
+        ans = input(f"  [?] Ejecutar `{cmd_desc}`? [s/N]: ").strip().lower()
+    except EOFError:
+        ans = ""
+    return ans in ("s", "si", "sí", "y", "yes")
+
+
+def check_python_psycopg(assume_yes: bool = False):
     try:
         import psycopg2
         return psycopg2
     except ImportError:
-        print("[*] psycopg2 no detectado. Instalando psycopg2-binary de forma autónoma...")
-        res = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "psycopg2-binary"], capture_output=True, text=True)
+        cmd = [sys.executable, "-m", "pip", "install", "-q", "psycopg2-binary"]
+        if not _confirm_step(" ".join(cmd), assume_yes=assume_yes):
+            return None
+        print("[*] Instalando psycopg2-binary...")
+        res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode != 0:
             print(f"[!] Error instalando psycopg2-binary: {res.stderr}")
             return None
@@ -50,44 +68,42 @@ def check_python_psycopg():
         return psycopg2
 
 
-def get_pg_connection(dbname="postgres"):
-    psycopg2 = check_python_psycopg()
+def get_pg_connection(dbname="postgres", assume_yes: bool = False):
+    global DB_PASS
+    psycopg2 = check_python_psycopg(assume_yes=assume_yes)
     if not psycopg2:
         return None
     try:
-        conn = psycopg2.connect(
-            host=DB_HOST,
-            port=DB_PORT,
-            user=DB_USER,
-            password=DB_PASS,
-            dbname=dbname,
-            connect_timeout=3
-        )
+        kw = dict(host=DB_HOST, port=DB_PORT, user=DB_USER, dbname=dbname, connect_timeout=3)
+        if DB_PASS:
+            kw["password"] = DB_PASS
+        conn = psycopg2.connect(**kw)
         conn.autocommit = True
         return conn
     except Exception:
-        # Reintentar sin contraseña explícita (autenticación peer / trust / pgpass)
-        try:
-            conn = psycopg2.connect(
-                host=DB_HOST,
-                port=DB_PORT,
-                user=DB_USER,
-                dbname=dbname,
-                connect_timeout=3
-            )
-            conn.autocommit = True
-            return conn
-        except Exception as e:
-            return None
+        if not DB_PASS and sys.stdin and sys.stdin.isatty():
+            try:
+                entered = getpass.getpass(f"[?] Contraseña PostgreSQL para {DB_USER}@{DB_HOST}:{DB_PORT} (Enter para omitir): ")
+                if entered:
+                    DB_PASS = entered
+                    conn = psycopg2.connect(host=DB_HOST, port=DB_PORT, user=DB_USER, password=DB_PASS, dbname=dbname, connect_timeout=3)
+                    conn.autocommit = True
+                    return conn
+            except Exception:
+                pass
+        return None
 
 
-def create_database_if_missing(db_name: str) -> bool:
-    conn = get_pg_connection("postgres")
+def create_database_if_missing(db_name: str, assume_yes: bool = False) -> bool:
+    conn = get_pg_connection("postgres", assume_yes=assume_yes)
     if not conn:
         return False
     with conn.cursor() as cur:
         cur.execute("SELECT 1 FROM pg_database WHERE datname = %s;", (db_name,))
         if not cur.fetchone():
+            if not _confirm_step(f'CREATE DATABASE "{db_name}" en PostgreSQL', assume_yes=assume_yes):
+                conn.close()
+                return False
             print(f"[*] Creando base de datos `{db_name}`...")
             cur.execute(f'CREATE DATABASE "{db_name}";')
             print(f"[+] Base de datos `{db_name}` creada exitosamente.")
@@ -332,29 +348,34 @@ def setup_sqlite_fallback():
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Instalador soberano pgvector + GraphRAG")
+    parser.add_argument("--yes", "-y", action="store_true", help="Confirma pasos de instalacion y creacion de BD")
+    args, _ = parser.parse_known_args()
+    assume_yes = bool(args.yes)
+
     print("""
 ======================================================================
   POLYDIM-EINSOF — AUTO-INSTALADOR SOBERANO PGVECTOR & GRAPHRAG
   Estándar Pedagógico 2030 | Ariel García Traba | Exit Code 0
 ======================================================================
 """)
-    conn_test = get_pg_connection("postgres")
+    conn_test = get_pg_connection("postgres", assume_yes=assume_yes)
     if not conn_test:
         print("[!] No se detectó un servidor PostgreSQL 16 activo en localhost:5432.")
         print("    Verificando si es posible conectarse a bases existentes...")
-        conn_vec = get_pg_connection("polydim_vec_db")
-        conn_act = get_pg_connection("polydim_active_db")
+        conn_vec = get_pg_connection("polydim_vec_db", assume_yes=assume_yes)
+        conn_act = get_pg_connection("polydim_active_db", assume_yes=assume_yes)
         if not conn_vec or not conn_act:
             setup_sqlite_fallback()
             print("Exit Code 0 — Fallback listo.")
             return
 
     # 1. Crear las dos bases de datos
-    create_database_if_missing("polydim_active_db")
-    create_database_if_missing("polydim_vec_db")
+    create_database_if_missing("polydim_active_db", assume_yes=assume_yes)
+    create_database_if_missing("polydim_vec_db", assume_yes=assume_yes)
 
     # 2. Conectar a polydim_vec_db
-    conn_vec = get_pg_connection("polydim_vec_db")
+    conn_vec = get_pg_connection("polydim_vec_db", assume_yes=assume_yes)
     if not conn_vec:
         print("[X] No se pudo conectar a `polydim_vec_db`.")
         sys.exit(1)

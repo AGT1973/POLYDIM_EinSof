@@ -1,7 +1,7 @@
 # Technical & Safety Summary for AI Assistants (`README_FOR_AI.md`)
 
-> **Repository:** `AGT1973/POLYDIM_EinSof` | **License:** MIT | **Status:** Independent research prototype (not peer-reviewed).  
-> **Human-in-the-Loop Rule:** Never execute `setup_einsof.py`, `setup_mathesis.py`, or modify user configuration files (`~/.gemini`, `~/.cursor`, `~/.claude`, `.env`) without explicit user confirmation.
+> **Repository:** `AGT1973/polydim-suite` / `AGT1973/POLYDIM_EinSof` | **Contract:** [`ENTRY_CONTRACT.yaml`](ENTRY_CONTRACT.yaml) | **License:** MIT | **Status:** Independent research prototype (not peer-reviewed).  
+> **Human-in-the-Loop Rule:** Complete Tier 0 (`hello_polydim.py`, `everyday_mvms --self-test`, `audit_zero_trust_ast.py`) first. Never execute `setup_einsof.py`, `setup_mathesis.py`, or modify user configuration files (`~/.gemini`, `~/.cursor`, `~/.claude`, `.env`) without explicit user confirmation after showing the diff.
 
 ## 1. What This Repository Actually Contains
 1. **Linear Algebra & Subspace Orthogonalization (`pmtp/pmtp_stiefel.py`):** Computes polar retractions (`polar_safe_v2` using Newton–Schulz order-5 / QDWH + SVD fallback) onto the Stiefel manifold $\mathrm{St}(k, D) = \{X \in \mathbb{R}^{D\times k} : X^\top X = I_k\} \subset (S^{D-1})^k$ with `NaN`/`Inf` rejection and IEEE-754 Neumaier summation.

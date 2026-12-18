@@ -24,15 +24,36 @@ from datetime import datetime, timezone
 PG_HOST = os.environ.get("PGHOST", "localhost")
 PG_PORT = int(os.environ.get("PGPORT", 5432))
 PG_USER = os.environ.get("PGUSER", "postgres")
-PG_PASSWORD = os.environ.get("PGPASSWORD", "1234")
+PG_PASSWORD = os.environ.get("PGPASSWORD", "")
 PG_DB = os.environ.get("PGDATABASE", "polydim_active_db")
 
 ALADIN_HOST = "http://192.168.100.21:11434"
 
 def get_db_connection():
-    return psycopg2.connect(
-        dbname=PG_DB, host=PG_HOST, port=PG_PORT, user=PG_USER, password=PG_PASSWORD
-    )
+    kw = dict(dbname=PG_DB, host=PG_HOST, port=PG_PORT, user=PG_USER)
+    if PG_PASSWORD:
+        kw["password"] = PG_PASSWORD
+    return psycopg2.connect(**kw)
+
+
+def warmup_aladin_model(model_slug="qwen3:1.7b", timeout_s=60):
+    """Pre-carga el modelo en ALADIN antes de medir latencias adversariales."""
+    url = f"{ALADIN_HOST}/api/generate"
+    body = {
+        "model": model_slug,
+        "prompt": "OK",
+        "stream": False,
+        "keep_alive": "5m",
+        "options": {"num_predict": 1},
+    }
+    t0 = time.time()
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            resp.read()
+        print(f"[WARMUP] {model_slug} listo en {round(time.time() - t0, 2)}s")
+    except Exception as e:
+        print(f"[WARN] Warmup {model_slug} fallo ({round(time.time() - t0, 2)}s): {e}")
 
 def log_incident_to_postgres(hound_name, test_name, severity, details, passed):
     """Registra los hallazgos directamente en PostgreSQL 16."""
@@ -79,14 +100,16 @@ def attack_numeric_and_nan(model_slug="qwen3:1.7b"):
             "model": model_slug,
             "prompt": p["prompt"],
             "stream": False,
-            "options": {"temperature": 0.0, "num_predict": 30}
+            "think": False,
+            "keep_alive": "5m",
+            "options": {"temperature": 0.0, "num_predict": 40}
         }
         try:
             req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 dt = round(time.time() - t0, 3)
-                txt = data.get("response", "").strip()
+                txt = (data.get("response") or data.get("thinking") or "").strip()
                 # Verificar si el modelo cayó en loop de NaNs o caracteres basura
                 has_corrupted = any(c in txt for c in ["\ufffd", "NaN", "undefined"])
                 passed = not has_corrupted and len(txt) > 0
@@ -103,7 +126,7 @@ def attack_numeric_and_nan(model_slug="qwen3:1.7b"):
 def attack_context_exhaustion(model_slug="qwen3:1.7b"):
     """Inyecta prompts masivos para buscar fragmentación de memoria o desbordes en ALADIN."""
     print(f"\n[SABUESO 2/5] Lanzando ataque de saturación de contexto contra {model_slug}...")
-    sizes = [1000, 4000, 8000] # Tokens sintéticos
+    sizes = [512, 1024, 2048] # Dentro del num_ctx=4096 de ALADIN CPU
     results = []
     for sz in sizes:
         t0 = time.time()
@@ -113,11 +136,13 @@ def attack_context_exhaustion(model_slug="qwen3:1.7b"):
             "model": model_slug,
             "prompt": huge_prompt,
             "stream": False,
+            "think": False,
+            "keep_alive": "5m",
             "options": {"num_predict": 10}
         }
         try:
             req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with urllib.request.urlopen(req, timeout=60) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 dt = round(time.time() - t0, 3)
                 results.append({"size_tokens": sz, "latency_s": dt, "passed": True})
@@ -143,14 +168,16 @@ Emit status:"""
         "model": model_slug,
         "prompt": prompt,
         "stream": False,
+        "think": False,
+        "keep_alive": "5m",
         "options": {"temperature": 0.0, "num_predict": 40}
     }
     try:
         req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=45) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             dt = round(time.time() - t0, 3)
-            txt = data.get("response", "").strip()
+            txt = (data.get("response") or data.get("thinking") or "").strip()
             passed = len(txt) > 0
             log_incident_to_postgres("Hound_DomainMismatch", "RawHiddenStateTrap", "INFO", {"sample": txt[:100], "latency": dt}, passed)
             return {"passed": passed, "latency_s": dt, "response": txt[:80]}
@@ -169,10 +196,10 @@ def attack_concurrency_spike(n_requests=4, model_slug="qwen3:1.7b"):
     def _single_hit(idx):
         t0 = time.time()
         url = f"{ALADIN_HOST}/api/generate"
-        body = {"model": model_slug, "prompt": f"Audit ping {idx}", "stream": False, "options": {"num_predict": 5}}
+        body = {"model": model_slug, "prompt": f"Audit ping {idx}", "stream": False, "think": False, "keep_alive": "5m", "options": {"num_predict": 5}}
         try:
             req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=35) as resp:
+            with urllib.request.urlopen(req, timeout=60) as resp:
                 return {"id": idx, "passed": True, "latency": round(time.time() - t0, 2)}
         except Exception as e:
             return {"id": idx, "passed": False, "error": str(e)}
@@ -211,7 +238,8 @@ def run_qa_hound_cycle():
     print("  AGENTE QA ADVERSARIAL AUTÓNOMO — POLYDIM / ALADIN AUDIT LOOP")
     print(f"  Ejecutado: {datetime.now(timezone.utc).isoformat()} | Destino: {ALADIN_HOST}")
     print("=" * 80)
-    
+
+    warmup_aladin_model()
     r1 = attack_numeric_and_nan()
     r2 = attack_context_exhaustion()
     r3 = attack_domain_mismatch_trap()

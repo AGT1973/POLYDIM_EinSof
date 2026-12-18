@@ -5,32 +5,32 @@ description: Autonomous Co-Work installer skill for an AI assistant (Antigravity
 
 # POLYDIM Co-Work Autonomous Installer (Zero-Git / Zero-Human-CLI)
 
-> **MANDATORY RULE FOR THE STUDENT'S AI:** The human user owns the hardware, licenses, and AI account — they do **NOT** know `git`, shell syntax, or compilers. **You (the AI assistant)** prepare each step clearly, show the exact command and file diff to the user first, and wait for an explicit `"yes"` confirmation per step — especially before `pip install`, starting background servers, or modifying MCP/IDE configuration files (aligned with `AGENT_BOOTSTRAP.md` and `CLAUDE.md`). Never instruct the user to approve everything without reviewing.
+> **MANDATORY RULE FOR THE STUDENT'S AI:** The human user owns the hardware, licenses, and AI account — they do **NOT** know `git`, shell syntax, or compilers. Follow [`ENTRY_CONTRACT.yaml`](../../../ENTRY_CONTRACT.yaml) and [`README_FIRST_4_AI.md`](../../../README_FIRST_4_AI.md): verify **Tier 0** first, ask the **PC vs Server** question, show every exact command and file diff first, and wait for explicit `"yes"` confirmation per step before `pip install`, starting background servers, or modifying MCP/IDE files.
 
-## 1. Zero-Git Repository Acquisition (With Integrity Verification)
-If `git` is missing or fails, download a pinned release archive and its signed `SHA256SUMS` over HTTPS (standard Python / PowerShell / `curl`):
-- Releases page: `https://github.com/AGT1973/POLYDIM_EinSof/releases` (download the tagged `.zip` / `.tar.gz` plus `SHA256SUMS` and `SHA256SUMS.asc`/signature).
-- **Mandatory SHA-256 verification before unpacking:**
-  - macOS/Linux: `shasum -a 256 -c SHA256SUMS` (or `sha256sum -c SHA256SUMS`) and verify the release signature if GPG/cosign is installed.
-  - Windows (PowerShell): `(Get-FileHash <archive>.zip -Algorithm SHA256).Hash` and compare byte-for-byte against `SHA256SUMS` before extracting.
-- Only unpack after the hash matches (`~/POLYDIM_EinSof` on macOS/Linux or `C:\POLYDIM_EinSof` on Windows), and read `AGENT_BOOTSTRAP.md` inside the unpacked folder. If a branch snapshot (`main.zip`) is ever requested as a fallback, warn the user that branch archives change on every commit, display the computed SHA-256 and target commit, and wait for explicit confirmation before unpacking.
+## 1. Zero-Git Repository Acquisition (With Integrity Verification & Safe ZIP Extraction)
+If `git` is missing or fails, acquire from a pinned release archive or the Google Drive `work_2027` mirror listed in `ENTRY_CONTRACT.yaml`:
+- GitHub Repositories: `https://github.com/AGT1973/polydim-suite/releases` and `https://github.com/AGT1973/POLYDIM_EinSof/releases`
+- Google Drive `work_2027` mirror: `https://drive.google.com/drive/folders/1CEeBRSKSy5iC96a-odSJAsCTMWKKGtOB`
+- **Mandatory SHA-256 + SSH signature + hardened extraction before touching files:**
+  1. When `SHA256SUMS` and `SHA256SUMS.sig` are present on the release, verify the SSH signature against root `allowed_signers` (`ssh-keygen -Y verify -f allowed_signers -I polydim.einsof@gmail.com -n file -s SHA256SUMS.sig < SHA256SUMS`) and verify the archive digest on the open file handle before unpacking.
+  2. Unpack ZIP archives **only** via `pmtp/safe_zip.py` (`safe_extract_zip`), which verifies SHA-256 without TOCTOU race and rejects `..`, `\`, drive/UNC prefixes, symlinks, Windows junctions/reparse points, and Alternate Data Streams (`:`).
+  3. After unpacking, execute **Tier 0** (`hello_polydim.py`, `python -m einsof_mvm_lab.everyday_mvms --self-test`, `python audit_zero_trust_ast.py`) and read `AGENT_BOOTSTRAP.md` + `ENTRY_CONTRACT.yaml`.
 
 ## 2. Mode A — Personal Server (Mac Mini Apple Silicon / Mini-PC Linux)
-When the user designates this machine as the **Server** (e.g., Mac Mini M1–M4 Unified Memory):
-1. **Antigravity IDE / CLI (if requested & missing):** Check if Antigravity (`agy`) is installed; guide/install using the official OS installer without forcing the human to debug paths.
-2. **Python 3.10+ & Step-Confirmed Server Package Install:** Ensure Python 3.10+ is available (`brew install python` on macOS, `apt`/`winget` on Linux/Windows), show the exact command, and after explicit `"yes"` confirmation run `pip install -e ".[server]"` (or `pip install -e .` if offline/minimal) inside the unpacked folder. Verify `python hello_polydim.py`, `polydim-server status`, and `pytest -v tests/` (`Exit Code 0`).
-3. **Autonomous Mini-Server / ALADIN Backup Setup (`polydim-server`, $0 USD — Localhost by Default):**
-   - Check/install Ollama (`brew install ollama` or official macOS/Linux installer) and start it **bound to localhost only by default**: `OLLAMA_HOST=127.0.0.1:11434 ollama serve` (never bind `0.0.0.0` by default).
-   - Run `polydim-server init --role mac-mini --pull-gguf` (or `--role backup-aladin` when acting as an ALADIN failover server; add `--with-hf` to also pull `.safetensors` from Hugging Face). This automatically calibrates Q4_K_M GGUF pulls (`einsof2-glm4-9b-stiefel-gguf`, `einsof2-deepseek-prover-v2-stiefel-gguf`, or 1.5B on 8 GB hosts) and writes `launchd`/`systemd` definitions.
-   - Never advise the human to pay for Hugging Face Deploy/Inference API buttons; `polydim-server pull-hf <repo>` and `ollama pull hf.co/...` are 100% free.
+When the user designates this machine as the **Server**:
+1. **Antigravity IDE / CLI (if requested & missing):** Guide/install via the official OS installer without forcing the human to debug paths.
+2. **Python 3.10+ & Step-Confirmed Server Package Install:** Ensure GIL-enabled Python 3.10+ (`brew install python` on macOS, `apt`/`winget` on Linux/Windows), show the exact command, and after explicit `"yes"` run `pip install -e ".[server]"` (or `pip install -e .` if offline/minimal). Verify `python hello_polydim.py`, `python -m einsof_mvm_lab.everyday_mvms --self-test`, and `pytest -q tests/test_onboarding_docs_sync.py` (`Exit Code 0`).
+3. **Autonomous Mini-Server / ALADIN Backup Setup (`$0 USD` — Localhost by Default):**
+   - Start Ollama **bound to localhost only by default**: `OLLAMA_HOST=127.0.0.1:11434 ollama serve` (never `0.0.0.0` by default).
+   - Pull open-weight GGUF / Hugging Face models (`https://huggingface.co/Polydim-Einsof`, **$0 USD**; never advise paid Inference Endpoints).
 4. **Sovereign MCP & Authenticated Gateway (Localhost by Default):**
-   - Show the command and review the MCP diff before applying: `python setup_einsof.py` (which displays a unified diff and asks per-file confirmation before modifying `~/.gemini/config/mcp_config.json`, or accepts `--yes` only after the user reviews).
-   - Start the OpenAI/Ollama-compatible gateway bound to **localhost only** by default: `python -m standard_harness.polydim_standard_cli serve --host 127.0.0.1 --port 11435 --backend http://127.0.0.1:11434`.
-   - **Optional LAN Exposure (Explicit User Request Only):** Only bind the gateway to a LAN IP or `0.0.0.0` if the user explicitly requests remote client access, after warning about network exposure, enabling host firewall rules restricted to the client's IP/subnet, and supplying a mandatory `--api-key <SECRET_TOKEN>` (the CLI rejects non-loopback `--host` without `--api-key`). Keep Ollama on `127.0.0.1:11434` behind the authenticated gateway or an SSH tunnel.
-5. **Report to the Human in Plain Language:** Show the active local endpoint (and LAN/SSH-tunnel details only if explicitly enabled) and confirm which models are ready.
+   - Show the command and unified MCP diff first: `python setup_einsof.py` (displays diff and asks per-file confirmation before modifying `~/.gemini/config/mcp_config.json`; `--yes` only after user review).
+   - Start the gateway bound to localhost by default: `python -m standard_harness.polydim_standard_cli serve --host 127.0.0.1 --port 11435 --backend http://127.0.0.1:11434`.
+   - **Optional LAN Exposure (Explicit User Request Only):** Require firewall restriction + `--api-key <SECRET_TOKEN>`, and never pass `--allow-unauthenticated-lan` without first warning the user and receiving explicit confirmation (keep Ollama on `127.0.0.1:11434` behind the authenticated gateway or SSH tunnel).
+5. **Report to the Human in Plain Language:** Show active local endpoint and ready models.
 
 ## 3. Mode B — Client PC (Connecting PC <-> Mac Mini Server)
 When running on the **Client PC**:
-1. Download the same pinned release archive + `SHA256SUMS`, **verify the SHA-256 checksum first**, unpack without requiring `git`, and after explicit `"yes"` confirmation run `pip install -e .`.
-2. Show the command and MCP diff first, then run `python setup_einsof.py --aladin-host <MAC_MINI_LAN_IP>` (or connect over an SSH tunnel `ssh -L 11435:127.0.0.1:11435 <user>@<MAC_MINI_LAN_IP>`) and configure the authenticated gateway URL + API key for the student's AI workspace so the PC sends compact requests/vectors to the Mac Mini server while the Mac Mini handles model inference and intra-host shared-memory (`PmtpShmBus`) at `0` text tokens.
-3. Verify connectivity (`/api/tags` on the Mac Mini IP) and `hello_polydim.py` (`Exit Code 0`), then explain cleanly in non-technical language that the bridge is live.
+1. Acquire and unpack with `pmtp/safe_zip.py` + SHA-256 verification, and after explicit `"yes"` run `pip install -e .`.
+2. Show the command and MCP diff first, then run `python setup_einsof.py --aladin-host <MAC_MINI_LAN_IP>` (or connect over SSH tunnel `ssh -L 11435:127.0.0.1:11435 <user>@<MAC_MINI_LAN_IP>`).
+3. Verify connectivity (`/api/tags` on the server) and `python hello_polydim.py` (`Exit Code 0`), then explain in plain language that the bridge is live.

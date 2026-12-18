@@ -94,7 +94,10 @@ def test_init_and_backup_aladin_cli_workflows(tmp_path: Path, capsys):
     assert "0.0.0.0:11434" not in plist_default
 
     svcs_lan = generate_service_definitions(tmp_path / "cfg_lan", ollama_port=11434, gateway_port=11435, lan=True)
-    assert "0.0.0.0:11434" in Path(svcs_lan["macos_launchd_plist"]).read_text(encoding="utf-8")
+    lan_plist = Path(svcs_lan["macos_launchd_plist"]).read_text(encoding="utf-8")
+    assert "127.0.0.1:11434" in lan_plist
+    assert "0.0.0.0:11434" not in lan_plist
+    assert "<string>--lan</string>" in lan_plist
 
     # 2. CLI `init --role backup-aladin --with-hf --dry-run`
     rc_init = miniserver_main([

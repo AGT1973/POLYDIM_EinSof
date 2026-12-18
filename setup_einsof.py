@@ -75,6 +75,10 @@ def check_python_and_numpy(assume_yes: bool = False):
         print("  [*] Instalando wheel binario precompilado de NumPy...")
         res = subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:", "numpy"], capture_output=True, text=True)
         if res.returncode != 0:
+            fallback_cmd = f"{sys.executable} -m pip install numpy"
+            if not _confirm_command(fallback_cmd, assume_yes=assume_yes):
+                print("  [X] Fallback de compilacion NumPy omitido (requiere confirmacion).")
+                sys.exit(1)
             res = subprocess.run([sys.executable, "-m", "pip", "install", "numpy"], capture_output=True, text=True)
         if res.returncode != 0:
             print(f"  [X] Error instalando NumPy: {res.stderr.strip()[:300]}")
@@ -154,7 +158,7 @@ def check_or_start_ollama(aladin_ip: str = "", assume_yes: bool = False) -> tupl
     return None, [], False
 
 
-def resolve_einsof_model(endpoint: str | None, models: list[str], is_local: bool) -> str:
+def resolve_einsof_model(endpoint: str | None, models: list[str], is_local: bool, assume_yes: bool = False) -> str:
     print("\n[3/5] Verificando catalogo real de modelos EINSOF-II...")
     if is_local and endpoint and not models and os.environ.get("EINSOF_AUTO_PULL", "") == "1":
         print("  [i] Ollama local tiene 0 modelos. Descargando modelo base soberano deepseek-r1:1.5b...")
@@ -193,6 +197,10 @@ def resolve_einsof_model(endpoint: str | None, models: list[str], is_local: bool
                 f'SYSTEM "Eres EINSOF-II (perfil local sobre {base}), asistente matematico especializado en variedad de Stiefel St(k,D), retraccion polar QDWH y suma de Neumaier."\n'
             )
             temp_mf = SUITE_DIR / "Modelfile.temp_student"
+            create_cmd = f"ollama create {alias_name} -f {temp_mf}"
+            if not _confirm_command(create_cmd, assume_yes=assume_yes):
+                print(f"  [i] Creacion de perfil '{alias_name}' omitida; usando modelo base '{base}'.")
+                return base
             temp_mf.write_text(modelfile_content, encoding="utf-8")
             try:
                 r = subprocess.run(["ollama", "create", alias_name, "-f", str(temp_mf)], capture_output=True, text=True)
@@ -240,11 +248,9 @@ def _confirm_file_write(target_path: Path, old_text: str, new_text: str, assume_
             lineterm="",
         )
     )
-    print(f"\n  --- Diff propuesto para {target_path} ---")
-    for line in diff_lines[:60]:
+    print(f"\n  --- Diff propuesto para {target_path} ({len(diff_lines)} lineas) ---")
+    for line in diff_lines:
         print(f"  {line}")
-    if len(diff_lines) > 60:
-        print(f"  ... ({len(diff_lines) - 60} lineas adicionales)")
 
     if assume_yes:
         return True
@@ -429,7 +435,7 @@ def run_mcp_smoke_test(server_info: dict):
         print(f"  [OK] Smoke-test mathesis_pmtp PASS | tools={len(m_tools)}")
 
 
-def verify_mathesis_and_atelier(start_atelier: bool = False, port: int = 8766, assume_yes: bool = True) -> str:
+def verify_mathesis_and_atelier(start_atelier: bool = False, port: int = 8766, assume_yes: bool = False) -> str:
     mthc_py = SUITE_DIR / "mthc.py"
     setup_mth = SUITE_DIR / "setup_mathesis.py"
     aiide_py = SUITE_DIR / "aiide_server.py"
@@ -600,27 +606,31 @@ def setup_pgvector_graphrag_and_rules(assume_yes: bool = False) -> tuple[bool, s
     setup_db_script = SUITE_DIR / "tools" / "setup_pgvector_graphrag.py"
     db_ok = False
     if setup_db_script.exists():
-        try:
-            res = subprocess.run([sys.executable, str(setup_db_script)], capture_output=True, text=True, timeout=30)
-            if res.returncode == 0:
-                print("  [OK] Base de datos PostgreSQL 16 + pgvector 0.8.7 y GraphRAG desplegados con Exit Code 0.")
-                db_ok = True
-            else:
-                err = (res.stderr.strip() or res.stdout.strip())[:160]
-                print(f"  [!] Advertencia desplegando pgvector: {err}")
-        except Exception as e:
-            print(f"  [!] PostgreSQL 16 aun no responde en localhost:5432: {e}")
+        db_cmd = [sys.executable, str(setup_db_script)] + (["--yes"] if assume_yes else [])
+        if _confirm_command(" ".join(db_cmd), assume_yes=assume_yes):
+            try:
+                res = subprocess.run(db_cmd, capture_output=True, text=True, timeout=30)
+                if res.returncode == 0:
+                    print("  [OK] Base de datos PostgreSQL 16 + pgvector 0.8.7 y GraphRAG desplegados con Exit Code 0.")
+                    db_ok = True
+                else:
+                    err = (res.stderr.strip() or res.stdout.strip())[:160]
+                    print(f"  [!] Advertencia desplegando pgvector: {err}")
+            except Exception as e:
+                print(f"  [!] PostgreSQL 16 aun no responde en localhost:5432: {e}")
 
     migrate_script = SUITE_DIR / "tools" / "migrate_markdown_to_graphrag.py"
     if db_ok and migrate_script.exists():
-        try:
-            res = subprocess.run([sys.executable, str(migrate_script), "--all"], capture_output=True, text=True, timeout=120)
-            if res.returncode == 0:
-                print("  [OK] Archivos Markdown migrados e indexados en GraphRAG (memoria permanente sin amnesia).")
-            else:
-                print(f"  [!] Advertencia en migracion de Markdown: {res.stderr.strip()[:150]}")
-        except Exception as e:
-            print(f"  [!] Error migrando Markdown a GraphRAG: {e}")
+        mig_cmd = [sys.executable, str(migrate_script), "--all"]
+        if _confirm_command(" ".join(mig_cmd), assume_yes=assume_yes):
+            try:
+                res = subprocess.run(mig_cmd, capture_output=True, text=True, timeout=120)
+                if res.returncode == 0:
+                    print("  [OK] Archivos Markdown migrados e indexados en GraphRAG (memoria permanente sin amnesia).")
+                else:
+                    print(f"  [!] Advertencia en migracion de Markdown: {res.stderr.strip()[:150]}")
+            except Exception as e:
+                print(f"  [!] Error migrando Markdown a GraphRAG: {e}")
 
     status_msg = "ACTIVO (PostgreSQL 16 + pgvector + GraphRAG)" if db_ok else "PENDIENTE (Verificar PostgreSQL 16 en localhost:5432)"
     return db_ok, status_msg
@@ -675,7 +685,7 @@ def main():
         return
 
     endpoint, models, is_local = check_or_start_ollama(args.aladin_host, assume_yes=args.yes)
-    default_model = resolve_einsof_model(endpoint, models, is_local)
+    default_model = resolve_einsof_model(endpoint, models, is_local, assume_yes=args.yes)
     _, server_info = configure_antigravity_mcp(endpoint, default_model, assume_yes=args.yes)
     atelier_st = verify_mathesis_and_atelier(start_atelier=(args.start_atelier or args.auto), assume_yes=args.yes)
     install_student_skills_pack(assume_yes=args.yes)

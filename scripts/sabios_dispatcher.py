@@ -314,8 +314,11 @@ def _discover_live_model(kind, hub, base_url, key, failed_model, extra_headers=N
     skip_kw = ("embed", "whisper", "guard", "tts", "image", "orpheus", "lyria", "audio", "realtime", "dall-e", "moderation", "aqa")
     try:
         if kind == "gemini":
-            url = f"https://generativelanguage.googleapis.com/v1beta/models?key={key}"
-            req = urllib.request.Request(url, headers={"User-Agent": "polydim-sabios/2.0"})
+            url = "https://generativelanguage.googleapis.com/v1beta/models"
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "polydim-sabios/2.0", "x-goog-api-key": key},
+            )
             with urllib.request.urlopen(req, timeout=8) as r:
                 items = json.loads(r.read().decode("utf-8")).get("models", [])
             ids = [
@@ -523,13 +526,13 @@ def call_gemini(model, prompt, max_tokens, vault, label, hub="gemini"):
     candidates = resolve_candidate_keys(hub, vault)
 
     def _do(key, target_model=model):
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent?key={key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent"
         out_budget = max(max_tokens * 4, 4096) if "gemini-4" in target_model else max(max_tokens * 2, 1024)
         body = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"maxOutputTokens": out_budget, "temperature": 0.2},
         }
-        data = _http_post_json(url, {"Content-Type": "application/json"}, body, timeout=75)
+        data = _http_post_json(url, {"Content-Type": "application/json", "x-goog-api-key": key}, body, timeout=75)
         parts = data["candidates"][0]["content"]["parts"]
         answer_parts = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")]
         if not answer_parts:
@@ -717,7 +720,7 @@ async def run_sabios_fanout(
     max_tokens=160,
     dry_run=False,
     include_local=True,
-    allow_paid=True,
+    allow_paid=False,
     helena_carrier="auto",
 ):
     prompt, helena_meta = wrap_external_payload_helena(prompt, carrier_mode=helena_carrier)
@@ -844,13 +847,13 @@ def main():
     parser.add_argument("prompt", nargs="?", default="Evaluar en una linea la invariancia Stiefel X^T X = I_k.")
     parser.add_argument("--max-tokens", type=int, default=160)
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--paid", action="store_true", help="Compatible con invocaciones previas (habilitado por defecto).")
-    parser.add_argument("--free-only", action="store_true", help="Restringe el despacho a ALADIN local y Free-Tier Pools ($0 USD).")
+    parser.add_argument("--allow-paid", "--paid", dest="allow_paid", action="store_true", help="Habilita explícitamente modelos pagos (requiere autorización / /deep-council).")
+    parser.add_argument("--free-only", action="store_true", help="Restringe el despacho a ALADIN local y Free-Tier Pools ($0 USD, valor por defecto).")
     parser.add_argument("--no-local", action="store_true")
     parser.add_argument("--helena-carrier", choices=["auto", "4bit", "png"], default="auto", help="Modo de envolvente Helena para payloads externos.")
     args = parser.parse_args()
 
-    allow_paid = False if args.free_only else True
+    allow_paid = bool(args.allow_paid and not args.free_only)
 
     res = asyncio.run(run_sabios_fanout(
         args.prompt,
