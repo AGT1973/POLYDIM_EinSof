@@ -103,11 +103,14 @@ def test_mcp_compile_mathesis_sandbox_and_cleanup():
     res = tool_compile_mathesis({"source_code": src_init, "run": True})
     assert res["status"] == "OK"
     assert res["exit_code"] == 0
-    assert res["execution_exit_code"] == 0
-    assert res["sandbox_mode"] in ("win32_minimal_env", "posix_rlimit_isolated")
     out_bin = res.get("output_binary")
     if out_bin:
         assert not Path(out_bin).exists()
+    if sys.platform == "darwin":
+        assert res.get("execution_skipped_reason") == "no_macho_emitter_for_darwin"
+        return
+    assert res["execution_exit_code"] == 0
+    assert res["sandbox_mode"] in ("win32_minimal_env", "posix_rlimit_isolated")
 
     # Uninitialized zero slab must fail closed at the SSE2 Stiefel hardware gate
     src_zero = "RETRACT_STIEFEL SLAB=0x0 | D=8\nHALT_EQUILIBRIUM SLAB=0x0\n"

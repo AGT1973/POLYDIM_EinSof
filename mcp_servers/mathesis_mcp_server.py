@@ -413,6 +413,8 @@ def tool_compile_mathesis(args: dict) -> dict:
     try:
         atomic_write_bytes(tmp_mth, source_code.encode("utf-8"))
         cmd = [sys.executable, str(mthc_path), str(tmp_mth), "-o", str(tmp_out)]
+        if os.name != "nt":
+            cmd.extend(["--target", "elf64"])
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
         if proc.returncode != 0 and tmp_out.exists():
             try:
@@ -428,38 +430,43 @@ def tool_compile_mathesis(args: dict) -> dict:
             "stderr": proc.stderr.strip(),
         }
         if proc.returncode == 0 and run_binary and tmp_out.exists():
-            try:
-                t0 = time.perf_counter()
-                run_env = (
-                    {"SystemRoot": os.environ.get("SystemRoot", r"C:\Windows")}
-                    if os.name == "nt"
-                    else {"PATH": "/usr/bin:/bin"}
-                )
-                run_kwargs: dict = {
-                    "capture_output": True,
-                    "text": True,
-                    "timeout": 10,
-                    "cwd": str(SLAB_DIR),
-                    "env": run_env,
-                }
-                if os.name == "nt":
-                    run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                else:
-                    def _limit_sandbox() -> None:
-                        import resource
-                        resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
-                        resource.setrlimit(resource.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))
-                        resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
-                    run_kwargs["preexec_fn"] = _limit_sandbox
+            if sys.platform == "darwin":
+                res["execution_skipped_reason"] = "no_macho_emitter_for_darwin"
+            else:
+                try:
+                    if os.name != "nt":
+                        os.chmod(tmp_out, 0o700)
+                    t0 = time.perf_counter()
+                    run_env = (
+                        {"SystemRoot": os.environ.get("SystemRoot", r"C:\Windows")}
+                        if os.name == "nt"
+                        else {"PATH": "/usr/bin:/bin"}
+                    )
+                    run_kwargs: dict = {
+                        "capture_output": True,
+                        "text": True,
+                        "timeout": 10,
+                        "cwd": str(SLAB_DIR),
+                        "env": run_env,
+                    }
+                    if os.name == "nt":
+                        run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                    else:
+                        def _limit_sandbox() -> None:
+                            import resource
+                            resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
+                            resource.setrlimit(resource.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))
+                            resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
+                        run_kwargs["preexec_fn"] = _limit_sandbox
 
-                exec_proc = subprocess.run([str(tmp_out)], **run_kwargs)
-                res["execution_exit_code"] = exec_proc.returncode
-                res["execution_stdout"] = exec_proc.stdout.strip()
-                res["execution_stderr"] = exec_proc.stderr.strip()
-                res["execution_latency_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
-                res["sandbox_mode"] = "win32_minimal_env" if os.name == "nt" else "posix_rlimit_isolated"
-            except Exception as e:
-                res["execution_error"] = str(e)
+                    exec_proc = subprocess.run([str(tmp_out)], **run_kwargs)
+                    res["execution_exit_code"] = exec_proc.returncode
+                    res["execution_stdout"] = exec_proc.stdout.strip()
+                    res["execution_stderr"] = exec_proc.stderr.strip()
+                    res["execution_latency_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
+                    res["sandbox_mode"] = "win32_minimal_env" if os.name == "nt" else "posix_rlimit_isolated"
+                except Exception as e:
+                    res["execution_error"] = str(e)
         return res
     finally:
         if tmp_mth.exists():
