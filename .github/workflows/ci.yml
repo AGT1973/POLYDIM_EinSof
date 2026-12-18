@@ -38,7 +38,7 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install numpy scipy pytest pytest-timeout psutil safetensors
+          pip install numpy scipy pytest pytest-timeout psutil safetensors pyyaml
           python -c "import platform, subprocess, sys; (print('Skipping EOL torch==2.2.2 on Darwin x86_64 (incompatible with NumPy 2.x / DLPack 1.0)') if (platform.system() == 'Darwin' and platform.machine() == 'x86_64') else (subprocess.call([sys.executable, '-m', 'pip', 'install', 'torch', '--index-url', 'https://download.pytorch.org/whl/cpu']) == 0 or subprocess.call([sys.executable, '-m', 'pip', 'install', 'torch'])))"
 
       - name: Compile Native ATELIER Kernels (Linux / macOS)
