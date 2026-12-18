@@ -1,0 +1,72 @@
+{
+  "job_id": "dc31ab5hdvas73bn1h9g",
+  "backend": "ibm_kingston",
+  "primitive_id": "sampler",
+  "status": "DONE",
+  "creation_date": "2026-11-24 19:52:28.839067-03:00",
+  "archived_at": "2026-12-17T19:39:51.572652+00:00",
+  "metrics": {
+    "caller": "qiskit_ibm_runtime~sampler.py",
+    "qiskit_version": "qiskit_ibm_runtime-0.51.0,qiskit-2.6.1*,qiskit_aer-0.18.2",
+    "timestamps": {
+      "created": "2026-11-24T22:52:28.839067Z",
+      "finished": "2026-11-24T22:52:35.635457Z",
+      "running": "2026-11-24T22:52:31.094299Z"
+    },
+    "usage": {
+      "qpu_charge_time_seconds": 3,
+      "value": 0.0373,
+      "unit": "resource_units",
+      "status": "complete",
+      "details": [
+        {
+          "value": 0.0373,
+          "unit": "resource_units",
+          "metric": {
+            "id": "caffe3ca-729c-5750-8777-df63bbf8bfd9",
+            "value": 3
+          }
+        }
+      ]
+    },
+    "circuits_execution_time_ns": 535953920
+  },
+  "options": {},
+  "pubs": [
+    {
+      "pub_index": 0,
+      "num_qubits": 156,
+      "depth": 21,
+      "count_ops": {
+        "sx": 21,
+        "rz": 14,
+        "cz": 8,
+        "measure": 4
+      },
+      "qasm3": "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nbit[4] c;\nrz(-pi) $57;\nsx $57;\nrz(-1.7453926535897928) $57;\nsx $67;\nrz(-1.0472000000000001) $67;\nsx $67;\nsx $68;\nrz(-0.7320999999999991) $68;\nsx $68;\nsx $69;\nrz(1.0878963267948976) $69;\nsx $69;\ncz $69, $68;\nrz(pi/2) $68;\nsx $68;\nrz(-3*pi/2) $68;\ncz $68, $67;\nsx $67;\nrz(-pi/2) $67;\ncz $67, $57;\nsx $57;\nsx $67;\nrz(pi/2) $67;\ncz $67, $57;\nsx $57;\nrz(-pi) $57;\nsx $67;\nsx $68;\nrz(-pi) $69;\nsx $69;\ncz $68, $69;\nsx $68;\nsx $69;\ncz $68, $69;\nsx $68;\nsx $69;\ncz $68, $69;\nrz(pi/2) $68;\nsx $68;\nrz(pi) $68;\ncz $67, $68;\nsx $68;\nrz(pi/2) $68;\nc[0] = measure $68;\nc[1] = measure $69;\nc[2] = measure $57;\nc[3] = measure $67;\n"
+    }
+  ],
+  "results": [
+    {
+      "c": {
+        "1010": 251,
+        "0101": 1069,
+        "0100": 100,
+        "1011": 405,
+        "0000": 7,
+        "0110": 46,
+        "0111": 28,
+        "1000": 80,
+        "0011": 3,
+        "1001": 11,
+        "0001": 15,
+        "1111": 3,
+        "1100": 13,
+        "1101": 7,
+        "1110": 3,
+        "0010": 7
+      }
+    }
+  ],
+  "sha256_before_hash_field": "873d04ded5504f9b024944520234246494a07a257f6946ae1726d3dd8652d11c"
+}

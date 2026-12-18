@@ -60,9 +60,9 @@ def test_hound1_shm_atomic_preempt_and_midflight_steer_preserves_mac64():
         # Mid-flight steering inside MathesisDuckVM
         vm = MathesisDuckVM()
         prog = (
-            "RETRACT_STIEFEL(DEST=0x0, D=16, K=2)\n"
-            "SYMPLECTIC_COVARIANT_UK(DEST=0x0, A=0x0, D=16, K=2, THETA=0.05)\n"
-            "SYMPLECTIC_COVARIANT_UK(DEST=0x0, A=0x0, D=16, K=2, THETA=0.05)\n"
+            "RETRACT_STIEFEL DEST=0x0 D=16 K=2\n"
+            "SYMPLECTIC_COVARIANT_UK DEST=0x0 A=0x0 D=16 K=2 THETA=0.05\n"
+            "SYMPLECTIC_COVARIANT_UK DEST=0x0 A=0x0 D=16 K=2 THETA=0.05\n"
             "HALT_EQUILIBRIUM\n"
         )
         steered_target = np.eye(16, 2, dtype=np.float64)[:, ::-1]  # swap columns mid-flight

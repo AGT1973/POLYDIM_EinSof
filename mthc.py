@@ -312,7 +312,7 @@ class Parser:
         self.pos += 1
         cur = self.current()
         has_attrs = (
-            cur.type == TokenType.PIPE
+            cur.type in (TokenType.PIPE, TokenType.NEWLINE, TokenType.SEMICOLON, TokenType.RBRACE, TokenType.EOF)
             or (
                 cur.type in (TokenType.IDENT, TokenType.KEYWORD)
                 and self.pos + 1 < len(self.tokens)
@@ -324,11 +324,38 @@ class Parser:
 
     def parse_program(self) -> ASTNode:
         prog = ASTNode(ASTNodeType.PROGRAM)
+        brace_depth = 0
         while self.current().type != TokenType.EOF:
             while self.current().type in (TokenType.NEWLINE, TokenType.SEMICOLON):
                 self.advance()
-            if self.current().type == TokenType.EOF:
+            cur = self.current()
+            if cur.type == TokenType.EOF:
                 break
+            if cur.type == TokenType.RBRACE:
+                if brace_depth <= 0:
+                    raise SyntaxError(
+                        f"{self.filename}:{cur.line}:{cur.col}: Llave de cierre '}}' inesperada"
+                    )
+                self.advance()
+                brace_depth -= 1
+                nxt = self.current()
+                if nxt.type not in (TokenType.NEWLINE, TokenType.SEMICOLON, TokenType.RBRACE, TokenType.EOF):
+                    raise SyntaxError(
+                        f"{self.filename}:{nxt.line}:{nxt.col}: Se esperaba fin de línea tras '}}', obtuve {nxt.type.name} ({nxt.value!r})"
+                    )
+                continue
+            if cur.type in (TokenType.IDENT, TokenType.KEYWORD) and str(cur.value).upper() == 'SECTION_VECTOR':
+                sec_tok = self.advance()
+                while self.current().type == TokenType.NEWLINE:
+                    self.advance()
+                if self.current().type != TokenType.LBRACE:
+                    bad = self.current()
+                    raise SyntaxError(
+                        f"{self.filename}:{bad.line}:{bad.col}: Se esperaba '{{' tras '{sec_tok.value}', obtuve {bad.type.name} ({bad.value!r})"
+                    )
+                self.advance()
+                brace_depth += 1
+                continue
             if self.is_opcode_line():
                 if len(prog.children) >= self.MAX_OPCODES:
                     tok = self.current()
@@ -338,7 +365,10 @@ class Parser:
                 stmt = self.parse_opcode_stmt()
                 prog.children.append(stmt)
                 nxt = self.current()
-                if nxt.type not in (TokenType.NEWLINE, TokenType.SEMICOLON, TokenType.EOF):
+                valid_end = (TokenType.NEWLINE, TokenType.SEMICOLON, TokenType.EOF)
+                if brace_depth > 0:
+                    valid_end = valid_end + (TokenType.RBRACE,)
+                if nxt.type not in valid_end:
                     raise SyntaxError(
                         f"{self.filename}:{nxt.line}:{nxt.col}: Se esperaba fin de línea tras '{stmt.value}', obtuve {nxt.type.name} ({nxt.value!r})"
                     )
@@ -347,6 +377,8 @@ class Parser:
                 raise SyntaxError(
                     f"{self.filename}:{tok.line}:{tok.col}: Token o sentencia no reconocida: {tok.type.name} ({tok.value!r})"
                 )
+        if brace_depth > 0:
+            raise SyntaxError(f"{self.filename}:{self.current().line}:{self.current().col}: Bloque SECTION_VECTOR sin cerrar ('}}')")
         return prog
 
     def parse_opcode_stmt(self) -> ASTNode:

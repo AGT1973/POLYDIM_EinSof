@@ -4,9 +4,9 @@ Despachador Dinamico del Tribunal de Sabios — POLYDIM-EINSOF (v2.2 SOTA + Hele
 =================================================================================
 Ejecucion real y verificada en silicio / APIs vivas sin simulaciones (Regla 1 / Ariel's Law).
 Politica de Despacho:
-  - Por defecto (allow_paid=True): despacha al roster completo (ALADIN/Ollama local +
-    Free-Tier Pools + SOTA Token Plan / APIs activas del vault).
-  - Con --free-only: restringe el despacho exclusivamente a ALADIN/Ollama local + Free-Tier Pools ($0 USD).
+  - Por defecto (allow_paid=False): restringe el despacho a ALADIN/Ollama local +
+    Free-Tier Pools ($0 USD).
+  - Con --allow-paid: habilita explícitamente el roster completo (SOTA Token Plan / APIs activas del vault).
   - Envolvente Helena (Regla 3 / 3.1): Todo payload tensorial externo se envuelve con
     encode_4bit_quant_carrier / encode_png_carrier de helena_carrier_bridge.py.
 """

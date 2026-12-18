@@ -126,7 +126,7 @@ class TestMonthlySotaImplementations(unittest.TestCase):
         # Build a valid reference proof and unleash Hound 2 spoofing attacks
         mth_src = (
             "RETRACT_STIEFEL_MAT | DEST=0x00 | D=64 | K=4\n"
-            "ORTHO_NOT | DEST=0x01 | A=0x00 | D=64 | K=4\n"
+            "LOGIC_ORTHO_NOT | DEST=0x01 | A=0x00 | D=64 | K=4\n"
             "ASSERT_STIEFEL | DEST=0x01 | D=64 | K=4\n"
             "HALT_EQUILIBRIUM | DEST=0x01\n"
         )
