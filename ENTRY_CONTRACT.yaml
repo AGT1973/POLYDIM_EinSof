@@ -24,7 +24,7 @@ canonical_lf_sha256:
   audit_zero_trust_ast.py: "9874dce0b500b56a5b11c22411076e892336dc6a92fd5deb38287e40e3e3aa0a"
   einsof_mvm_lab/everyday_mvms.py: "618d7808f62bbabf0dfa49ff94e93c9fa4d96cf728f1eda2cc105cc5fc181e93"
   setup_einsof.py: "e877f5d9f8879b0549c18660ca1f8afb2bf1ce513c947bc69cd17d13c0e87379"
-  pmtp/safe_zip.py: "5ddde5d00dbfd69a644a0a3f4cfc8c51fa0055048f38d44ee40638a786b83a14"
+  pmtp/safe_zip.py: "29452ad1f573e1dd823b6d576dcd4a896376d5aa246e6669d7fb0c267766d1f1"
 
 tiers:
   tier_0_sandbox_readonly:
