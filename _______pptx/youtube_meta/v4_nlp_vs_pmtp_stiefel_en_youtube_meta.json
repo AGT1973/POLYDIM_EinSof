@@ -1,0 +1,26 @@
+{
+  "title": "Why Do Your AIs Waste Time Translating? NLP vs PMTP + MVM + Stiefel (POLYDIM #4)",
+  "description": "Video 4 of the POLYDIM-EinsofOS series (36 slides with 19 real animated GIFs, native English).\nFrom the broken-telephone NLP loop across 10, 50, 100 and 100,000 agents to MVM (PMTP + Mathesis) and the Stiefel manifold explained from scratch.\n\nChapters:\n0:00 Why AIs waste time translating NLP to tokens\n0:55 10, 50 and 100-agent loops in text vs direct memory\n1:48 How MVM = PMTP + Mathesis works without internal tokens\n2:24 Measured benchmark: 10 MVM ants vs local LLM\n3:45 What is the Stiefel manifold explained from scratch\n5:16 Daily examples: SMEs, fail-closed security and energy\n7:47 Billing without internal tokens and anti-hype questions\n8:35 Full architecture and interactive HTML5 visualizer\n\nIndependent Research · POLYDIM-EinsofOS (Ariel García Traba)\nGitHub: https://github.com/AGT1973/POLYDIM_EinSof\n",
+  "chapters": [
+    "0:00 Why AIs waste time translating NLP to tokens",
+    "0:55 10, 50 and 100-agent loops in text vs direct memory",
+    "1:48 How MVM = PMTP + Mathesis works without internal tokens",
+    "2:24 Measured benchmark: 10 MVM ants vs local LLM",
+    "3:45 What is the Stiefel manifold explained from scratch",
+    "5:16 Daily examples: SMEs, fail-closed security and energy",
+    "7:47 Billing without internal tokens and anti-hype questions",
+    "8:35 Full architecture and interactive HTML5 visualizer"
+  ],
+  "language": "en",
+  "voice": "en-US-AndrewNeural",
+  "pptx": "/home/ariel/video_build/outputs/POLYDIM_VIDEO4_NLP_VS_PMTP_STIEFEL_EN_2026_12.pptx",
+  "mp4": "/home/ariel/video_build/outputs/POLYDIM_VIDEO4_NLP_VS_PMTP_STIEFEL_EN_2026_12.mp4",
+  "thumbnail": "/home/ariel/video_build/outputs/MINIATURA_VIDEO4_EN.jpg",
+  "duration_sec": 612.3,
+  "duration_mmss": "10:12",
+  "size_bytes": 19757305,
+  "gifs": 19,
+  "decode_rc": 0,
+  "decode_stderr_len": 0,
+  "playlist_id": "PLSBqsAlYqygc"
+}

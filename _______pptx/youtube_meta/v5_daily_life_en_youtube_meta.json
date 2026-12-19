@@ -1,0 +1,26 @@
+{
+  "title": "AI Without Fluff: A Real Day With POLYDIM & MVM Ants (POLYDIM #5)",
+  "description": "Video 5 of the POLYDIM-EinsofOS series (36 slides with 12 real animated GIFs, native English).\nWalk through a real day (08:30 emails, 11:00 errands, 14:30 small business, 18:00 study), privacy at home, fail-closed security, energy/water, real limits and anti-hype questions.\n\nChapters:\n0:00 Recap of Videos 1, 2 and 3 applied to your daily life\n1:32 A real day: 08:30 emails, 11:00 errands, 14:30 SME, 18:00 study\n3:07 Privacy at home and fail-closed anti-trick security\n3:36 Poet vs cashier and accessibility with Human Cowork\n4:40 Energy, datacenter water and quantum computing\n5:11 What is measured today, real limits and open code\n6:09 How your bill changes and 5 anti-hype questions\n7:34 Final map, glossary and free official links\n\nIndependent Research · POLYDIM-EinsofOS (Ariel García Traba)\nGitHub: https://github.com/AGT1973/POLYDIM_EinSof\n",
+  "chapters": [
+    "0:00 Recap of Videos 1, 2 and 3 applied to your daily life",
+    "1:32 A real day: 08:30 emails, 11:00 errands, 14:30 SME, 18:00 study",
+    "3:07 Privacy at home and fail-closed anti-trick security",
+    "3:36 Poet vs cashier and accessibility with Human Cowork",
+    "4:40 Energy, datacenter water and quantum computing",
+    "5:11 What is measured today, real limits and open code",
+    "6:09 How your bill changes and 5 anti-hype questions",
+    "7:34 Final map, glossary and free official links"
+  ],
+  "language": "en",
+  "voice": "en-US-AndrewNeural",
+  "pptx": "/home/ariel/video_build/outputs/POLYDIM_VIDEO5_DAILY_LIFE_EN_2026_12.pptx",
+  "mp4": "/home/ariel/video_build/outputs/POLYDIM_VIDEO5_DAILY_LIFE_EN_2026_12.mp4",
+  "thumbnail": "/home/ariel/video_build/outputs/MINIATURA_VIDEO5_EN.jpg",
+  "duration_sec": 543.41,
+  "duration_mmss": "9:03",
+  "size_bytes": 16480933,
+  "gifs": 12,
+  "decode_rc": 0,
+  "decode_stderr_len": 0,
+  "playlist_id": "PLSBqsAlYqygc"
+}
