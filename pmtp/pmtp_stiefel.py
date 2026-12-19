@@ -211,16 +211,23 @@ class PmtpStiefelAdapter:
         h_arr = np.asarray(h, dtype=np.float64)
         if h_arr.size == 0 or not bool(np.all(np.isfinite(h_arr))):
             raise ValueError("Non-finite or empty activation rejected in project_to_spherical (fail-closed)")
-        z_raw = np.dot(h_arr, self.W)
-        if not bool(np.all(np.isfinite(z_raw))):
+        h_max = float(np.max(np.abs(h_arr)))
+        if h_max == 0.0:
+            return np.zeros((self.W.shape[1],) if h_arr.ndim == 1 else (*h_arr.shape[:-1], self.W.shape[1]), dtype=np.float64), 0.0
+        # Pre-escala h antes del dot para eliminar overflow/underflow intermedio y RuntimeWarning
+        h_scaled = h_arr / h_max
+        with np.errstate(over="ignore", invalid="ignore"):
+            z_scaled = np.dot(h_scaled, self.W)
+        if not bool(np.all(np.isfinite(z_scaled))):
             raise ValueError("Non-finite projection output rejected in project_to_spherical (fail-closed)")
-        max_abs = float(np.max(np.abs(z_raw)))
+        max_abs = float(np.max(np.abs(z_scaled)))
         eps_smooth = 1e-12
         if max_abs == 0.0:
-            return np.zeros_like(z_raw, dtype=np.float64), 0.0
-        scaled = z_raw / max_abs
+            return np.zeros_like(z_scaled, dtype=np.float64), 0.0
+        scaled = z_scaled / max_abs
         norm_scaled = math.sqrt(max(0.0, _chunked_fsum_sq(scaled)))
-        rho = max_abs * norm_scaled
+        with np.errstate(over="ignore", invalid="ignore"):
+            rho = (h_max * max_abs) * norm_scaled
         if not math.isfinite(rho):
             raise ValueError("Projection amplitude overflow rejected in project_to_spherical (fail-closed)")
         rho_smooth = math.hypot(rho, eps_smooth)
@@ -316,13 +323,24 @@ class PmtpStiefelAdapter:
         if not bool(np.all(np.isfinite(delta_z))):
             raise FloatingPointError("Delta z no finito en inject_sequence_residual")
 
+        if hasattr(H, "is_floating_point"):
+            if not H.is_floating_point():
+                raise TypeError(f"Se requiere tensor H de punto flotante real en inject_sequence_residual (recibido {H.dtype})")
+        else:
+            if not np.issubdtype(np.asarray(H).dtype, np.floating):
+                raise TypeError(f"Se requiere arreglo H de punto flotante real en inject_sequence_residual (recibido {H.dtype})")
+
         if np.all(delta_z == 0.0):
             return H.clone() if hasattr(H, "clone") else H.copy()
 
-        delta_h_np = beta * np.dot(delta_z, self.W.T)
+        with np.errstate(over="ignore", invalid="ignore"):
+            delta_h_np = beta * np.dot(delta_z, self.W.T)
         if not bool(np.all(np.isfinite(delta_h_np))):
             raise FloatingPointError("Delta h no finito en inject_sequence_residual")
         if hasattr(H, "clone"):
+            fmax = float(torch.finfo(H.dtype).max)
+            if float(np.max(np.abs(delta_h_np))) > fmax:
+                raise FloatingPointError(f"Delta h excede finfo.max ({fmax:.3e}) de dtype {H.dtype}")
             H_out = H.clone()
             delta_h_tensor = torch.from_numpy(delta_h_np).to(dtype=H.dtype, device=H.device)
             if not bool(torch.all(torch.isfinite(delta_h_tensor))):
@@ -332,20 +350,31 @@ class PmtpStiefelAdapter:
                 raise FloatingPointError("H_out no finito tras inyección residual")
             return H_out
         else:
+            fmax = float(np.finfo(H.dtype).max)
+            if float(np.max(np.abs(delta_h_np))) > fmax:
+                raise FloatingPointError(f"Delta h excede finfo.max ({fmax:.3e}) de dtype {H.dtype}")
             H_out = H.copy()
-            delta_h_cast = delta_h_np.astype(H.dtype)
+            with np.errstate(over="ignore", invalid="ignore"):
+                delta_h_cast = delta_h_np.astype(H.dtype)
             if not bool(np.all(np.isfinite(delta_h_cast))):
                 raise FloatingPointError("Delta h no finito tras conversión a dtype de H")
-            H_out[0, token_pos, :] = H_out[0, token_pos, :] + delta_h_cast
+            with np.errstate(over="ignore", invalid="ignore"):
+                H_out[0, token_pos, :] = H_out[0, token_pos, :] + delta_h_cast
             if not bool(np.all(np.isfinite(H_out[0, token_pos, :]))):
                 raise FloatingPointError("H_out no finito tras inyección residual")
             return H_out
 
     def compute_orthogonality_defect(self) -> float:
         """Calcula ||W^T W - I||_F (Frobenius compensada con math.fsum) en precisión float64."""
-        gram = np.dot(self.W.T, self.W)
+        with np.errstate(over="ignore", invalid="ignore"):
+            gram = np.dot(self.W.T, self.W)
+        if not bool(np.all(np.isfinite(gram))):
+            raise FloatingPointError("Gram matrix no finita en compute_orthogonality_defect")
         eye = np.eye(self.d_latent, dtype=np.float64)
-        return _neumaier_frobenius_norm(gram - eye)
+        defect = _neumaier_frobenius_norm(gram - eye)
+        if not math.isfinite(defect):
+            raise FloatingPointError("Defecto de ortogonalidad no finito en compute_orthogonality_defect")
+        return defect
 
     @classmethod
     def symplectic_polar_retract(cls, X: np.ndarray) -> dict:
