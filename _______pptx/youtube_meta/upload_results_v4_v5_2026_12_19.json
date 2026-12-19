@@ -1,0 +1,126 @@
+[
+  {
+    "key": "v4_nlp_vs_pmtp_stiefel_es",
+    "raw": {
+      "video_id": "EUHGU5B51gw",
+      "url": "https://youtu.be/EUHGU5B51gw",
+      "thumb_set": true,
+      "notifySubscribers": false,
+      "status": {
+        "uploadStatus": "uploaded",
+        "privacyStatus": "unlisted",
+        "license": "youtube",
+        "embeddable": true,
+        "publicStatsViewable": true,
+        "selfDeclaredMadeForKids": false
+      },
+      "studio_ui_manual_checklist": [
+        "1. Audiencia: API ya fijó selfDeclaredMadeForKids=False.",
+        "2. Doblaje automático IA: en YouTube Studio activar 'Revisión manual antes de publicar'.",
+        "3. Capítulos: capítulos manuales 0:00 incluidos en descripción; en Studio desmarcar 'Permitir capítulos automáticos'.",
+        "4. Conceptos automáticos y Ubicación: ubicación omitida vía API; en Studio desmarcar 'Conceptos automáticos'.",
+        "5. Notificar a suscriptores: controlado vía --notify-subscribers (False por defecto para demos/fuera de serie).",
+        "6. Visibilidad: --privacy por defecto 'unlisted'; revisar antes de pasar a 'public' o programar.",
+        "7. Remezclas (Shorts): en Studio dejar solo 'Permitir remezclas de audio' o desactivar video.",
+        "8. Detección de semejanza: revisar en Studio > Detección de contenido.",
+        "9. Pantallas finales: en Studio > Editor > Pantallas finales agregar video recomendado + Suscribirse."
+      ],
+      "playlist_id": "PLIeHeZFkwdKg",
+      "playlist_added": true,
+      "key": "v4_nlp_vs_pmtp_stiefel_es"
+    }
+  },
+  {
+    "key": "v5_dia_real_es",
+    "raw": {
+      "video_id": "WM-pRElLlF8",
+      "url": "https://youtu.be/WM-pRElLlF8",
+      "thumb_set": true,
+      "notifySubscribers": false,
+      "status": {
+        "uploadStatus": "uploaded",
+        "privacyStatus": "unlisted",
+        "license": "youtube",
+        "embeddable": true,
+        "publicStatsViewable": true,
+        "selfDeclaredMadeForKids": false
+      },
+      "studio_ui_manual_checklist": [
+        "1. Audiencia: API ya fijó selfDeclaredMadeForKids=False.",
+        "2. Doblaje automático IA: en YouTube Studio activar 'Revisión manual antes de publicar'.",
+        "3. Capítulos: capítulos manuales 0:00 incluidos en descripción; en Studio desmarcar 'Permitir capítulos automáticos'.",
+        "4. Conceptos automáticos y Ubicación: ubicación omitida vía API; en Studio desmarcar 'Conceptos automáticos'.",
+        "5. Notificar a suscriptores: controlado vía --notify-subscribers (False por defecto para demos/fuera de serie).",
+        "6. Visibilidad: --privacy por defecto 'unlisted'; revisar antes de pasar a 'public' o programar.",
+        "7. Remezclas (Shorts): en Studio dejar solo 'Permitir remezclas de audio' o desactivar video.",
+        "8. Detección de semejanza: revisar en Studio > Detección de contenido.",
+        "9. Pantallas finales: en Studio > Editor > Pantallas finales agregar video recomendado + Suscribirse."
+      ],
+      "playlist_id": "PLIeHeZFkwdKg",
+      "playlist_added": true,
+      "key": "v5_dia_real_es"
+    }
+  },
+  {
+    "key": "v4_nlp_vs_pmtp_stiefel_en",
+    "raw": {
+      "video_id": "SufIBeJiDQo",
+      "url": "https://youtu.be/SufIBeJiDQo",
+      "thumb_set": true,
+      "notifySubscribers": false,
+      "status": {
+        "uploadStatus": "uploaded",
+        "privacyStatus": "unlisted",
+        "license": "youtube",
+        "embeddable": true,
+        "publicStatsViewable": true,
+        "selfDeclaredMadeForKids": false
+      },
+      "studio_ui_manual_checklist": [
+        "1. Audiencia: API ya fijó selfDeclaredMadeForKids=False.",
+        "2. Doblaje automático IA: en YouTube Studio activar 'Revisión manual antes de publicar'.",
+        "3. Capítulos: capítulos manuales 0:00 incluidos en descripción; en Studio desmarcar 'Permitir capítulos automáticos'.",
+        "4. Conceptos automáticos y Ubicación: ubicación omitida vía API; en Studio desmarcar 'Conceptos automáticos'.",
+        "5. Notificar a suscriptores: controlado vía --notify-subscribers (False por defecto para demos/fuera de serie).",
+        "6. Visibilidad: --privacy por defecto 'unlisted'; revisar antes de pasar a 'public' o programar.",
+        "7. Remezclas (Shorts): en Studio dejar solo 'Permitir remezclas de audio' o desactivar video.",
+        "8. Detección de semejanza: revisar en Studio > Detección de contenido.",
+        "9. Pantallas finales: en Studio > Editor > Pantallas finales agregar video recomendado + Suscribirse."
+      ],
+      "playlist_id": "PLSBqsAlYqygc",
+      "playlist_added": true,
+      "key": "v4_nlp_vs_pmtp_stiefel_en"
+    }
+  },
+  {
+    "key": "v5_daily_life_en",
+    "raw": {
+      "video_id": "NGtwdkYc1n0",
+      "url": "https://youtu.be/NGtwdkYc1n0",
+      "thumb_set": true,
+      "notifySubscribers": false,
+      "status": {
+        "uploadStatus": "uploaded",
+        "privacyStatus": "unlisted",
+        "license": "youtube",
+        "embeddable": true,
+        "publicStatsViewable": true,
+        "selfDeclaredMadeForKids": false
+      },
+      "studio_ui_manual_checklist": [
+        "1. Audiencia: API ya fijó selfDeclaredMadeForKids=False.",
+        "2. Doblaje automático IA: en YouTube Studio activar 'Revisión manual antes de publicar'.",
+        "3. Capítulos: capítulos manuales 0:00 incluidos en descripción; en Studio desmarcar 'Permitir capítulos automáticos'.",
+        "4. Conceptos automáticos y Ubicación: ubicación omitida vía API; en Studio desmarcar 'Conceptos automáticos'.",
+        "5. Notificar a suscriptores: controlado vía --notify-subscribers (False por defecto para demos/fuera de serie).",
+        "6. Visibilidad: --privacy por defecto 'unlisted'; revisar antes de pasar a 'public' o programar.",
+        "7. Remezclas (Shorts): en Studio dejar solo 'Permitir remezclas de audio' o desactivar video.",
+        "8. Detección de semejanza: revisar en Studio > Detección de contenido.",
+        "9. Pantallas finales: en Studio > Editor > Pantallas finales agregar video recomendado + Suscribirse."
+      ],
+      "playlist_id": "PLSBqsAlYqygc",
+      "playlist_added": true,
+      "key": "v5_daily_life_en"
+    }
+  }
+]

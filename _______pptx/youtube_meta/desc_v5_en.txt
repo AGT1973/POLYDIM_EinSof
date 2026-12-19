@@ -1,0 +1,16 @@
+Video 5 of the POLYDIM-EinsofOS series (36 slides with 12 real animated GIFs, native English).
+Walk through a real day (08:30 emails, 11:00 errands, 14:30 small business, 18:00 study), privacy at home, fail-closed security, energy/water, real limits and anti-hype questions.
+
+Chapters:
+0:00 Recap of Videos 1, 2 and 3 applied to your daily life
+1:32 A real day: 08:30 emails, 11:00 errands, 14:30 SME, 18:00 study
+3:07 Privacy at home and fail-closed anti-trick security
+3:36 Poet vs cashier and accessibility with Human Cowork
+4:40 Energy, datacenter water and quantum computing
+5:11 What is measured today, real limits and open code
+6:09 How your bill changes and 5 anti-hype questions
+7:34 Final map, glossary and free official links
+
+Independent Research · POLYDIM-EinsofOS (Ariel García Traba)
+GitHub: https://github.com/AGT1973/POLYDIM_EinSof/tree/main/_______pptx
+Zenodo DOI: https://doi.org/10.5281/zenodo.21209973

@@ -1,0 +1,16 @@
+Video 5 de la serie POLYDIM-EinsofOS (36 láminas con 12 animaciones GIF reales).
+Recorremos un día cotidiano (08:30, 11:00, 14:30 y 18:00) comparando el flujo tradicional frente a 10 hormigas digitales MVM (0,318 MB), privacidad local, seguridad fail-closed, energía en centros de datos, computación cuántica y modelos de cobro sin tokens internos.
+
+Capítulos:
+0:00 Resumen Videos 1 2 y 3 aplicados a tu día a día
+1:37 Un día real 08:30 correos 11:00 trámites 14:30 PyME 18:00 estudio
+3:15 Privacidad en casa y seguridad fail-closed anti-trampas
+3:49 Poeta vs cajero y accesibilidad con Cowork Humano
+4:55 Energía agua en datacenters y computación cuántica
+5:30 Qué está medido hoy límites reales y código abierto
+6:32 Cómo cambia tu factura y 5 preguntas anti-humo
+8:03 Mapa final glosario y enlaces oficiales gratis
+
+Código y presentaciones gratis:
+GitHub: https://github.com/AGT1973/POLYDIM_EinSof/tree/main/_______pptx
+Zenodo DOI: https://doi.org/10.5281/zenodo.21209973

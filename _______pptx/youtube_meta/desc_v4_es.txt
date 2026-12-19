@@ -1,0 +1,16 @@
+Video 4 de la serie POLYDIM-EinsofOS (36 láminas con 19 animaciones GIF reales).
+Mostramos el bucle NLP ida y vuelta entre agentes (x1, x10, x50, x100 y proyección a 100.000), cómo funciona la cadena bidireccional IA - MVM - IA (MVM = PMTP + Mathesis) con cero tokens internos, y qué es la variedad de Stiefel explicada desde cero sin matemática complicada.
+
+Capítulos:
+0:00 Por qué las IAs pierden tiempo traduciendo NLP a tokens
+1:00 Bucle de 10 50 y 100 agentes en texto vs memoria directa
+1:58 Cómo funciona MVM = PMTP + Mathesis sin tokens internos
+2:34 Benchmark medido 10 hormigas MVM vs LLM local
+3:58 Qué es la variedad de Stiefel explicado desde cero
+5:41 Ejemplos diarios PyMEs seguridad fail-closed y energía
+8:23 Cómo cobrar sin tokens internos y preguntas anti-humo
+9:15 Arquitectura completa y visualizador HTML5 interactivo
+
+Investigación independiente · POLYDIM-EinsofOS (Ariel García Traba)
+GitHub: https://github.com/AGT1973/POLYDIM_EinSof/tree/main/_______pptx
+Zenodo DOI: https://doi.org/10.5281/zenodo.21209973

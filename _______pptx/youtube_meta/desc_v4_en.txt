@@ -1,0 +1,16 @@
+Video 4 of the POLYDIM-EinsofOS series (36 slides with 19 real animated GIFs, native English).
+From the broken-telephone NLP loop across 10, 50, 100 and 100,000 agents to MVM (PMTP + Mathesis) and the Stiefel manifold explained from scratch.
+
+Chapters:
+0:00 Why AIs waste time translating NLP to tokens
+0:55 10, 50 and 100-agent loops in text vs direct memory
+1:48 How MVM = PMTP + Mathesis works without internal tokens
+2:24 Measured benchmark: 10 MVM ants vs local LLM
+3:45 What is the Stiefel manifold explained from scratch
+5:16 Daily examples: SMEs, fail-closed security and energy
+7:47 Billing without internal tokens and anti-hype questions
+8:35 Full architecture and interactive HTML5 visualizer
+
+Independent Research · POLYDIM-EinsofOS (Ariel García Traba)
+GitHub: https://github.com/AGT1973/POLYDIM_EinSof/tree/main/_______pptx
+Zenodo DOI: https://doi.org/10.5281/zenodo.21209973
