@@ -14,11 +14,13 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -554,6 +556,351 @@ class EverydayMvmSwarm:
         self.bus.slabs.clear()
 
 
+_EXCLUSION_CLAUSE_RE = re.compile(
+    r"\b(unless|except|excluding|excluded|notwithstanding|provided\s+that|subject\s+to|"
+    r"waived\s+if|does\s+not\s+include|without|prohibited|non-compliant|"
+    r"salvo|excepto|excluyendo|sujeto\s+a|sin\s+incluir|no\s+cumple)\b",
+    re.IGNORECASE,
+)
+_MAX_SAFE_INT_FP64 = (1 << 53) - 1
+
+
+def verify_post_nfkc_spans(raw_document: str, spans: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Defense 1 (/deep-council OPTION_E): Post-NFKC canonical Unicode code-point span verifier.
+    Normalizes raw_document with NFKC BEFORE indexing [start, end) code points so ligatures
+    ('ﬁ' -> 'fi') and compatibility characters never desynchronize evidence spans, while
+    cryptographically binding both raw_input_sha256 and nfkc_input_sha256.
+    """
+    if not isinstance(raw_document, str) or len(raw_document) == 0:
+        raise ValueError("EMPTY_DOCUMENT: raw_document must be a non-empty string")
+    canonical_text = unicodedata.normalize("NFKC", raw_document)
+    raw_sha = hashlib.sha256(raw_document.encode("utf-8")).hexdigest()
+    nfkc_sha = hashlib.sha256(canonical_text.encode("utf-8")).hexdigest()
+    n_cp = len(canonical_text)
+
+    if not isinstance(spans, list) or len(spans) == 0:
+        return {
+            "ok": False,
+            "canonical_text": canonical_text,
+            "code_point_length": n_cp,
+            "raw_input_sha256": raw_sha,
+            "nfkc_input_sha256": nfkc_sha,
+            "verified_spans": [],
+            "failed_reason": "MISSING_EVIDENCE_SPANS",
+        }
+
+    verified: List[Dict[str, Any]] = []
+    for idx, sp in enumerate(spans):
+        if not isinstance(sp, dict):
+            return {
+                "ok": False,
+                "canonical_text": canonical_text,
+                "code_point_length": n_cp,
+                "raw_input_sha256": raw_sha,
+                "nfkc_input_sha256": nfkc_sha,
+                "verified_spans": verified,
+                "failed_reason": f"INVALID_SPAN_OBJECT_{idx}",
+            }
+        field_name = sp.get("field")
+        start = sp.get("start")
+        end = sp.get("end")
+        quote = sp.get("quote")
+        if (
+            not isinstance(field_name, str)
+            or not field_name
+            or isinstance(start, bool)
+            or isinstance(end, bool)
+            or not isinstance(start, int)
+            or not isinstance(end, int)
+            or start < 0
+            or end <= start
+            or end > n_cp
+            or not isinstance(quote, str)
+            or len(quote) == 0
+        ):
+            return {
+                "ok": False,
+                "canonical_text": canonical_text,
+                "code_point_length": n_cp,
+                "raw_input_sha256": raw_sha,
+                "nfkc_input_sha256": nfkc_sha,
+                "verified_spans": verified,
+                "failed_reason": f"SPAN_BOUNDS_INVALID({field_name or idx})",
+            }
+        expected_quote = unicodedata.normalize("NFKC", quote)
+        actual_slice = canonical_text[start:end]
+        if actual_slice != expected_quote:
+            return {
+                "ok": False,
+                "canonical_text": canonical_text,
+                "code_point_length": n_cp,
+                "raw_input_sha256": raw_sha,
+                "nfkc_input_sha256": nfkc_sha,
+                "verified_spans": verified,
+                "failed_reason": f"POST_NFKC_SPAN_MISMATCH({field_name})",
+            }
+        w_start = max(0, start - 96)
+        w_end = min(n_cp, end + 96)
+        verified.append(
+            {
+                "field": field_name,
+                "start": start,
+                "end": end,
+                "quote": expected_quote,
+                "context_window": canonical_text[w_start:w_end],
+            }
+        )
+
+    return {
+        "ok": True,
+        "canonical_text": canonical_text,
+        "code_point_length": n_cp,
+        "raw_input_sha256": raw_sha,
+        "nfkc_input_sha256": nfkc_sha,
+        "verified_spans": verified,
+        "failed_reason": None,
+    }
+
+
+def scan_negative_exclusion_clauses(canonical_text: str, verified_spans: Optional[List[Dict[str, Any]]] = None) -> List[str]:
+    """Defense 2: Deterministic scanner for overriding negative/exclusion clauses ('unless/except/salvo...')."""
+    hits = set()
+    sources = [canonical_text] + [s.get("context_window", "") for s in (verified_spans or []) if isinstance(s, dict)]
+    for src in sources:
+        if not isinstance(src, str):
+            continue
+        for m in _EXCLUSION_CLAUSE_RE.finditer(src):
+            hits.add(" ".join(m.group(0).lower().split()))
+    return sorted(hits)
+
+
+def _assert_safe_cents(val: Any, name: str) -> int:
+    if isinstance(val, bool) or not isinstance(val, int) or abs(val) > _MAX_SAFE_INT_FP64:
+        raise ValueError(f"UNSAFE_CENTS_INTEGER: {name} must be exact safe int in cents")
+    return int(val)
+
+
+def evaluate_civicguard_intake(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    OPTION_E CivicGuard Gate authoritative Python verifier (parity with web/agent_runtime.js):
+      - Defense 1: Post-NFKC canonical span verification + dual raw/NFKC SHA-256 binding.
+      - Defense 2: Explicit negative/exclusion clause gate ('unless/except/salvo'), 3 role-isolated
+        extractors (zero prose chat), integer-cent deterministic fiscal cap, and basis_fixed St(k,D)
+        diagnostic side-car (Grassmann Gr(k,D) strictly forbidden).
+      - Defense 3: Deterministic SLA timeout & bounded review-queue backpressure -> ABSTAIN_HUMAN_REVIEW.
+    """
+    import json as _json
+
+    t0 = time.perf_counter()
+    policy_version = str(payload.get("policyVersion", "civicguard-option-e/1.0"))
+    sla_ms = float(payload.get("slaMs", 3000.0))
+    max_queue_depth = int(payload.get("maxQueueDepth", 100))
+    max_sender_pending = int(payload.get("maxSenderPending", 3))
+    queue_depth = int(payload.get("queueDepth", 0))
+    sender_pending = int(payload.get("senderPendingCount", 0))
+
+    if payload.get("mode") == "grassmann_quotient":
+        raise ValueError("FORBIDDEN_QUOTIENT_MODE: Grassmann Gr(k,D) is sign/permutation-blind and forbidden")
+
+    vm_trace: List[Dict[str, Any]] = []
+    gate = PmtpAdmissibilityGate()
+
+    def _finalize(verdict: str, reason: str, **extra: Any) -> Dict[str, Any]:
+        sim_ms = payload.get("simulatedElapsedMs")
+        elapsed_ms = float(sim_ms) if isinstance(sim_ms, (int, float)) and not isinstance(sim_ms, bool) else round((time.perf_counter() - t0) * 1000.0, 3)
+        queue_status = extra.get("queue_status") or ("QUEUED_HUMAN_REVIEW" if verdict == "ABSTAIN_HUMAN_REVIEW" else "FINAL_DETERMINISTIC")
+        vm_trace_hash = hashlib.sha256(_json.dumps(vm_trace, separators=(",", ":")).encode("utf-8")).hexdigest()
+        core = {
+            "policyVersion": policy_version,
+            "rawInputSha256": extra.get("raw_sha"),
+            "nfkcInputSha256": extra.get("nfkc_sha"),
+            "verdict": verdict,
+            "reason": reason,
+            "queueStatus": queue_status,
+            "totalCents": extra.get("total_cents"),
+            "capCents": extra.get("cap_cents"),
+            "verifiedSpanCount": extra.get("verified_span_count", 0),
+            "exclusionMatches": extra.get("exclusion_matches", []),
+            "stiefelSidecarOk": extra.get("stiefel_sidecar_ok"),
+            "vmTraceHash": vm_trace_hash,
+        }
+        receipt_sha = hashlib.sha256(_json.dumps(core, separators=(",", ":")).encode("utf-8")).hexdigest()
+        return {**core, "receiptSha256": receipt_sha, "vmTrace": vm_trace, "latencyMs": elapsed_ms}
+
+    span_check = verify_post_nfkc_spans(payload.get("rawDocument", ""), payload.get("spans", []))
+    vm_trace.append({"step": "POST_NFKC_SPAN_CHECK", "ok": span_check["ok"], "reason": span_check["failed_reason"]})
+
+    if queue_depth >= max_queue_depth or sender_pending >= max_sender_pending:
+        vm_trace.append({"step": "BACKPRESSURE_GATE", "ok": False, "queueDepth": queue_depth, "senderPendingCount": sender_pending})
+        return _finalize(
+            "ABSTAIN_HUMAN_REVIEW",
+            "REVIEW_QUEUE_BACKPRESSURE_CAP",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+            queue_status="PENDING_BACKPRESSURE",
+        )
+
+    sim_elapsed = payload.get("simulatedElapsedMs", 0.0)
+    if payload.get("agentTimedOut") is True or (isinstance(sim_elapsed, (int, float)) and float(sim_elapsed) > sla_ms):
+        vm_trace.append({"step": "SLA_TIMEOUT_GATE", "ok": False, "slaMs": sla_ms, "simulatedElapsed": sim_elapsed})
+        return _finalize(
+            "ABSTAIN_HUMAN_REVIEW",
+            "SLA_TIMEOUT_FAIL_CLOSED",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+        )
+
+    if not span_check["ok"]:
+        return _finalize(
+            "ABSTAIN_HUMAN_REVIEW",
+            f"UNVERIFIED_POST_NFKC_SPAN({span_check['failed_reason']})",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+        )
+
+    agents = payload.get("agents")
+    if not isinstance(agents, dict) or not all(isinstance(agents.get(k), dict) for k in ("fiscal", "policy", "exception")):
+        vm_trace.append({"step": "AGENT_ISOLATION_SCHEMA", "ok": False})
+        return _finalize(
+            "ABSTAIN_HUMAN_REVIEW",
+            "MISSING_ROLE_ISOLATED_AGENTS",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+            verified_span_count=len(span_check["verified_spans"]),
+        )
+
+    for role_name in ("fiscal", "policy", "exception"):
+        ag = agents[role_name]
+        if "interAgentProse" in ag or "freeformChat" in ag:
+            raise ZeroTokenProtocolViolation(f'PROSE_RELAY_FORBIDDEN: agent "{role_name}" attempted inter-agent prose chat')
+
+    cap_cents = _assert_safe_cents(payload.get("capCents"), "capCents")
+    line_items = agents["fiscal"].get("lineItemsCents")
+    if not isinstance(line_items, list) or len(line_items) == 0:
+        raise ValueError("EMPTY_LINE_ITEMS: fiscal.lineItemsCents must be non-empty list")
+
+    total_cents = 0
+    for idx, item in enumerate(line_items):
+        ic = _assert_safe_cents(item, f"lineItemsCents[{idx}]")
+        if ic < 0:
+            vm_trace.append({"step": "LOGIC_FALSUM_NEGATIVE_LINE_ITEM", "ok": False, "index": idx})
+            return _finalize(
+                "REJECT_DETERMINISTIC",
+                "LOGIC_FALSUM_NEGATIVE_LINE_ITEM",
+                raw_sha=span_check["raw_input_sha256"],
+                nfkc_sha=span_check["nfkc_input_sha256"],
+                cap_cents=cap_cents,
+                verified_span_count=len(span_check["verified_spans"]),
+            )
+        total_cents += ic
+
+    claimed_cents = _assert_safe_cents(agents["fiscal"].get("claimedTotalCents"), "fiscal.claimedTotalCents")
+    policy_cents = _assert_safe_cents(agents["policy"].get("verifiedTotalCents"), "policy.verifiedTotalCents")
+
+    if agents["policy"].get("syntheticDataOnly") is not True or agents["policy"].get("hasPii") is True or agents["policy"].get("eligible") is False:
+        vm_trace.append({"step": "POLICY_LOGIC_FALSUM_GATE", "ok": False})
+        return _finalize(
+            "REJECT_DETERMINISTIC",
+            "POLICY_LOGIC_FALSUM_GATE",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+            total_cents=total_cents,
+            cap_cents=cap_cents,
+            verified_span_count=len(span_check["verified_spans"]),
+        )
+
+    if total_cents != claimed_cents or total_cents != policy_cents:
+        vm_trace.append({"step": "CROSS_AGENT_FISCAL_CONSISTENCY", "ok": False})
+        return _finalize(
+            "ABSTAIN_HUMAN_REVIEW",
+            "CROSS_AGENT_FISCAL_DISAGREEMENT",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+            total_cents=total_cents,
+            cap_cents=cap_cents,
+            verified_span_count=len(span_check["verified_spans"]),
+        )
+
+    if total_cents > cap_cents:
+        vm_trace.append({"step": "FISCAL_CAP_INTEGER_CENTS", "ok": False, "totalCents": total_cents, "capCents": cap_cents})
+        return _finalize(
+            "REJECT_DETERMINISTIC",
+            "FISCAL_CAP_EXCEEDED_INTEGER_CENTS",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+            total_cents=total_cents,
+            cap_cents=cap_cents,
+            verified_span_count=len(span_check["verified_spans"]),
+        )
+    vm_trace.append({"step": "FISCAL_CAP_INTEGER_CENTS", "ok": True, "totalCents": total_cents, "capCents": cap_cents})
+
+    lex_excl = scan_negative_exclusion_clauses(span_check["canonical_text"], span_check["verified_spans"])
+    ag_excl_raw = agents["exception"].get("exclusionClauses") or []
+    ag_excl = [unicodedata.normalize("NFKC", str(x)).lower() for x in ag_excl_raw]
+    all_excl = sorted(set(lex_excl + ag_excl))
+    if agents["exception"].get("hasExclusionOverride") is True or len(all_excl) > 0:
+        vm_trace.append({"step": "NEGATIVE_EXCLUSION_SCAN", "ok": False, "matches": all_excl})
+        return _finalize(
+            "ABSTAIN_HUMAN_REVIEW",
+            "NEGATIVE_OR_EXCLUSION_CLAUSE_DETECTED",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+            total_cents=total_cents,
+            cap_cents=cap_cents,
+            verified_span_count=len(span_check["verified_spans"]),
+            exclusion_matches=all_excl,
+        )
+    vm_trace.append({"step": "NEGATIVE_EXCLUSION_SCAN", "ok": True, "matches": []})
+
+    stiefel_ok = True
+    agent_frames = payload.get("agentFrames")
+    if isinstance(agent_frames, list) and len(agent_frames) >= 2:
+        anchor = np.asarray(agent_frames[0], dtype=np.float64)
+        for idx in range(1, len(agent_frames)):
+            cand = np.asarray(agent_frames[idx], dtype=np.float64)
+            verd = gate.evaluate(cand, reference=anchor, mode="basis_fixed", mth_compilable=True)
+            if not verd.admitted:
+                stiefel_ok = False
+                vm_trace.append({"step": "STIEFEL_BASIS_FIXED_SIDECAR", "ok": False, "agentIndex": idx, "reason": verd.reason})
+                return _finalize(
+                    "ABSTAIN_HUMAN_REVIEW",
+                    f"STIEFEL_BASIS_FIXED_DIVERGENCE({verd.reason})",
+                    raw_sha=span_check["raw_input_sha256"],
+                    nfkc_sha=span_check["nfkc_input_sha256"],
+                    total_cents=total_cents,
+                    cap_cents=cap_cents,
+                    verified_span_count=len(span_check["verified_spans"]),
+                    stiefel_sidecar_ok=False,
+                )
+        vm_trace.append({"step": "STIEFEL_BASIS_FIXED_SIDECAR", "ok": True, "framesChecked": len(agent_frames)})
+
+    if (time.perf_counter() - t0) * 1000.0 > sla_ms:
+        vm_trace.append({"step": "SLA_WALLCLOCK_POSTCHECK", "ok": False})
+        return _finalize(
+            "ABSTAIN_HUMAN_REVIEW",
+            "SLA_TIMEOUT_FAIL_CLOSED",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+            total_cents=total_cents,
+            cap_cents=cap_cents,
+            verified_span_count=len(span_check["verified_spans"]),
+            stiefel_sidecar_ok=stiefel_ok,
+        )
+
+    return _finalize(
+        "ADMIT_FOR_HUMAN_SIGNOFF",
+        "DETERMINISTIC_RULES_AND_3AGENT_SPANS_VERIFIED",
+        raw_sha=span_check["raw_input_sha256"],
+        nfkc_sha=span_check["nfkc_input_sha256"],
+        total_cents=total_cents,
+        cap_cents=cap_cents,
+        verified_span_count=len(span_check["verified_spans"]),
+        exclusion_matches=[],
+        stiefel_sidecar_ok=stiefel_ok,
+    )
+
+
 def run_self_test() -> Dict[str, Any]:
     """Zero-dependency silicon verification for Windows PE32+ and ALADIN ELF64."""
     import json
@@ -621,6 +968,75 @@ def run_self_test() -> Dict[str, Any]:
         assert d_big <= 1e-13 and d_sml <= 1e-13
         assert float(np.max(np.abs(q_big - q_sml))) <= 1e-12
 
+        # 5. CivicGuard OPTION_E 3 residual defenses (/deep-council R2)
+        #    (a) Post-NFKC ligature 'ﬁ' + fullwidth '４５０００' span verification
+        raw_lig = "ﬁscal total: ４５０００ USD approved synthetic call."
+        # NFKC: "fiscal total: 45000 USD approved synthetic call." -> "45000" at [14:19]
+        base_agents = {
+            "fiscal": {"lineItemsCents": [3000000, 1500000], "claimedTotalCents": 4500000},
+            "policy": {"verifiedTotalCents": 4500000, "syntheticDataOnly": True, "hasPii": False, "eligible": True},
+            "exception": {"hasExclusionOverride": False, "exclusionClauses": []},
+        }
+        cg_ok = evaluate_civicguard_intake({
+            "rawDocument": raw_lig,
+            "spans": [{"field": "total", "start": 14, "end": 19, "quote": "45000"}],
+            "capCents": 5000000,
+            "agents": base_agents,
+            "agentFrames": [q_big.tolist(), q_big.tolist(), q_big.tolist()],
+        })
+        assert cg_ok["verdict"] == "ADMIT_FOR_HUMAN_SIGNOFF", cg_ok
+
+        #    (b) Pre-NFKC offset desync fails closed
+        cg_bad_span = evaluate_civicguard_intake({
+            "rawDocument": raw_lig,
+            "spans": [{"field": "total", "start": 13, "end": 18, "quote": "45000"}],
+            "capCents": 5000000,
+            "agents": base_agents,
+        })
+        assert cg_bad_span["verdict"] == "ABSTAIN_HUMAN_REVIEW" and "UNVERIFIED_POST_NFKC_SPAN" in cg_bad_span["reason"]
+
+        #    (c) Unanimous 3-agent extraction overridden by "unless" negative clause
+        doc_unless = "fiscal total: 45000 USD approved, unless indirect overhead exceeds 15%."
+        cg_unless = evaluate_civicguard_intake({
+            "rawDocument": doc_unless,
+            "spans": [{"field": "total", "start": 14, "end": 19, "quote": "45000"}],
+            "capCents": 5000000,
+            "agents": base_agents,
+        })
+        assert cg_unless["verdict"] == "ABSTAIN_HUMAN_REVIEW" and cg_unless["reason"] == "NEGATIVE_OR_EXCLUSION_CLAUSE_DETECTED"
+        assert "unless" in cg_unless["exclusionMatches"]
+
+        #    (d) Sign-flipped Stiefel frame (-U) caught by basis_fixed side-car (unlike Gr(k,D))
+        cg_flip = evaluate_civicguard_intake({
+            "rawDocument": raw_lig,
+            "spans": [{"field": "total", "start": 14, "end": 19, "quote": "45000"}],
+            "capCents": 5000000,
+            "agents": base_agents,
+            "agentFrames": [q_big.tolist(), (-q_big).tolist()],
+        })
+        assert cg_flip["verdict"] == "ABSTAIN_HUMAN_REVIEW" and "STIEFEL_BASIS_FIXED_DIVERGENCE" in cg_flip["reason"]
+
+        #    (e) SLA timeout & queue backpressure fail-closed
+        cg_sla = evaluate_civicguard_intake({
+            "rawDocument": raw_lig,
+            "spans": [{"field": "total", "start": 14, "end": 19, "quote": "45000"}],
+            "capCents": 5000000,
+            "agents": base_agents,
+            "slaMs": 3000,
+            "simulatedElapsedMs": 3450,
+        })
+        assert cg_sla["verdict"] == "ABSTAIN_HUMAN_REVIEW" and cg_sla["reason"] == "SLA_TIMEOUT_FAIL_CLOSED"
+
+        cg_bp = evaluate_civicguard_intake({
+            "rawDocument": raw_lig,
+            "spans": [{"field": "total", "start": 14, "end": 19, "quote": "45000"}],
+            "capCents": 5000000,
+            "agents": base_agents,
+            "queueDepth": 100,
+            "maxQueueDepth": 100,
+        })
+        assert cg_bp["verdict"] == "ABSTAIN_HUMAN_REVIEW" and cg_bp["queueStatus"] == "PENDING_BACKPRESSURE"
+
         return {
             "status": "PASS",
             "exit_code": 0,
@@ -632,6 +1048,7 @@ def run_self_test() -> Dict[str, Any]:
             "max_stiefel_defect": max_defect,
             "leak_attacks_blocked": leak_blocked,
             "hostile_matrices_blocked": hostile_blocked,
+            "civicguard_option_e_defenses_verified": 6,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
     finally:
