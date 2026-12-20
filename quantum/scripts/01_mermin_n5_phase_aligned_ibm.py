@@ -172,7 +172,7 @@ def main():
     pubs = [(tc,) for tc in transpiled_circs]
     job = sampler_qpu.run(pubs, shots=shots)
     job_id = job.job_id()
-    job_url = f"https://quantum.ibm.com/jobs/{job_id}"
+    job_url = f"https://quantum.cloud.ibm.com/workloads?search={job_id}"
     print(f"  Job ID encolado: {job_id}")
     print(f"  URL IBM Quantum: {job_url}")
     print(f"  Esperando procesamiento físico...")

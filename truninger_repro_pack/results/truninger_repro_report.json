@@ -42,7 +42,22 @@
       "item": "3_qpu_ibm_fez_mermin5",
       "backend": "ibm_fez",
       "job_id": "dbmcj2l8mdtc73d7nuqg",
-      "job_url": "https://quantum.ibm.com/jobs/dbmcj2l8mdtc73d7nuqg",
+      "ibm_console_url_private": "https://quantum.cloud.ibm.com/workloads?search=dbmcj2l8mdtc73d7nuqg",
+      "permanent_archive_url": "https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/historical/mermin_5q_fez_dbmcj2l8mdtc73d7nuqg.json",
+      "fresh_repro_2026_12_18": {
+        "ibm_fez": {
+          "job_id": "dcioross3rfc73ba02cg",
+          "m5_qpu_measured": 13.6495,
+          "archive_url": "https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/heron_r2_20261218_ibm_fez_dcioross3rfc73ba02cg.json",
+          "file_sha256": "9ef8da1bbd29dad084027d7bcac786ad99f23399bb357403f210e0f19439463b"
+        },
+        "ibm_kingston": {
+          "job_id": "dciorp4f4m3s73cdqecg",
+          "m5_qpu_measured": 13.6105,
+          "archive_url": "https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/heron_r2_20261218_ibm_kingston_dciorp4f4m3s73cdqecg.json",
+          "file_sha256": "e11eafd9cfc1ea8077329f9390c5790589b059e0d801192c2fa3afcd4070ad08"
+        }
+      },
       "total_shots": 64000,
       "classical_bound": 4.0,
       "quantum_ideal": 16.0,
@@ -54,7 +69,7 @@
       "violation_sigma": 148.06,
       "m5_post_trex": 14.0081,
       "m5_post_dual_trex_lindblad": 14.857,
-      "raw_bitstring_note": "Summary telemetry JSON from IBM Quantum job dbmcj2l8mdtc73d7nuqg verified. Full raw per-shot bitstring export requires IBM Quantum token pull for job_id.",
+      "raw_bitstring_note": "Historical summary telemetry archived permanently on GitHub (dbmcj2l8mdtc73d7nuqg expired from IBM open-instance ~30d retention). Full QASM3 + raw per-bitstring counts reproduced on dual Heron r2 QPUs 2026-12-18 (ibm_fez dcioross3rfc73ba02cg M5=13.6495; ibm_kingston dciorp4f4m3s73cdqecg M5=13.6105) and archived with SHA-256.",
       "passed": true
     },
     {

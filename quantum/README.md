@@ -11,14 +11,16 @@
 
 ## 🔬 1. Official IBM Quantum Physical Job Verification (Cryogenic QPU Hardware)
 
-Every physical quantum experiment reported in Section 1 was executed directly on IBM Quantum superconducting dilution cryostats via the IBM Quantum Platform. Third-party researchers can independently inspect the Job IDs below:
+Every physical quantum experiment reported in Section 1 was executed directly on IBM Quantum superconducting dilution cryostats (`open-instance` workloads expire after ~23–30 days and require private IAM login at `https://quantum.cloud.ibm.com/workloads?search=<job_id>`, replacing the legacy `quantum.ibm.com/jobs/<job_id>` URL). Every historical and fresh Dec-18-2026 Heron r2 payload (QASM3 circuits, raw counts, runtime metrics, SHA-256) is preserved permanently in [`quantum/data/ibm_immutable_archive/`](./data/ibm_immutable_archive/README.md):
 
-| Experiment | QPU Backend | Official IBM Job ID | Physical Measurement | Classical Bound (LHV) | Quantum Ideal | Public Verification Link |
+| Experiment | QPU Backend | Official IBM Job ID | Physical Measurement | Classical Bound (LHV) | Quantum Ideal | Immutable Public Archive (SHA-256) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Mermin–Ardehali $N=5$ ($S$-Phase Aligned, $\phi=\pi/2$)** | `ibm_fez` (156Q) | `dbmcj2l8mdtc73d7nuqg` | **$M_5 = \mathbf{+13.3640}$** | $\|M_5\| \le 4.0000$ | $16.0000$ | [Verify on IBM Quantum](https://quantum.ibm.com/jobs/dbmcj2l8mdtc73d7nuqg) |
-| **Mermin–Ardehali $N=5$ (Unaligned Control, $\phi=0$)** | `ibm_fez` (156Q) | `dbmbbf674qds73ds02jg` | $M_5 = -0.4790 \approx 0$ | $\|M_5\| \le 4.0000$ | $0.0000$ | [Verify on IBM Quantum](https://quantum.ibm.com/jobs/dbmbbf674qds73ds02jg) |
-| **Mermin Inequality $N=3$ (GHZ State)** | `ibm_marrakesh` (156Q) | `dbm99558ft8s738ueesg` | **$M_3 = \mathbf{+3.6560}$** | $\|M_3\| \le 2.0000$ | $4.0000$ | [Verify on IBM Quantum](https://quantum.ibm.com/jobs/dbm99558ft8s738ueesg) |
-| **GHZ Multipartite Scaling ($N \in \{3..20\}$)** | `ibm_marrakesh` (156Q) | `dbm9glpkbkrc73cp3igg` | $F_{3Q}=0.94, F_{5Q}=0.83, F_{8Q}=0.48$ | $F \le 0.50$ (Biseparable) | $1.0000$ | [Verify on IBM Quantum](https://quantum.ibm.com/jobs/dbm9glpkbkrc73cp3igg) |
+| **Mermin–Ardehali $N=5$ ($S$-Phase Aligned, $\phi=\pi/2$)** | `ibm_fez` (156Q) | `dbmcj2l8mdtc73d7nuqg` (hist) | **$M_5 = \mathbf{+13.3640}$** | $\|M_5\| \le 4.0000$ | $16.0000$ | [Historical JSON](./data/ibm_immutable_archive/historical/mermin_5q_fez_dbmcj2l8mdtc73d7nuqg.json) |
+| **Mermin–Ardehali $N=5$ (Unaligned Control, $\phi=0$)** | `ibm_fez` (156Q) | `dbmbbf674qds73ds02jg` (hist) | $M_5 = -0.4790 \approx 0$ | $\|M_5\| \le 4.0000$ | $0.0000$ | [Archive Index](./data/ibm_immutable_archive/MANIFEST_SHA256.json) |
+| **Mermin Inequality $N=3$ (GHZ State)** | `ibm_marrakesh` (retired) | `dbm99558ft8s738ueesg` (hist) | **$M_3 = \mathbf{+3.6560}$** | $\|M_3\| \le 2.0000$ | $4.0000$ | [Historical JSON](./data/ibm_immutable_archive/historical/mermin_3q_marrakesh_dbm99558ft8s738ueesg.json) |
+| **GHZ Multipartite Scaling ($N \in \{3..20\}$)** | `ibm_marrakesh` (retired) | `dbm9glpkbkrc73cp3igg` (hist) | $F_{3Q}=0.94, F_{5Q}=0.83, F_{8Q}=0.48$ | $F \le 0.50$ (Biseparable) | $1.0000$ | [Historical JSON](./data/ibm_immutable_archive/historical/ghz_scaling_marrakesh_dbm9glpkbkrc73cp3igg.json) |
+| **2026-12-18 Heron r2 Repro Suite (46 pubs, 160,768 shots)** | `ibm_fez` (156Q) | `dcioross3rfc73ba02cg` | **$M_5=\mathbf{13.6495}$**, **$M_3=\mathbf{3.7030}$**, $F_{3..20}=0.952..0.314$ | $\|M_5\|\le 4, \|M_3\|\le 2$ | $16, 4, 1$ | [Full QASM3 + Counts JSON](./data/ibm_immutable_archive/heron_r2_20261218_ibm_fez_dcioross3rfc73ba02cg.json) |
+| **2026-12-18 Heron r2 Repro Suite (46 pubs, 160,768 shots)** | `ibm_kingston` (156Q) | `dciorp4f4m3s73cdqecg` | **$M_5=\mathbf{13.6105}$**, **$M_3=\mathbf{3.6060}$**, $F_{3..20}=0.919..0.367$ | $\|M_5\|\le 4, \|M_3\|\le 2$ | $16, 4, 1$ | [Full QASM3 + Counts JSON](./data/ibm_immutable_archive/heron_r2_20261218_ibm_kingston_dciorp4f4m3s73cdqecg.json) |
 
 ### Phase Alignment in 5-Qubit Mermin–Ardehali–Belinskii–Klyshko Tests
 Following Mermin (*Phys. Rev. Lett.* **65**, 1838, 1990), Ardehali (*Phys. Rev. A* **46**, 5375, 1992), and Belinskii & Klyshko (*Phys. Usp.* **36**, 653, 1993), the odd-$Y$ 5-qubit Mermin polynomial $M_5 = \operatorname{Im}[(X + iY)^{\otimes 5}]$ evaluated on $|\psi(\phi)\rangle = \frac{1}{\sqrt{2}}(|00000\rangle + e^{i\phi}|11111\rangle)$ satisfies:

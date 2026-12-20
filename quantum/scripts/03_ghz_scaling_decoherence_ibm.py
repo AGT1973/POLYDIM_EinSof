@@ -11,7 +11,7 @@ Si F_GHZ > 0.5, el estado tiene entrelazamiento genuino.
 A medida que N crece, el ruido del chip destruye progresivamente
 la coherencia cuántica. Esto mapea la frontera real del hardware.
 
-Todos los Job IDs son verificables en: https://quantum.ibm.com/jobs/<JOB_ID>
+Todos los Job IDs son verificables en: https://quantum.cloud.ibm.com/workloads?search=<JOB_ID>
 
 Referencia: Sackett et al. (2000) Nature 404, 256;
             Gühne & Tóth (2009) Physics Reports 474, 1-75.
@@ -156,7 +156,7 @@ def main():
     pubs = [(tc,) for tc in transpiled]
     job = sampler.run(pubs, shots=shots)
     job_id = job.job_id()
-    ibm_url = f"https://quantum.ibm.com/jobs/{job_id}"
+    ibm_url = f"https://quantum.cloud.ibm.com/workloads?search={job_id}"
 
     print(f"       Job ID:  {job_id}")
     print(f"       URL IBM: {ibm_url}")
@@ -239,8 +239,8 @@ def main():
             "scaling_job_id": job_id,
             "scaling_job_url": ibm_url,
             "previous_mermin_3q_job_id": "dbm99558ft8s738ueesg",
-            "previous_mermin_3q_job_url": "https://quantum.ibm.com/jobs/dbm99558ft8s738ueesg",
-            "ibm_dashboard": "https://quantum.ibm.com",
+            "previous_mermin_3q_job_url": "https://quantum.cloud.ibm.com/workloads?search=dbm99558ft8s738ueesg",
+            "ibm_dashboard": "https://quantum.cloud.ibm.com",
             "note": "Todos los Job IDs son verificables en el panel de IBM Quantum con las credenciales de la cuenta."
         },
         "parameters": {
@@ -273,9 +273,9 @@ def main():
         print(f"\n[DB WARN] Error al persistir: {e}")
 
     print("\n=== LINKS DE VERIFICACIÓN EN IBM QUANTUM ===")
-    print(f"Mermin 3Q (anterior):  https://quantum.ibm.com/jobs/dbm99558ft8s738ueesg")
+    print(f"Mermin 3Q (anterior):  https://quantum.cloud.ibm.com/workloads?search=dbm99558ft8s738ueesg")
     print(f"Escalamiento GHZ:      {ibm_url}")
-    print(f"Dashboard IBM:         https://quantum.ibm.com")
+    print(f"Dashboard IBM:         https://quantum.cloud.ibm.com")
 
     print("\n=== REPORTE FINAL ===")
     print(json.dumps(report, indent=2))

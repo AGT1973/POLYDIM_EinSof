@@ -650,7 +650,7 @@ def build_thesis():
         "[13] Strohmer, T., & Heath, R. W. (2003). Grassmannian frames with applications to coding and communication. Applied and Computational Harmonic Analysis, 14(3), 257-275.",
         "[14] Neumaier, A. (1974). Rundungsfehleranalyse einiger Verfahren zur Summation endlicher Summen. ZAMM, 54(1), 39-51.",
         "[15] Nation, P. D., Kang, H., Sundaresan, N., & Gambetta, J. M. (2021). Scalable mitigation of measurement errors on quantum processors. PRX Quantum, 2(4), 040326.",
-        "[16] IBM Quantum. (2026). IBM Quantum Systems — Processor Calibration Data. https://quantum.ibm.com/services/resources"
+        "[16] IBM Quantum. (2026). IBM Quantum Systems — Processor Calibration Data. https://quantum.cloud.ibm.com (Archive: https://github.com/AGT1973/POLYDIM_EinSof/tree/main/quantum/data/ibm_immutable_archive)"
     ]
     for r in refs:
         p_ref = doc.add_paragraph()

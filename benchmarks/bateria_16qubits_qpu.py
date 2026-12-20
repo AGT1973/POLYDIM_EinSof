@@ -117,7 +117,7 @@ print(f" Dimension de Hilbert: D = 2^16 = 65.536 estados continuos")
 print(f" Problemas: Kitaev Majorana 16Q, GHZ Macroscopico 16Q, Heisenberg XXX 16Q")
 print(f" Disparos programados: 10.000 por problema (30.000 shots totales)")
 print(f" Payload de respuesta: 3 floats (24 bytes) con mitigacion TREX")
-print(f" Monitoreo en IBM: https://quantum.ibm.com/jobs/{job_id}")
+print(f" Monitoreo en IBM: https://quantum.cloud.ibm.com/workloads?search={job_id}")
 print(f"========================================================\n")
 
 # 4. Persistir registro atomico en PostgreSQL 16

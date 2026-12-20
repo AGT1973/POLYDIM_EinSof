@@ -391,15 +391,17 @@ IBM QPU 補助資料（表~\ref{tab:qpu}） & \url{https://github.com/AGT1973/PO
 \toprule
 バックエンド & Job ID & ショット数 & 回路条件 & 実測結果と適用境界 \\
 \midrule
-\texttt{ibm\_fez} & \href{https://quantum.ibm.com/jobs/dc50a1qnj2vs73dkr13g}{\texttt{dc50a1qnj2vs73dkr13g}} & 4,096 & \texttt{depth\_x=36}, \texttt{depth\_z=32} & $X$ 基底 $p_{000}=0.548828$（理想値 $0.5625$、標準誤差 $\approx 0.00777$ に対し $-1.76\sigma$ 差）、$Z$ 基底 TVD $=0.025879$。後処理 Stiefel 4 次欠陥 $=0.0$ \\
-\texttt{ibm\_fez} & \href{https://quantum.ibm.com/jobs/dc48c3inj2vs73djlu60}{\texttt{dc48c3inj2vs73djlu60}} & 2,048$\times$10 & $4\times 4$ Gram 行列（図~\ref{fig:gram}, \ref{fig:bp}） & 4 標本小規模試験で QSVM ROC-AUC $1.0000$（古典 1-WL $0.6059$ / RBF SVM $0.6007$ / RF $0.4514$）。ただし小標本（4 標本）のため一般優位性は主張しない \\
-\texttt{ibm\_kingston} & \href{https://quantum.ibm.com/jobs/dbkj659ffo6c73bbkp3g}{\texttt{dbkj659ffo6c73bbkp3g}}\newline \href{https://quantum.ibm.com/jobs/dbkiat1kdqps7392h4tg}{\texttt{dbkiat1kdqps7392h4tg}} & 4,000 & TREX+PSD 緩和検証 & 実機ノイズ下におけるクライアント側 TREX+PSD 射影パイプラインの動作記録 \\
-\texttt{ibm\_marrakesh} & \href{https://quantum.ibm.com/jobs/dbm99558ft8s738ueesg}{\texttt{dbm99558ft8s738ueesg}} & 4,000 & 3 量子ビット Mermin & 観測値 $3.656 > 2.0$（古典局所実在上限を超過；古典 IPC 性能とは独立） \\
+\texttt{ibm\_fez} & \href{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/dc50a1qnj2vs73dkr13g_ibm_fez.json}{\texttt{dc50a1qnj2vs73dkr13g}} & 4,096 & \texttt{depth\_x=36}, \texttt{depth\_z=32} & $X$ 基底 $p_{000}=0.548828$（理想値 $0.5625$、標準誤差 $\approx 0.00777$ に対し $-1.76\sigma$ 差）、$Z$ 基底 TVD $=0.025879$。後処理 Stiefel 4 次欠陥 $=0.0$ \\
+\texttt{ibm\_fez} & \href{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/dc48c3inj2vs73djlu60_ibm_fez.json}{\texttt{dc48c3inj2vs73djlu60}} & 2,048$\times$10 & $4\times 4$ Gram 行列（図~\ref{fig:gram}, \ref{fig:bp}） & 4 標本小規模試験で QSVM ROC-AUC $1.0000$（古典 1-WL $0.6059$ / RBF SVM $0.6007$ / RF $0.4514$）。ただし小標本（4 標本）のため一般優位性は主張しない \\
+\texttt{ibm\_kingston} & \href{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/historical/silicio_real_ibm_kingston_multiproblema.json}{\texttt{dbkj659ffo6c73bbkp3g}}\newline \href{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/historical/intra_qpu_einsof_result.json}{\texttt{dbkiat1kdqps7392h4tg}} & 4,000 & TREX+PSD 緩和検証 & 実機ノイズ下におけるクライアント側 TREX+PSD 射影パイプラインの動作記録（2026年11月履歴アーカイブ） \\
+\texttt{ibm\_marrakesh} & \href{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/historical/mermin_3q_marrakesh_dbm99558ft8s738ueesg.json}{\texttt{dbm99558ft8s738ueesg}} & 4,000 & 3 量子ビット Mermin & 観測値 $3.656 > 2.0$（古典局所実在上限を超過；機体退役済み・アーカイブ保全） \\
+\texttt{ibm\_fez} (再現) & \href{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/heron_r2_20261218_ibm_fez_dcioross3rfc73ba02cg.json}{\texttt{dcioross3rfc73ba02cg}} & 160,768 (46 pubs) & Heron r2 統合再検証（2026-12-18） & $M_5=13.6495>4.0$, $M_3=3.7030>2.0$, intra-QPU 純度 $0.913086$, Toffoli $X$ $p_{000}=0.537109$ \\
+\texttt{ibm\_kingston} (再現) & \href{https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/heron_r2_20261218_ibm_kingston_dciorp4f4m3s73cdqecg.json}{\texttt{dciorp4f4m3s73cdqecg}} & 160,768 (46 pubs) & Heron r2 統合再検証（2026-12-18） & $M_5=13.6105>4.0$, $M_3=3.6060>2.0$, intra-QPU 純度 $0.934570$, Toffoli $X$ $p_{000}=0.532471$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-なお、各 IBM Quantum 実機ジョブの公式確認 URL（\texttt{https://quantum.ibm.com/jobs/<job\_id>}）は表~\ref{tab:qpu} 中の各 Job ID にハイパーリンクとして埋め込まれており、対応する公開スクリプト・生 JSON ログは表~\ref{tab:git_links} の \texttt{quantum/} および \texttt{benchmarks/} 配下で参照できる。
+なお、表~\ref{tab:qpu} 中の各 Job ID は SHA-256 索引付きの不変公開アーカイブ（\texttt{quantum/data/ibm\_immutable\_archive/}、QASM3 回路・生カウント・実行メトリクス収録）への恒久 URL にリンクされている（表~\ref{tab:git_links} 参照）。IBM Cloud Quantum \texttt{open-instance} のジョブ履歴は約 23〜30 日で失効し、かつ実行アカウントの IAM 認証を要する（旧 URL \texttt{quantum.ibm.com/jobs/<job\_id>} は \texttt{https://quantum.cloud.ibm.com/workloads?search=<job\_id>} へ移行済み）。
 
 図~\ref{fig:gram} に \texttt{ibm\_fez}（\texttt{dc48c3inj2vs73djlu60}）で測定した $4\times 4$ Gram 行列（生データ vs.\ クライアント側 Lindblad-TREX + PSD 処理後行列、および符号付き残差 $\Delta G = G_{\mathrm{IBM}} - G_{\mathrm{ref}} \in [-0.110, -0.021]$）を示す。理想行列が利用不可であったため、これは理論値との一致ではなく「誤差緩和・PSD 処理前後の差分効果」を測定した記録である。また図~\ref{fig:bp} の $4\mathrm{Q}\to 12\mathrm{Q}$ 分散スケーリング（HEA $313\times$ 減衰、Ambient $468\times$ 減衰、POLYDIM $0.419\times$、12Q 時点の分散値 $0.000166$）は 2 点（4Q/12Q）のみに基づく観測であり、一般的なスケーリング則を主張するものではない。
 

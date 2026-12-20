@@ -1211,7 +1211,7 @@ La arquitectura unificada POLYDIM + Mathesis constituye una infraestructura habi
 31. Higham, N. J. (1986). Computing the polar decomposition—with applications. *SIAM Journal on Scientific and Statistical Computing*, 7(4), 1160–1174.
 32. Nation, P. D., Kang, H., Sundaresan, N., & Gambetta, J. M. (2021). Scalable mitigation of measurement errors on quantum processors. *PRX Quantum*, 2(4), 040326.
 33. Bärtschi, A., & Eidenbenz, S. (2020). Grover mixers for QAOA: Shifting complexity from depth to width. In *Proc. IEEE International Conference on Quantum Computing and Engineering (QCE 2020)*, pp. 72–82.
-34. IBM Quantum. (2026). Processor calibration data and hardware architecture specifications for Heron-class QPUs (`ibm_fez`, `ibm_kingston`, `ibm_marrakesh`). *IBM Quantum Platform Tech. Rep.*, https://quantum.ibm.com.
+34. IBM Quantum. (2026). Processor calibration data and hardware architecture specifications for Heron-class QPUs (`ibm_fez`, `ibm_kingston`, `ibm_marrakesh`). *IBM Quantum Platform Tech. Rep.*, https://quantum.cloud.ibm.com (Immutable Archive: https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive).
 35. Dekker, T. J. (1971). A floating-point technique for extending the available precision. *Numerische Mathematik*, 18(3), 224–242.
 36. Lamport, L. (1977). Concurrent reading and writing. *Communications of the ACM*, 20(11), 806–811.
 37. Kim, H., Papamakarios, G., & Mnih, A. (2021). The Lipschitz constant of self-attention. In *Proc. 38th International Conference on Machine Learning (ICML 2021)*, PMLR 139, pp. 5562–5571.

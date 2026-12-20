@@ -108,7 +108,7 @@ print(f" Problemas: GHZ 8Q, Modelo XY en Anillo 8Q, Cluster Topologico 8Q")
 print(f" Dimensión del espacio de Hilbert: D = 2^8 = 256 estados continuos")
 print(f" Vueltas de fase en chip: 10.000 shots por problema (30.000 total)")
 print(f" Reducción: 3 valores escalares de expectativa vs 30.000 lecturas 1D")
-print(f" URL de Monitoreo: https://quantum.ibm.com/jobs/{job_id}")
+print(f" URL de Monitoreo: https://quantum.cloud.ibm.com/workloads?search={job_id}")
 print(f"========================================================\n")
 
 # Guardar en PostgreSQL

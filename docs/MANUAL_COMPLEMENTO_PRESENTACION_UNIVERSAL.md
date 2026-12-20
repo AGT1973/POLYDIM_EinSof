@@ -68,7 +68,7 @@ Ten estos números memorizados para respaldar cualquier afirmación técnica:
 | **Latencia IPC Memoria Compartida** | $244.8 - 792.0\,\mu\text{s}$ ($14.8\times - 19.0\times$ vs JSON) | `benchmarks/benchmark_matriz_con_vs_sin_pmtp.json` |
 | **Ahorro de Tokens Inter-Agente** | $0\,\text{tokens}$ ($100\%$ ahorro en transporte) | `benchmarks/benchmark_matriz_con_vs_sin_pmtp.py` |
 | **Precisión HumanEval+ (Cerebras CS-3)** | $85.0\%$ (Zero-Hop) vs $60.0\%$ baseline texto | `benchmarks/PILOT20_HUMANEVALPLUS_REPORT_A_B_C_D.json` |
-| **Jobs Cuánticos en Silicio Físico** | $31$ jobs en IBM Heron r2 (156Q) y Eagle (127Q) | [quantum.ibm.com](https://quantum.ibm.com) |
+| **Jobs Cuánticos en Silicio Físico** | $31$ jobs en IBM Heron r2 (156Q) y Eagle (127Q) | [ibm_immutable_archive (GitHub)](https://github.com/AGT1973/POLYDIM_EinSof/tree/main/quantum/data/ibm_immutable_archive) |
 | **Certificación de Circuitos** | $8/8\,\text{PASS}$ con Exit Code 0 | `tests/verify_8_circuits_hardening.py` |
 | **Sello Notarial Notarizado CERN** | DOI [10.5281/zenodo.24122867](https://doi.org/10.5281/zenodo.24122867) | Zenodo CERN Ginebra |
 

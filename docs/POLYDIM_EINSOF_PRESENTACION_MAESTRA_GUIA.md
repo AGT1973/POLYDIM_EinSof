@@ -13,7 +13,7 @@
 * **Descarga Directa de la Presentación (PPTX):** [Descargar PPTX desde GitHub (3.98 MB)](https://github.com/AGT1973/POLYDIM_EinSof/raw/main/docs/POLYDIM_EINSOF_EXPLICADO_PARA_HUMANOS_Y_CIENTIFICOS.pptx)
 * **Google Colab (1-Clic Libre en GPU T4):** [Abrir Cuaderno Interactivo](https://colab.research.google.com/github/AGT1973/POLYDIM_EinSof/blob/main/benchmarks/polydim_colab_benchmark_kit.ipynb)
 * **Sello Notarial Zenodo (CERN Ginebra):** [DOI 10.5281/zenodo.24122867](https://doi.org/10.5281/zenodo.24122867)
-* **Plataforma IBM Quantum Platform:** [https://quantum.ibm.com/](https://quantum.ibm.com/)
+* **Plataforma IBM Quantum & Archivo QPU Inmutable:** [https://quantum.cloud.ibm.com/](https://quantum.cloud.ibm.com/) | [Archivo QPU SHA-256 en GitHub](https://github.com/AGT1973/POLYDIM_EinSof/blob/main/quantum/data/ibm_immutable_archive/README.md)
 * **Pruebas Formales en Lean 4 Core:** [pmtp_v4_axioms.lean](https://github.com/AGT1973/POLYDIM_EinSof/blob/main/polydim/pmtp_v4_axioms.lean)
 * **Hugging Face Hub:** [https://huggingface.co/Polydim-Einsof](https://huggingface.co/Polydim-Einsof)
 

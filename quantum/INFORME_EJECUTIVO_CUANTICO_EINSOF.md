@@ -20,15 +20,19 @@ Este informe consolida dos líneas estrictamente diferenciadas bajo el **Corset 
 
 ## 2. VERIFICACIÓN FÍSICA EN HARDWARE SUPERCONDUCTOR IBM QUANTUM
 
-| # | Experimento | QPU Físico | Job ID Oficial | Shots | Resultado Físico | Cota Clásica (LHV) | Verificación Pública |
+> **Nota de Preservación Inmutable (Dic 2026):** Los workloads de IBM Cloud Quantum `open-instance` expiran tras ~23–30 días y requieren login IAM privado en `https://quantum.cloud.ibm.com/workloads?search=<job_id>` (reemplazando la URL legada `quantum.ibm.com/jobs/<job_id>`). Además, `ibm_marrakesh` fue dado de baja. Todos los registros históricos y la **re-ejecución consolidada del 18/12/2026 en doble nodo Heron r2 (`ibm_fez` + `ibm_kingston`)** se preservan con QASM3, conteos crudos y SHA-256 en [`quantum/data/ibm_immutable_archive/MANIFEST_SHA256.json`](./data/ibm_immutable_archive/MANIFEST_SHA256.json).
+
+| # | Experimento | QPU Físico | Job ID Oficial | Shots | Resultado Físico | Cota Clásica (LHV) | Archivo Público Inmutable (SHA-256) |
 | :-: | :--- | :---: | :---: | :-: | :---: | :---: | :---: |
-| **1** | Mermin–Ardehali $N=5$ ($\phi=\pi/2$, compuerta $S$) | `ibm_fez` (156Q) | `dbmcj2l8mdtc73d7nuqg` | 64.000 | **$M_5 = \mathbf{+13.3640}$** | $4.0000$ | [Verificar Job](https://quantum.ibm.com/jobs/dbmcj2l8mdtc73d7nuqg) |
-| **2** | Mermin–Ardehali $N=5$ (Control $\phi=0$) | `ibm_fez` (156Q) | `dbmbbf674qds73ds02jg` | 64.000 | $M_5 = -0.4790 \approx 0$ | $4.0000$ | [Verificar Job](https://quantum.ibm.com/jobs/dbmbbf674qds73ds02jg) |
-| **3** | Desigualdad de Mermin $N=3$ (GHZ) | `ibm_marrakesh` (156Q) | `dbm99558ft8s738ueesg` | 16.000 | **$M_3 = \mathbf{+3.6560}$** | $2.0000$ | [Verificar Job](https://quantum.ibm.com/jobs/dbm99558ft8s738ueesg) |
-| **4** | Escalamiento GHZ ($N \in \{3..20\}$) | `ibm_marrakesh` (156Q) | `dbm9glpkbkrc73cp3igg` | 48.000 | $F_{3Q}=0.94, F_{5Q}=0.83, F_{8Q}=0.48$ | $0.5000$ | [Verificar Job](https://quantum.ibm.com/jobs/dbm9glpkbkrc73cp3igg) |
-| **5** | Tomografía $S^3$ con mitigación TREX | `ibm_marrakesh` (156Q) | `dbl1j2hkdqps7393dqag` | 10.000 | $\vec{\mu} = [-0.05, 0.22, 0.66, -0.05]$ | N/A | [Verificar Job](https://quantum.ibm.com/jobs/dbl1j2hkdqps7393dqag) |
-| **6** | Batería $\text{H}_2$, Ising, MaxCut | `ibm_marrakesh` (156Q) | `dbl1kn5gg49c73djsf00` | 30.000 | $E_{\text{H2}} = -0.934\text{ Ha}, E_{\text{Ising}} = -3.764$ | N/A | [Verificar Job](https://quantum.ibm.com/jobs/dbl1kn5gg49c73djsf00) |
-| **7** | Coherencia GHZ 8Q + cadena XY 8Q | `ibm_marrakesh` (156Q) | `dbl1shonceqs73ams940` | 30.000 | $\langle W_{\text{GHZ}} \rangle = 0.9707$ | N/A | [Verificar Job](https://quantum.ibm.com/jobs/dbl1shonceqs73ams940) |
+| **1** | Mermin–Ardehali $N=5$ ($\phi=\pi/2$, compuerta $S$) | `ibm_fez` (156Q) | `dbmcj2l8mdtc73d7nuqg` (hist) | 64.000 | **$M_5 = \mathbf{+13.3640}$** | $4.0000$ | [JSON Histórico](./data/ibm_immutable_archive/historical/mermin_5q_fez_dbmcj2l8mdtc73d7nuqg.json) |
+| **2** | Mermin–Ardehali $N=5$ (Control $\phi=0$) | `ibm_fez` (156Q) | `dbmbbf674qds73ds02jg` (hist) | 64.000 | $M_5 = -0.4790 \approx 0$ | $4.0000$ | [Índice SHA-256](./data/ibm_immutable_archive/MANIFEST_SHA256.json) |
+| **3** | Desigualdad de Mermin $N=3$ (GHZ) | `ibm_marrakesh` (retirado) | `dbm99558ft8s738ueesg` (hist) | 16.000 | **$M_3 = \mathbf{+3.6560}$** | $2.0000$ | [JSON Histórico](./data/ibm_immutable_archive/historical/mermin_3q_marrakesh_dbm99558ft8s738ueesg.json) |
+| **4** | Escalamiento GHZ ($N \in \{3..20\}$) | `ibm_marrakesh` (retirado) | `dbm9glpkbkrc73cp3igg` (hist) | 48.000 | $F_{3Q}=0.94, F_{5Q}=0.83, F_{8Q}=0.48$ | $0.5000$ | [JSON Histórico](./data/ibm_immutable_archive/historical/ghz_scaling_marrakesh_dbm9glpkbkrc73cp3igg.json) |
+| **5** | Tomografía $S^3$ con mitigación TREX | `ibm_marrakesh` (retirado) | `dbl1j2hkdqps7393dqag` (hist) | 10.000 | $\vec{\mu} = [-0.05, 0.22, 0.66, -0.05]$ | N/A | [Índice SHA-256](./data/ibm_immutable_archive/MANIFEST_SHA256.json) |
+| **6** | Batería $\text{H}_2$, Ising, MaxCut | `ibm_marrakesh` (retirado) | `dbl1kn5gg49c73djsf00` (hist) | 30.000 | $E_{\text{H2}} = -0.934\text{ Ha}, E_{\text{Ising}} = -3.764$ | N/A | [Índice SHA-256](./data/ibm_immutable_archive/MANIFEST_SHA256.json) |
+| **7** | Coherencia GHZ 8Q + cadena XY 8Q | `ibm_marrakesh` (retirado) | `dbl1shonceqs73ams940` (hist) | 30.000 | $\langle W_{\text{GHZ}} \rangle = 0.9707$ | N/A | [Índice SHA-256](./data/ibm_immutable_archive/MANIFEST_SHA256.json) |
+| **8** | **Suite Consolidada Heron r2 (46 pubs)** | `ibm_fez` (156Q) | `dcioross3rfc73ba02cg` (18/12/2026) | 160.768 | **$M_5=\mathbf{13.6495}$**, **$M_3=\mathbf{3.7030}$**, pureza `0.913086` | $4.0$ / $2.0$ | [JSON + QASM3](./data/ibm_immutable_archive/heron_r2_20261218_ibm_fez_dcioross3rfc73ba02cg.json) |
+| **9** | **Suite Consolidada Heron r2 (46 pubs)** | `ibm_kingston` (156Q) | `dciorp4f4m3s73cdqecg` (18/12/2026) | 160.768 | **$M_5=\mathbf{13.6105}$**, **$M_3=\mathbf{3.6060}$**, pureza `0.934570` | $4.0$ / $2.0$ | [JSON + QASM3](./data/ibm_immutable_archive/heron_r2_20261218_ibm_kingston_dciorp4f4m3s73cdqecg.json) |
 
 ### Identidad Analítica de Fase (Mermin 1990; Ardehali 1992)
 Para el operador impar de 16 correladores $M_5 = \operatorname{Im}[(X + iY)^{\otimes 5}]$ evaluado sobre $|\psi(\phi)\rangle = \frac{1}{\sqrt{2}}(|00000\rangle + e^{i\phi}|11111\rangle)$:

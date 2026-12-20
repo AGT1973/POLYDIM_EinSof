@@ -270,7 +270,7 @@ def run_real_qpu(bases_with_signs, shots, backend_name="ibm_marrakesh"):
     pubs = [(tc,) for tc in transpiled]
     job = sampler.run(pubs, shots=shots)
     job_id = job.job_id()
-    ibm_url = f"https://quantum.ibm.com/jobs/{job_id}"
+    ibm_url = f"https://quantum.cloud.ibm.com/workloads?search={job_id}"
     
     print(f"       Job ID:  {job_id}")
     print(f"       URL IBM: {ibm_url}")
@@ -435,12 +435,12 @@ def main():
         "previous_experiments": {
             "mermin_3q": {
                 "job_id": "dbm99558ft8s738ueesg",
-                "url": "https://quantum.ibm.com/jobs/dbm99558ft8s738ueesg",
+                "url": "https://quantum.cloud.ibm.com/workloads?search=dbm99558ft8s738ueesg",
                 "result": "M_3 = 3.656, violation YES"
             },
             "ghz_scaling": {
                 "job_id": "dbm9glpkbkrc73cp3igg",
-                "url": "https://quantum.ibm.com/jobs/dbm9glpkbkrc73cp3igg",
+                "url": "https://quantum.cloud.ibm.com/workloads?search=dbm9glpkbkrc73cp3igg",
                 "result": "Entanglement confirmed at 3Q (F=0.94), 5Q (F=0.83)"
             }
         },
@@ -467,10 +467,10 @@ def main():
         print(f"\n[DB WARN] Error al persistir: {e}")
     
     print("\n=== LINKS DE VERIFICACIÓN EN IBM QUANTUM ===")
-    print(f"Mermin 3Q (anterior):      https://quantum.ibm.com/jobs/dbm99558ft8s738ueesg")
-    print(f"GHZ Scaling (anterior):    https://quantum.ibm.com/jobs/dbm9glpkbkrc73cp3igg")
+    print(f"Mermin 3Q (anterior):      https://quantum.cloud.ibm.com/workloads?search=dbm99558ft8s738ueesg")
+    print(f"GHZ Scaling (anterior):    https://quantum.cloud.ibm.com/workloads?search=dbm9glpkbkrc73cp3igg")
     print(f"Mermin 5Q Full (este):     {qpu_result['job_url']}")
-    print(f"Dashboard IBM:             https://quantum.ibm.com")
+    print(f"Dashboard IBM:             https://quantum.cloud.ibm.com")
     
     print("\n=== REPORTE FINAL ===")
     print(json.dumps(report, indent=2))
