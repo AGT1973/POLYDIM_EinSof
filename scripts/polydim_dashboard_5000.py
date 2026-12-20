@@ -23,7 +23,7 @@ app = Flask(__name__)
 PG_HOST = os.environ.get("PGHOST", "localhost")
 PG_PORT = int(os.environ.get("PGPORT", 5432))
 PG_USER = os.environ.get("PGUSER", "postgres")
-PG_PASSWORD = os.environ.get("PGPASSWORD", "1234")
+PG_PASSWORD = os.environ.get("PGPASSWORD")
 PG_DB = os.environ.get("PGDATABASE", "polydim_active_db")
 
 def get_db():

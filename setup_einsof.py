@@ -609,12 +609,17 @@ def setup_pgvector_graphrag_and_rules(assume_yes: bool = False) -> tuple[bool, s
         db_cmd = [sys.executable, str(setup_db_script)] + (["--yes"] if assume_yes else [])
         if _confirm_command(" ".join(db_cmd), assume_yes=assume_yes):
             try:
-                res = subprocess.run(db_cmd, capture_output=True, text=True, timeout=30)
+                res = subprocess.run(
+                    db_cmd,
+                    capture_output=assume_yes,
+                    text=True,
+                    timeout=(30 if assume_yes else None),
+                )
                 if res.returncode == 0:
                     print("  [OK] Base de datos PostgreSQL 16 + pgvector 0.8.7 y GraphRAG desplegados con Exit Code 0.")
                     db_ok = True
                 else:
-                    err = (res.stderr.strip() or res.stdout.strip())[:160]
+                    err = (((res.stderr or "").strip()) or ((res.stdout or "").strip()))[:160]
                     print(f"  [!] Advertencia desplegando pgvector: {err}")
             except Exception as e:
                 print(f"  [!] PostgreSQL 16 aun no responde en localhost:5432: {e}")

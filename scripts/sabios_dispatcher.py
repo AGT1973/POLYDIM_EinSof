@@ -122,16 +122,14 @@ PROVIDER_KEY_POOLS = {
 def get_db_connection():
     if psycopg2 is None:
         raise RuntimeError("psycopg2 no instalado en este nodo")
-    passwords = [os.environ.get("PGPASSWORD"), "Polydim#2027!", "1234", "123", "postgres", ""]
-    for pwd in passwords:
-        if pwd is None:
-            continue
-        try:
-            return psycopg2.connect(
-                dbname=PG_DB, host=PG_HOST, port=PG_PORT, user=PG_USER, password=pwd, connect_timeout=3
-            )
-        except Exception:
-            continue
+    kwargs = {"dbname": PG_DB, "host": PG_HOST, "port": PG_PORT, "user": PG_USER, "connect_timeout": 3}
+    env_pwd = os.environ.get("PGPASSWORD")
+    if env_pwd:
+        kwargs["password"] = env_pwd
+    try:
+        return psycopg2.connect(**kwargs)
+    except Exception as exc:
+        raise RuntimeError(f"No se pudo conectar a PostgreSQL {PG_DB} (configure PGPASSWORD o .pgpass): {exc}") from exc
     raise RuntimeError("No se pudo conectar a PostgreSQL polydim_active_db")
 
 

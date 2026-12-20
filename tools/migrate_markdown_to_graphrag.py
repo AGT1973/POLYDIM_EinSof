@@ -32,7 +32,7 @@ MASTER_NODE_ID = 9999 # Nodo Raíz Ecosistema Einsof
 DB_HOST = os.environ.get("PGHOST", "127.0.0.1")
 DB_PORT = int(os.environ.get("PGPORT", "5432"))
 DB_USER = os.environ.get("PGUSER", "postgres")
-DB_PASS = os.environ.get("PGPASSWORD", "123")
+DB_PASS = os.environ.get("PGPASSWORD")
 
 
 def get_connection():

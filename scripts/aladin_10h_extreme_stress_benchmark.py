@@ -574,7 +574,7 @@ def persist_benchmark_postgres(record: Dict[str, Any]) -> bool:
     pg_host = os.environ.get("PGHOST", "127.0.0.1")
     pg_port = int(os.environ.get("PGPORT", "5432"))
     pg_user = os.environ.get("PGUSER", "postgres")
-    pg_pass = os.environ.get("PGPASSWORD", "1234")
+    pg_pass = os.environ.get("PGPASSWORD")
     pg_db = os.environ.get("PGDATABASE", "polydim_active_db")
     try:
         conn = psycopg2.connect(host=pg_host, port=pg_port, user=pg_user, password=pg_pass, dbname=pg_db, connect_timeout=4)

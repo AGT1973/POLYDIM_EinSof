@@ -773,7 +773,7 @@ if __name__ == "__main__":
         port=int(os.environ.get("PGPORT", "5432")),
         dbname=os.environ.get("PGDATABASE", "polydim_vec_db"),
         user=os.environ.get("PGUSER", "postgres"),
-        password=os.environ.get("PGPASSWORD", "123"),
+        password=os.environ.get("PGPASSWORD"),
     )
     try:
         prof = detect_retrieval_hardware(conn)

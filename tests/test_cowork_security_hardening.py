@@ -95,11 +95,56 @@ def test_cowork_install_skill_hardened():
     assert "SHA256SUMS" in skill_md
     assert "ssh-keygen -Y verify" in skill_md
     assert "allowed_signers" in skill_md
-    assert "--allow-unauthenticated-lan" in skill_md
+    assert "--allow-unauthenticated-lan" not in skill_md
     assert "--api-key" in skill_md
     assert "OLLAMA_HOST=0.0.0.0" not in skill_md
     assert "serve --host 0.0.0.0" not in skill_md
     assert (ROOT / "allowed_signers").is_file()
+
+
+def test_no_allow_unauthenticated_lan_flag_anywhere():
+    for rel in ("polydim/miniserver.py", "standard_harness/polydim_standard_cli.py"):
+        src = (ROOT / rel).read_text(encoding="utf-8")
+        assert "--allow-unauthenticated-lan" not in src, f"Unauth LAN bypass still present in {rel}"
+
+
+def test_no_hardcoded_pg_passwords_repo_wide():
+    import re
+    pat = re.compile(r'PGPASSWORD["\']?\s*,\s*["\'][^"\']+["\']|Polydim#2027!')
+    offenders = []
+    for p in ROOT.rglob("*.py"):
+        rel = str(p.relative_to(ROOT)).replace("\\", "/")
+        if any(seg in rel.split("/") for seg in (".git", "__pycache__", "_HISTORICO", "node_modules", ".venv")):
+            continue
+        if rel == "tests/test_cowork_security_hardening.py":
+            continue
+        for i, ln in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pat.search(ln):
+                offenders.append(f"{rel}:{i}: {ln.strip()}")
+    assert not offenders, "Hardcoded PG password fallbacks found:\n" + "\n".join(offenders)
+
+
+def test_ibm_manifest_matches_lf_git_bytes():
+    import hashlib
+    arch = ROOT / "quantum" / "data" / "ibm_immutable_archive"
+    manifest = json.loads((arch / "MANIFEST_SHA256.json").read_text(encoding="utf-8"))
+    files = manifest["files"]
+    assert len(files) == manifest["file_count"]
+    mismatches = []
+    for entry in files:
+        fp = arch / entry["relative_path"]
+        lf_bytes = fp.read_bytes().replace(b"\r\n", b"\n")
+        actual_sha = hashlib.sha256(lf_bytes).hexdigest()
+        if actual_sha != entry["sha256"]:
+            mismatches.append((entry["relative_path"], entry["sha256"], actual_sha))
+        if len(lf_bytes) != entry["bytes"]:
+            mismatches.append((f"{entry['relative_path']}:bytes", entry["bytes"], len(lf_bytes)))
+    assert not mismatches, f"MANIFEST_SHA256.json LF mismatches: {mismatches[:5]}"
+
+
+def test_setup_einsof_interactive_db_does_not_swallow_stdin():
+    src = (ROOT / "setup_einsof.py").read_text(encoding="utf-8")
+    assert "capture_output=assume_yes" in src
 
 
 def test_setup_einsof_defaults_and_pgvector_no_hardcoded_password(monkeypatch):

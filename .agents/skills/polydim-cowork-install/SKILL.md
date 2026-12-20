@@ -26,7 +26,7 @@ When the user designates this machine as the **Server**:
 4. **Sovereign MCP & Authenticated Gateway (Localhost by Default):**
    - Show the command and unified MCP diff first: `python setup_einsof.py` (displays diff and asks per-file confirmation before modifying `~/.gemini/config/mcp_config.json`; `--yes` only after user review).
    - Start the gateway bound to localhost by default: `python -m standard_harness.polydim_standard_cli serve --host 127.0.0.1 --port 11435 --backend http://127.0.0.1:11434`.
-   - **Optional LAN Exposure (Explicit User Request Only):** Require firewall restriction + `--api-key <SECRET_TOKEN>`, and never pass `--allow-unauthenticated-lan` without first warning the user and receiving explicit confirmation (keep Ollama on `127.0.0.1:11434` behind the authenticated gateway or SSH tunnel).
+   - **Optional LAN Exposure (Explicit User Request Only):** Require firewall restriction + `--api-key <SECRET_TOKEN>` (unauthenticated non-loopback binds are unconditionally rejected; keep Ollama on `127.0.0.1:11434` behind the authenticated gateway or SSH tunnel).
 5. **Report to the Human in Plain Language:** Show active local endpoint and ready models.
 
 ## 3. Mode B — Client PC (Connecting PC <-> Mac Mini Server)

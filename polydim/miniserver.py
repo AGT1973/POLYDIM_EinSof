@@ -783,7 +783,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_srv.add_argument("--backend", default=f"http://127.0.0.1:{DEFAULT_OLLAMA_PORT}")
     p_srv.add_argument("--default-model", default="einsof2-glm4-9b-stiefel-gguf:Q4_K_M")
     p_srv.add_argument("--api-key", default="", help="Bearer / x-api-key token (required on non-loopback binds unless POLYDIM_GATEWAY_API_KEY is set)")
-    p_srv.add_argument("--allow-unauthenticated-lan", action="store_true", help="Explicitly permit LAN exposure without API key")
 
     args = parser.parse_args(argv)
     if not args.cmd or args.cmd == "status":
@@ -869,13 +868,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         bind_host = "0.0.0.0" if args.lan else args.host
         eff_key = (args.api_key or os.environ.get("POLYDIM_GATEWAY_API_KEY", "")).strip()
         is_loopback = bind_host in ("127.0.0.1", "localhost", "::1")
-        if not is_loopback and not eff_key and not args.allow_unauthenticated_lan:
+        if not is_loopback and not eff_key:
             print(
                 json.dumps(
                     {
                         "status": "FAIL_AUTH_REQUIRED_ON_LAN",
                         "host": bind_host,
-                        "message": "Non-loopback bind requires --api-key or POLYDIM_GATEWAY_API_KEY (or --allow-unauthenticated-lan)",
+                        "message": "Non-loopback bind requires --api-key or POLYDIM_GATEWAY_API_KEY",
                     },
                     indent=2,
                 )
