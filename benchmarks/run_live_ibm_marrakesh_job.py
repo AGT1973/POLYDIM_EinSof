@@ -4,6 +4,7 @@ Ejecución en silicio cuántico físico real de IBM Quantum:
 Proyección continua en variedad de Stiefel S^7 / SU(2) con EstimatorV2.
 """
 
+import os
 import time
 import json
 import numpy as np
@@ -28,7 +29,7 @@ def neumaier_norm_fp64(v: np.ndarray) -> float:
 
 def execute_on_ibm_marrakesh():
     # 1. Recuperar credencial segura de PostgreSQL 16
-    conn = psycopg2.connect(dbname='polydim_active_db', user='postgres', password='postgres', host='localhost', port=5432)
+    conn = psycopg2.connect(dbname='polydim_active_db', user='postgres', password=os.environ.get("PGPASSWORD", ""), host='localhost', port=5432)
     cur = conn.cursor()
     cur.execute("SELECT value FROM active_vault WHERE key_name = 'ibm_quantum_api_key'")
     token = cur.fetchone()[0]
@@ -115,7 +116,7 @@ def execute_on_ibm_marrakesh():
     }
 
     # Persistir en PostgreSQL 16
-    conn_vec = psycopg2.connect(dbname='polydim_vec_db', user='postgres', password='postgres', host='localhost', port=5432)
+    conn_vec = psycopg2.connect(dbname='polydim_vec_db', user='postgres', password=os.environ.get("PGPASSWORD", ""), host='localhost', port=5432)
     cur_vec = conn_vec.cursor()
     cur_vec.execute("""
         INSERT INTO session_context (conversation_id, summary, category, created_at)

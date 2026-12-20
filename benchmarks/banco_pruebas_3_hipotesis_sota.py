@@ -8,6 +8,7 @@ Ejecución rigurosa y directa en silicio para evaluar 3 hipótesis radicales:
 Persistencia obligatoria en PostgreSQL 16 (polydim_active_db).
 """
 
+import os
 import sys
 import time
 import math
@@ -20,16 +21,14 @@ from datetime import datetime, timezone
 PG_HOST = "localhost"
 PG_PORT = 5432
 PG_USER = "postgres"
-PG_PASSWORD = "123"
+PG_PASSWORD = os.environ.get("PGPASSWORD", "")  # solo PGPASSWORD o .pgpass
 PG_DB = "polydim_active_db"
 
 def get_db():
-    for pwd in ["1234", "123", "postgres", ""]:
-        try:
-            return psycopg2.connect(dbname=PG_DB, host=PG_HOST, port=PG_PORT, user=PG_USER, password=pwd)
-        except Exception:
-            continue
-    raise RuntimeError("No se pudo conectar a PostgreSQL 16")
+    try:
+        return psycopg2.connect(dbname=PG_DB, host=PG_HOST, port=PG_PORT, user=PG_USER, password=PG_PASSWORD)
+    except Exception as e:
+        raise RuntimeError("No se pudo conectar a PostgreSQL 16 (defina PGPASSWORD o ~/.pgpass)") from e
 
 def log_to_postgres(test_name, metrics, verdict, details):
     try:

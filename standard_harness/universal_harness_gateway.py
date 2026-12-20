@@ -23,6 +23,8 @@ GGUF o safetensors estándar y esta pasarela normaliza los protocolos de red.
 from __future__ import annotations
 
 import argparse
+import ipaddress
+import hmac
 import json
 import sys
 import threading
@@ -413,9 +415,13 @@ class UniversalHarnessGateway:
             def _check_auth(self) -> bool:
                 if not gw.config.api_key:
                     return True
+                expected = gw.config.api_key.encode("utf-8")
                 auth = self.headers.get("Authorization", "")
                 xkey = self.headers.get("x-api-key", "")
-                if auth == f"Bearer {gw.config.api_key}" or xkey == gw.config.api_key:
+                bearer = auth[7:] if auth.startswith("Bearer ") else ""
+                ok_bearer = hmac.compare_digest(bearer.encode("utf-8"), expected)
+                ok_xkey = hmac.compare_digest(xkey.encode("utf-8"), expected)
+                if ok_bearer or ok_xkey:
                     return True
                 self._send_json(401, {"error": {"message": "Unauthorized", "type": "authentication_error"}})
                 return False
@@ -577,6 +583,17 @@ class UniversalHarnessGateway:
             self._thread = None
 
 
+def _is_loopback_host(host: str) -> bool:
+    """True solo para hosts de loopback (127.0.0.0/8, ::1, localhost)."""
+    h = (host or "").strip().strip("[]").lower()
+    if h == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(h).is_loopback
+    except ValueError:
+        return False
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="POLYDIM Universal Standard Harness Gateway (OpenAI + Anthropic + Ollama)")
     parser.add_argument("--host", default="127.0.0.1")
@@ -587,6 +604,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--api-key", default="")
     parser.add_argument("--strict-model-names", action="store_true")
     args = parser.parse_args(argv)
+
+    if not args.api_key and not _is_loopback_host(args.host):
+        print(
+            f"[POLYDIM-GATEWAY] ERROR: --host {args.host} no es loopback y no se definio --api-key. "
+            "Abortando (fail-closed): use --api-key <clave> o --host 127.0.0.1.",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 2
 
     cfg = GatewayConfig(
         host=args.host,

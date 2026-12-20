@@ -110,7 +110,14 @@ def test_no_allow_unauthenticated_lan_flag_anywhere():
 
 def test_no_hardcoded_pg_passwords_repo_wide():
     import re
-    pat = re.compile(r'PGPASSWORD["\']?\s*,\s*["\'][^"\']+["\']|Polydim#2027!')
+    pat = re.compile(
+        r'PGPASSWORD["\']?\s*,\s*["\'][^"\']+["\']'
+        r'|Polydim#2027!'
+        r'|\bpassword\s*=\s*["\'][^"\']+["\']'
+        r'|\bPG_?PASSWORD\s*=\s*["\'][^"\']+["\']'
+        r'|for\s+\w+\s+in\s+\[\s*["\'](?:1234|123|postgres)["\']',
+        re.I,
+    )
     offenders = []
     for p in ROOT.rglob("*.py"):
         rel = str(p.relative_to(ROOT)).replace("\\", "/")
@@ -172,3 +179,16 @@ def test_gemini_keys_use_header_and_sabios_defaults_free_only():
         src = (ROOT / rel).read_text(encoding="utf-8")
         assert "?key={" not in src
         assert "x-goog-api-key" in src
+
+
+def test_gateway_direct_rejects_unauthenticated_non_loopback():
+    from standard_harness import universal_harness_gateway as ug
+    assert ug.main(["--host", "0.0.0.0"]) == 2
+    assert ug._is_loopback_host("127.0.0.1") and ug._is_loopback_host("::1") and ug._is_loopback_host("localhost")
+    assert not ug._is_loopback_host("0.0.0.0") and not ug._is_loopback_host("192.168.100.21")
+
+
+def test_gateway_uses_constant_time_key_compare():
+    src = (ROOT / "standard_harness/universal_harness_gateway.py").read_text(encoding="utf-8")
+    assert "hmac.compare_digest" in src
+    assert 'auth == f"Bearer {gw.config.api_key}"' not in src

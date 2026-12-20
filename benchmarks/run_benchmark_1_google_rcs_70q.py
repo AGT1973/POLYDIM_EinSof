@@ -11,6 +11,7 @@ DECLARACIÓN DE ALCANCE (Cláusula 1 AGENTS.md — Corset de Honestidad Radical)
   con la profundidad (ley de volumen), impidiendo colapsar 2^70 amplitudes a 70 floats.
 """
 
+import os
 import time
 import math
 import json
@@ -122,7 +123,7 @@ def run_honest_rcs_scaling():
     }
 
     try:
-        conn = psycopg2.connect(dbname="polydim_vec_db", user="postgres", password="postgres", host="localhost", port=5432)
+        conn = psycopg2.connect(dbname="polydim_vec_db", user="postgres", password=os.environ.get("PGPASSWORD", ""), host="localhost", port=5432)
         cur = conn.cursor()
         cur.execute(
             "INSERT INTO session_context (conversation_id, summary, category, created_at) VALUES (%s, %s, %s, NOW())",

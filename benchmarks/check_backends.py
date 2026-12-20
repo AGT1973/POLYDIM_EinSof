@@ -1,9 +1,10 @@
+import os
 import psycopg2
 from qiskit_ibm_runtime import QiskitRuntimeService
 
 conn = psycopg2.connect(
     dbname='polydim_active_db', user='postgres',
-    password='postgres', host='localhost', port=5432
+    password=os.environ.get("PGPASSWORD", ""), host='localhost', port=5432
 )
 cur = conn.cursor()
 cur.execute("SELECT value FROM active_vault WHERE key_name = 'ibm_quantum_api_key'")

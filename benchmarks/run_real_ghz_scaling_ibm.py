@@ -19,6 +19,7 @@ Referencia: Sackett et al. (2000) Nature 404, 256;
 Autor: Ariel García Traba (Independent Research / EinsofOS)
 """
 
+import os
 import time
 import json
 import numpy as np
@@ -31,7 +32,7 @@ import psycopg2
 def get_ibm_token():
     conn = psycopg2.connect(
         dbname='polydim_active_db', user='postgres',
-        password='postgres', host='localhost', port=5432
+        password=os.environ.get("PGPASSWORD", ""), host='localhost', port=5432
     )
     cur = conn.cursor()
     cur.execute("SELECT value FROM active_vault WHERE key_name = 'ibm_quantum_api_key'")
@@ -257,7 +258,7 @@ def main():
     try:
         conn = psycopg2.connect(
             dbname='polydim_vec_db', user='postgres',
-            password='postgres', host='localhost', port=5432
+            password=os.environ.get("PGPASSWORD", ""), host='localhost', port=5432
         )
         cur = conn.cursor()
         cur.execute("""

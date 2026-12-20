@@ -21,6 +21,7 @@ Ataque Einsof:
 5. Persistencia atómica en PostgreSQL 16 (session_context).
 """
 
+import os
 import time
 import json
 import numpy as np
@@ -107,7 +108,7 @@ def run_busy_beaver_analysis():
     }
 
     try:
-        conn = psycopg2.connect(dbname='polydim_vec_db', user='postgres', password='postgres', host='localhost', port=5432)
+        conn = psycopg2.connect(dbname='polydim_vec_db', user='postgres', password=os.environ.get("PGPASSWORD", ""), host='localhost', port=5432)
         cur = conn.cursor()
         cur.execute("""
             INSERT INTO session_context (conversation_id, summary, category, created_at)

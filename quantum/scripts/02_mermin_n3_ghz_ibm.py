@@ -22,6 +22,7 @@ superposition of macroscopically distinct states" PRL 65, 1838.
 Autor: Ariel García Traba (Independent Research / EinsofOS)
 """
 
+import os
 import time
 import json
 import numpy as np
@@ -35,7 +36,7 @@ def get_ibm_token():
     """Lee el token de IBM desde PostgreSQL 16 (active_vault)."""
     conn = psycopg2.connect(
         dbname='polydim_active_db', user='postgres',
-        password='postgres', host='localhost', port=5432
+        password=os.environ.get("PGPASSWORD", ""), host='localhost', port=5432
     )
     cur = conn.cursor()
     cur.execute("SELECT value FROM active_vault WHERE key_name = 'ibm_quantum_api_key'")
@@ -314,7 +315,7 @@ def main():
     try:
         conn = psycopg2.connect(
             dbname='polydim_vec_db', user='postgres',
-            password='postgres', host='localhost', port=5432
+            password=os.environ.get("PGPASSWORD", ""), host='localhost', port=5432
         )
         cur = conn.cursor()
         cur.execute("""

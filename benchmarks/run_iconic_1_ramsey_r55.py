@@ -19,6 +19,7 @@ Correcciones respecto a la versión defectuosa previa:
      eliminó la afirmación infundada sobre clases de Stiefel-Whitney en Gr(21, 42).
 """
 
+import os
 import time
 import math
 import json
@@ -106,7 +107,7 @@ def run_ramsey_55_honest_audit():
     }
 
     try:
-        conn = psycopg2.connect(dbname="polydim_vec_db", user="postgres", password="postgres", host="localhost", port=5432)
+        conn = psycopg2.connect(dbname="polydim_vec_db", user="postgres", password=os.environ.get("PGPASSWORD", ""), host="localhost", port=5432)
         cur = conn.cursor()
         cur.execute(
             "INSERT INTO session_context (conversation_id, summary, category, created_at) VALUES (%s, %s, %s, NOW())",

@@ -11,6 +11,7 @@ DECLARACIÓN DE ALCANCE (Cláusula 1 AGENTS.md — Corset de Honestidad Radical)
   desconocido de Hilbert-Pólya.
 """
 
+import os
 import time
 import math
 import cmath
@@ -141,7 +142,7 @@ def run_honest_riemann_gue_comparison():
     }
 
     try:
-        conn = psycopg2.connect(dbname="polydim_vec_db", user="postgres", password="postgres", host="localhost", port=5432)
+        conn = psycopg2.connect(dbname="polydim_vec_db", user="postgres", password=os.environ.get("PGPASSWORD", ""), host="localhost", port=5432)
         cur = conn.cursor()
         cur.execute(
             "INSERT INTO session_context (conversation_id, summary, category, created_at) VALUES (%s, %s, %s, NOW())",
