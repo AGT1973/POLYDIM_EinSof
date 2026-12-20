@@ -176,7 +176,25 @@ class PmtpAdmissibilityGate:
                 mode=mode,
                 reason="REJECTED_GATE2_OVERFLOW_OR_NAN",
             )
-        gram = np.dot(X_arr.T, X_arr)
+        if k <= 16:
+            gram = np.empty((k, k), dtype=np.float64)
+            gram_ok = True
+            for gi in range(k):
+                col_i = X_arr[:, gi]
+                for gj in range(gi, k):
+                    prod = col_i * X_arr[:, gj]
+                    if not bool(np.all(np.isfinite(prod))):
+                        gram_ok = False
+                        break
+                    val = math.fsum(prod.tolist())
+                    gram[gi, gj] = val
+                    gram[gj, gi] = val
+                if not gram_ok:
+                    break
+            if not gram_ok:
+                gram = np.full((k, k), np.nan, dtype=np.float64)
+        else:
+            gram = np.dot(X_arr.T, X_arr)
         if not bool(np.all(np.isfinite(gram))):
             return AdmissibilityVerdict(
                 admitted=False,

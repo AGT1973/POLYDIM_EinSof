@@ -196,12 +196,25 @@ def extract_typed_features(obj: Any) -> ExtractedDuckFeatures:
         if isinstance(cur, dict):
             if not cur:
                 raise DuckVmTypeError(f"Empty dict at '{path}' rejected fail-closed")
+            norm_map: Dict[str, Tuple[str, Any]] = {}
             for k in cur.keys():
                 if not isinstance(k, str):
                     raise DuckVmTypeError(f"Non-string dict key {type(k).__name__} at '{path}' rejected")
-            for k in sorted(cur.keys()):
                 norm_k = unicodedata.normalize("NFKC", k)
-                _walk(cur[k], f"{path}.{norm_k}", depth + 1)
+                if norm_k in norm_map:
+                    raise DuckVmTypeError(
+                        f"Duplicate dict key after NFKC normalization at '{path}': {k!r} vs {norm_map[norm_k][0]!r}"
+                    )
+                norm_map[norm_k] = (k, cur[k])
+            for norm_k in sorted(norm_map.keys()):
+                esc_k = (
+                    norm_k.replace("\\", "\\\\")
+                    .replace(".", "\\.")
+                    .replace("[", "\\[")
+                    .replace("]", "\\]")
+                    .replace("|", "\\|")
+                )
+                _walk(norm_map[norm_k][1], f"{path}.{esc_k}", depth + 1)
             return
         if isinstance(cur, (list, tuple)):
             if not cur:

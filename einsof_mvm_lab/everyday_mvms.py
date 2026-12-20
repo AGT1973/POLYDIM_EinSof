@@ -52,8 +52,6 @@ class MvmSpec:
     mth_program: str
     output_reg: str = "0x2"
     routing_keywords: Tuple[str, ...] = ()
-    output_reg: str = "0x2"
-    routing_keywords: Tuple[str, ...] = ()
 
 
 @dataclass
