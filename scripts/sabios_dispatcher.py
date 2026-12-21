@@ -627,7 +627,7 @@ def build_sabios_roster(bailian_base):
     """Roster SOTA pago — Verificado contra catalogos vivos 2026-12-07."""
     or_headers = {"HTTP-Referer": "https://github.com/AGT1973/POLYDIM_EinSof", "X-Title": "POLYDIM-Sabios"}
     return [
-        {"label": "Claude Opus 5.5 (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "anthropic/claude-opus-5.5", "headers": or_headers, "tier": "PAID"},
+        {"label": "Claude Opus 5.5 (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "anthropic/claude-opus-5.5", "headers": or_headers, "tier": "PAID", "advisory_only": True},
         {"label": "OpenAI Astra (Direct Paid $30)", "kind": "openai", "hub": "openai", "base": "https://api.openai.com/v1", "model": "gpt-6.2-astra", "tier": "PAID"},
         {"label": "OpenAI Astra Pro (OpenRouter)", "kind": "openai", "hub": "openrouter", "base": "https://openrouter.ai/api/v1", "model": "openai/gpt-6.2-astra-pro", "headers": or_headers, "tier": "PAID"},
         {"label": "Google Gemini 3.8 Flash (Direct Paid)", "kind": "gemini", "hub": "gemini_paid", "model": "gemini-3.8-flash", "tier": "PAID"},
@@ -708,13 +708,21 @@ def enforce_vector_only_under_cache(prompt: str, carrier_mode: str = "auto") -> 
 
 
 def call_perplexity_verifier(prompt, max_tokens=400):
-    """Step 6 /deep-council: verificacion academica hostil via Perplexity Sonar-Pro."""
+    """Step 6 /deep-council: verificacion academica hostil via Perplexity Sonar-Pro con fecha UTC y guardia anti-sesgo."""
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    anchored_prompt = (
+        f"[SYSTEM CONTEXT: Current verified UTC date is {today_utc}.]\n"
+        "Distinguish strictly between (A) concrete mathematical counterexamples or reproducible code bugs, "
+        "and (B) absence of a single combined citation or post-cutoff papers. "
+        "Do NOT reject novel valid combinations or 2026+ papers merely for lack of index coverage.\n\n"
+        + prompt
+    )
     vault, _ = load_vault_secrets()
     return call_openai_compat(
         "perplexity",
         "https://api.perplexity.ai",
         "sonar-pro",
-        prompt,
+        anchored_prompt,
         max_tokens,
         vault,
         "Perplexity Sonar-Pro (Step 6 Verifier)",
@@ -729,12 +737,15 @@ async def run_sabios_fanout(
     include_local=True,
     allow_paid=False,
     helena_carrier="auto",
+    exclude_claude=False,
 ):
     prompt, helena_meta = wrap_external_payload_helena(prompt, carrier_mode=helena_carrier)
     vault, bailian_base = load_vault_secrets()
     free_roster = build_free_sabios_roster()
     paid_roster = build_sabios_roster(bailian_base)
     roster = free_roster + (paid_roster if allow_paid else [])
+    if exclude_claude:
+        roster = [item for item in roster if "claude" not in item.get("model", "").lower() and "claude" not in item.get("label", "").lower() and item.get("kind") != "claude"]
     ollama_base, ollama_models = probe_ollama_models() if include_local else (None, [])
 
     if dry_run:
@@ -744,6 +755,7 @@ async def run_sabios_fanout(
             plan.append({
                 "sabio": item["label"],
                 "tier": item["tier"],
+                "advisory_only": bool(item.get("advisory_only", False)),
                 "hub": item["hub"],
                 "model": item["model"],
                 "candidate_key_aliases": [c[0] for c in cands],
@@ -857,6 +869,7 @@ def main():
     parser.add_argument("--allow-paid", "--paid", dest="allow_paid", action="store_true", help="Habilita explícitamente modelos pagos (requiere autorización / /deep-council).")
     parser.add_argument("--free-only", action="store_true", help="Restringe el despacho a ALADIN local y Free-Tier Pools ($0 USD, valor por defecto).")
     parser.add_argument("--no-local", action="store_true")
+    parser.add_argument("--no-claude", action="store_true", help="Excluye modelos Claude del fanout (SOTA anti-sesgo).")
     parser.add_argument("--helena-carrier", choices=["auto", "4bit", "png"], default="auto", help="Modo de envolvente Helena para payloads externos.")
     args = parser.parse_args()
 
@@ -869,6 +882,7 @@ def main():
         include_local=not args.no_local,
         allow_paid=allow_paid,
         helena_carrier=args.helena_carrier,
+        exclude_claude=args.no_claude,
     ))
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
