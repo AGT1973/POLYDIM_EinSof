@@ -472,6 +472,10 @@ class PmtpShmBus:
                             if time.monotonic() >= deadline:
                                 raise TimeoutError(f"Timeout adquiriendo locking Win32 en slab {slab_id}")
                             time.sleep(0.0005)
+                else:
+                    raise RuntimeError(
+                        f"Fail-closed: sin backend de lock cross-process (fcntl/msvcrt) para slab {slab_id}"
+                    )
                 yield
             finally:
                 if locked:

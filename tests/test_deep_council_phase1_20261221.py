@@ -142,3 +142,21 @@ def test_native_loader_detached_manifest_and_fail_closed(tmp_path: Path, monkeyp
     if sys.platform == "win32":
         with pytest.raises(PermissionError, match="Authenticode"):
             verify_native_sha256(fake_dll, strict=True, require_authenticode=True)
+
+
+def test_shm_bus_cross_process_lock_fail_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import pmtp.pmtp_shm_bus as shm_mod
+    from pmtp.pmtp_shm_bus import PmtpShmBus
+
+    bus = PmtpShmBus(max_slabs=2, max_dim=16)
+    try:
+        slab_id = 999999
+        bus.slabs[slab_id] = {"lock_fd": 999}
+        monkeypatch.setattr(shm_mod, "fcntl", None)
+        monkeypatch.setattr(shm_mod, "msvcrt", None)
+        with pytest.raises(RuntimeError, match="Fail-closed: sin backend de lock"):
+            with bus._slab_guard(slab_id):
+                pass
+    finally:
+        bus.slabs.pop(999999, None)
+        bus.release_all()
