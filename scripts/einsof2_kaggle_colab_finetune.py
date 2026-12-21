@@ -140,7 +140,7 @@ def run_training_pipeline(dataset, base_model_id=DEFAULT_BASE_MODEL):
     )
 
     print(f"[*] Cargando tokenizador para {base_model_id}...")
-    tokenizer = AutoTokenizer.from_pretrained(base_model_id, trust_remote_code=True)
+    tokenizer = AutoTokenizer.from_pretrained(base_model_id, trust_remote_code=False)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
@@ -149,7 +149,7 @@ def run_training_pipeline(dataset, base_model_id=DEFAULT_BASE_MODEL):
         base_model_id,
         quantization_config=bnb_config,
         device_map="auto",
-        trust_remote_code=True
+        trust_remote_code=False
     )
     
     # Registro de tokens gatillo para erradicación de prompt tax (Einsof + Mathesis)

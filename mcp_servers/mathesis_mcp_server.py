@@ -985,14 +985,47 @@ def tool_cag_truth_gate(args: dict) -> dict:
             return {"status": "DB_ERROR", "exit_code": 1, "error": str(e), "is_truth": False}
 
     elif action == "execute_and_seal":
+        import shlex
         command = str(args.get("command", "")).strip()
         if not command:
             return {"status": "ERROR", "exit_code": 1, "error": "command requerido"}
         negative_control = str(args.get("negative_control_command", "")).strip()
 
-        # 1. Ejecutar comando objetivo en silicio
+        def _parse_safe_argv(cmd_str: str) -> tuple[list[str] | None, str]:
+            # Fail-closed: rechaza operadores de shell antes de shlex.split
+            for bad in ("&&", "||", ";", "|", ">", "<", "`", "$(", "\n", "\r"):
+                if bad in cmd_str:
+                    return None, f"Operador de shell prohibido en cag_truth_gate: {bad!r}"
+            try:
+                argv = shlex.split(cmd_str, posix=(os.name != "nt"))
+            except ValueError as exc:
+                return None, f"Error de sintaxis en comando: {exc}"
+            if not argv:
+                return None, "Comando vacio"
+            exe = os.path.basename(argv[0].strip("\"'")).lower()
+            allowed_exes = {
+                "python", "python.exe", "python3", "python3.exe", "py", "py.exe",
+                "pytest", "pytest.exe", "lean", "lean.exe", "cargo", "cargo.exe",
+                "rustc", "rustc.exe", "git", "git.exe", "node", "node.exe",
+                "npm", "npm.cmd", "echo", "true", "false",
+            }
+            if exe not in allowed_exes:
+                return None, f"Ejecutable no permitido por allowlist fail-closed: {exe!r}"
+            return argv, ""
+
+        cmd_argv, cmd_err = _parse_safe_argv(command)
+        if cmd_argv is None:
+            return {
+                "status": "COMMAND_REJECTED",
+                "exit_code": 1,
+                "verdict": "FAIL_CLOSED_ALLOWLIST",
+                "error": cmd_err,
+                "is_truth": False,
+            }
+
+        # 1. Ejecutar comando objetivo en silicio (SIN shell=True)
         t_sub = time.perf_counter()
-        proc = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=60)
+        proc = subprocess.run(cmd_argv, shell=False, capture_output=True, text=True, timeout=60)
         dur_cmd = round((time.perf_counter() - t_sub) * 1000.0, 2)
 
         if proc.returncode != 0:
@@ -1008,7 +1041,16 @@ def tool_cag_truth_gate(args: dict) -> dict:
         # 2. Control X de Falsación Popperiana (si fue provisto)
         control_x_passed = None
         if negative_control:
-            proc_neg = subprocess.run(negative_control, shell=True, capture_output=True, text=True, timeout=60)
+            neg_argv, neg_err = _parse_safe_argv(negative_control)
+            if neg_argv is None:
+                return {
+                    "status": "COMMAND_REJECTED",
+                    "exit_code": 1,
+                    "verdict": "FAIL_CLOSED_ALLOWLIST",
+                    "error": f"negative_control_command rechazado: {neg_err}",
+                    "is_truth": False,
+                }
+            proc_neg = subprocess.run(neg_argv, shell=False, capture_output=True, text=True, timeout=60)
             if proc_neg.returncode == 0:
                 return {
                     "status": "FALSIFIED_BY_CONTROL_X",

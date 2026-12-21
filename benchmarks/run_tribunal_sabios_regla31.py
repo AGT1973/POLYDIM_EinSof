@@ -7,6 +7,7 @@ Modelos convocados:
 3. DeepSeek (deepseek-chat) -> Arquitectura tensorial, variedades de Stiefel y DPI de Shannon.
 4. Qwen (qwen/qwen-2.5-72b-instruct) -> Despacho de silicio, compilación y microarquitectura.
 """
+import os
 import sys
 import json
 import time
@@ -16,9 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.stdout.reconfigure(line_buffering=True)
 
-PERPLEXITY_KEY = "os.environ.get("PERPLEXITY_API_KEY", "")s4cRvCWr9SMBW3v8f4cRRspUvZbl2Z6YTMjS0Yqcm35O1fw"
-DEEPSEEK_KEY = "os.environ.get("DEEPSEEK_API_KEY", "")"
-OPENROUTER_KEY = "os.environ.get("OPENROUTER_API_KEY", "")"
+PERPLEXITY_KEY = os.environ.get("PERPLEXITY_API_KEY", "")
+DEEPSEEK_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
+OPENROUTER_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 
 PROMPT_TRIBUNAL = """[AUDITORIA ADVERSARIAL SOTA: ARQUITECTURA EINSOF, REGLA 31 Y MATEMATICA DE PUERTA ADENTRO]
 

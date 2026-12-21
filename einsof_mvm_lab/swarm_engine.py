@@ -287,6 +287,12 @@ class EinsofMvmSwarmEngine:
             self.bus.stop_watchdog()
         except Exception:
             pass
+        if hasattr(self.bus, "release_all"):
+            try:
+                self.bus.release_all(strict=False, force=True)
+                return
+            except Exception:
+                pass
         for slab_id in list(self.bus.slabs.keys()):
             try:
                 shm = self.bus.slabs[slab_id]["shm"]

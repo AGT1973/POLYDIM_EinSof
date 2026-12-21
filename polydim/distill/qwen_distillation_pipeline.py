@@ -62,11 +62,11 @@ class PolydimQwenDistilledModel(nn.Module):
         # Load local base model
         from transformers import AutoModelForCausalLM, AutoTokenizer
         print(f"[POLYDIM_QWEN] Cargando snapshot base: {model_name_or_path}...")
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name_or_path, trust_remote_code=True)
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name_or_path, trust_remote_code=False)
         self.base_model = AutoModelForCausalLM.from_pretrained(
             model_name_or_path,
             torch_dtype=torch.float32,
-            trust_remote_code=True
+            trust_remote_code=False
         )
         # Freeze base model weights during adapter distillation
         for param in self.base_model.parameters():

@@ -54,6 +54,34 @@ struct alignas(64) AtelierSlabHeader {
 static_assert(sizeof(AtelierSlabHeader) == 64, "ABI ROTA: sizeof(AtelierSlabHeader) != 64 bytes");
 static_assert(alignof(AtelierSlabHeader) == 64, "ABI ROTA: alignof(AtelierSlabHeader) != 64");
 
+// ABI v2 CANONICA: 128 bytes (Deep Council 2026-12-21, 1-HYBRID Phase 1)
+// Cache line 0 [0..64):  inmutable + SipHash-2-4 MAC64 sobre [0..56) + payload
+// Cache line 1 [64..128): atomicos mutables separados (sin false sharing)
+constexpr uint32_t PMTP_MAGIC_ATELIER_V2 = 0x504D5452; // "PMTR" (fail-closed vs v1 "PMTP")
+constexpr uint32_t PMTP_ABI_V2_VERSION = 2;
+
+struct alignas(64) AtelierSlabHeaderV2 {
+    // --- Cache line 0 [0..64) IMMUTABLE ---
+    uint32_t magic;          // offset  0: 0x504D5452 ("PMTR")
+    uint32_t version;        // offset  4: 2
+    uint32_t D;              // offset  8: Dimension latente
+    uint32_t k;              // offset 12: Rango ortogonal
+    double   isometry_error; // offset 16: ||W^T W - I_k||_max
+    double   latency_us;     // offset 24: Latencia retraccion polar (us)
+    uint64_t heartbeat_ns;   // offset 32: Epoch timestamp (inmutable)
+    uint64_t boot_id_nonce;  // offset 40: CSPRNG boot-ID / instance nonce
+    uint64_t sequence_auth;  // offset 48: Secuencia monotónica autenticada
+    uint64_t mac64;          // offset 56: SipHash-2-4 sobre [0..56) + payload
+    // --- Cache line 1 [64..128) MUTABLE ---
+    uint64_t seqlock;        // offset 64: Seqlock (par=estable, impar=escribiendo)
+    uint64_t active_readers; // offset 72: Lease readers / control bits
+    uint64_t flags;          // offset 80: Flags mutables
+    uint8_t  reserved[40];   // offset 88: Padding a 128B exactos
+};
+
+static_assert(sizeof(AtelierSlabHeaderV2) == 128, "ABI v2 ROTA: sizeof(AtelierSlabHeaderV2) != 128 bytes");
+static_assert(alignof(AtelierSlabHeaderV2) == 64, "ABI v2 ROTA: alignof(AtelierSlabHeaderV2) != 64");
+
 enum class PolarSolverUsed {
     QDWH_PRIMARY = 0,
     MGS_QR_FALLBACK = 1,
@@ -125,6 +153,22 @@ inline uint64_t siphash24_u64(const uint8_t key[16], const uint8_t* data, size_t
     v2 ^= 0xff;
     for (int i = 0; i < 4; ++i) sipround();
     return (v0 ^ v1) ^ (v2 ^ v3);
+}
+
+inline uint64_t compute_slab_v2_mac64(
+    const uint8_t key[16],
+    const AtelierSlabHeaderV2& hdr,
+    const double* payload,
+    size_t num_elems
+) {
+    const uint8_t* hbytes = reinterpret_cast<const uint8_t*>(&hdr);
+    const size_t payload_bytes = num_elems * sizeof(double);
+    std::vector<uint8_t> buf(56 + payload_bytes);
+    std::memcpy(buf.data(), hbytes, 56);
+    if (payload && payload_bytes > 0) {
+        std::memcpy(buf.data() + 56, payload, payload_bytes);
+    }
+    return siphash24_u64(key, buf.data(), buf.size());
 }
 
 // Streaming zero-copy SipHash-2-4 sobre cabecera inmutable [0..48) + payload (48 % 8 == 0)

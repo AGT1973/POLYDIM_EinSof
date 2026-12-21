@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
+import os
 import urllib.request
 import json
 import time
 
-key = "os.environ.get("OPENROUTER_API_KEY", "")"
+key = os.environ.get("OPENROUTER_API_KEY", "")
 url = "https://openrouter.ai/api/v1/chat/completions"
 
 with open("e:/POLYDIM_EINSOF/benchmarks/run_tribunal_sabios_regla31.py", "r", encoding="utf-8") as f:

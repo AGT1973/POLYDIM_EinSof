@@ -1297,6 +1297,10 @@ class PmtpShmBus:
         if self.max_dim > 0 and num_elements > self.max_dim:
             raise ValueError(f"Fail-closed: num_elements ({num_elements}) > max_dim ({self.max_dim})")
         np_dt = np.dtype(dtype)
+        if np_dt.hasobject or np_dt.names is not None or np_dt.kind not in ("f", "i", "u"):
+            raise ValueError(f"Fail-closed: dtype no numérico o estructurado rechazado en attach_slab: {np_dt!r}")
+        if int(num_elements) <= 0:
+            raise ValueError(f"Fail-closed: num_elements inválido ({num_elements})")
         payload_bytes = int(num_elements) * int(np_dt.itemsize)
         expected_total = HEADER_COMPACT_SIZE + (2 * payload_bytes)
         shm = self._open_shm_readonly_attached(shm_name)
@@ -1505,33 +1509,60 @@ class PmtpShmBus:
                     continue
                 if (now_ns - st.st_mtime_ns) < ttl_ns:
                     continue
-                shm = self._open_shm_readonly_attached(fname)
-                try:
-                    if len(shm.buf) >= HEADER_COMPACT_SIZE:
-                        hdr = PmtpCompactHeader.unpack(bytes(shm.buf[:HEADER_COMPACT_SIZE]), validate=False)
-                        r0 = hdr.state_and_readers & 0xFFFFFFFF
-                        r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
-                        if hdr.magic == PMTP_MAGIC_NUMBER and (r0 > 0 or r1 > 0):
-                            continue
-                        if hdr.magic == PMTP_MAGIC_NUMBER:
-                            ts_age = now_ns - int(hdr.timestamp_ns)
-                            if ts_age < ttl_ns:
-                                continue
-                    self._zeroize_shm(shm)
-                finally:
-                    self._safe_close_shm(shm)
-                try:
-                    os.unlink(fpath)
-                except FileNotFoundError:
-                    pass
                 uid_tag = f"_{uid}" if uid is not None else ""
                 lock_p = os.path.join(tempfile.gettempdir(), f"pmtp_shm_locks{uid_tag}", f"{fname}.lock")
+                # Fail-closed liveness check: if another live process holds flock, NEVER reap!
+                lock_probe_fd = None
                 if os.path.exists(lock_p):
                     try:
-                        os.unlink(lock_p)
+                        import fcntl as _fcntl
+                        lock_probe_fd = os.open(lock_p, os.O_RDWR)
+                        _fcntl.flock(lock_probe_fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        if lock_probe_fd is not None:
+                            os.close(lock_probe_fd)
+                        continue
                     except OSError:
+                        if lock_probe_fd is not None:
+                            os.close(lock_probe_fd)
+                            lock_probe_fd = None
+                try:
+                    shm = self._open_shm_readonly_attached(fname)
+                    try:
+                        if len(shm.buf) >= HEADER_COMPACT_SIZE:
+                            hdr = PmtpCompactHeader.unpack(bytes(shm.buf[:HEADER_COMPACT_SIZE]), validate=False)
+                            r0 = hdr.state_and_readers & 0xFFFFFFFF
+                            r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
+                            if hdr.magic == PMTP_MAGIC_NUMBER and (r0 > 0 or r1 > 0):
+                                continue
+                            if hdr.magic == PMTP_MAGIC_NUMBER:
+                                ts_age = now_ns - int(hdr.timestamp_ns)
+                                if ts_age < ttl_ns:
+                                    continue
+                        self._zeroize_shm(shm)
+                    finally:
+                        self._safe_close_shm(shm)
+                    try:
+                        os.unlink(fpath)
+                    except FileNotFoundError:
                         pass
-                reaped += 1
+                    if os.path.exists(lock_p):
+                        try:
+                            os.unlink(lock_p)
+                        except OSError:
+                            pass
+                    reaped += 1
+                finally:
+                    if lock_probe_fd is not None:
+                        try:
+                            import fcntl as _fcntl
+                            _fcntl.flock(lock_probe_fd, _fcntl.LOCK_UN)
+                        except OSError:
+                            pass
+                        try:
+                            os.close(lock_probe_fd)
+                        except OSError:
+                            pass
             except OSError:
                 continue
         return reaped

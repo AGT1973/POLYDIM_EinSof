@@ -53,10 +53,15 @@ PMTP_SLOT1_READERS_MASK = 0x1FFFFFFF
 PMTP_READERS_MASK = ~PMTP_CONTROL_BITS_MASK
 
 # Formato cabecera compacta 64B del Bus SHM Python (PmtpShmBus double-buffered):
-# NOTE ABI BOUNDARY: PmtpShmBus Python usa PmtpCompactHeader (64B) para doble-buffer + leases;
+# NOTE ABI BOUNDARY (Deep Council 2026-12-21, 1-HYBRID):
+# PmtpShmBus Python usa PmtpCompactHeader (64B) para doble-buffer + leases;
 # los kernels nativos C++20/Rust (`tools/atelier_kernel/atelier_abi.hpp` / `.rs`) usan
 # ATELIER_HEADER_64B_FORMAT (`AtelierSlabHeader`, 64B). Aunque ambos miden 64 bytes y usan
 # SipHash-2-4 sobre [0..48)+payload con palabra mutable [48..56), sus campos [4..48) difieren.
+# Contrato v1: `heartbeat_ns` [40..48) es INMUTABLE post-publish (epoch). NO mutarlo in-place.
+# Cutover v2 planificado (atomico, fail-closed por magic/version): cabecera 128B donde
+# [0..64) es inmutable + MAC64 (incl. `sequence` + `heartbeat_ns` + nonce CSPRNG/boot-ID)
+# y [64..128) es una linea de cache separada para atomicos seqlock/readers sin false sharing.
 # magic(4B I), version(2B H), dtype_id(2B H), active_slot(4B I), slab_id(4B I),
 # num_elements(8B Q), timestamp_ns(8B Q), scale(8B d), generation(4B I),
 # retired_slot0(1B ?), retired_slot1(1B ?), reserved_flags(2B H),
@@ -110,6 +115,254 @@ class AtelierSlabHeader(NamedTuple):
 
 PMTP_ABI_KIND_COMPACT = "pmtp_compact_64b"
 PMTP_ABI_KIND_ATELIER = "atelier_slab_64b"
+PMTP_ABI_KIND_ATELIER_V2 = "atelier_slab_128b_v2"
+
+# ============================================================================
+# ABI v2 CANÓNICA: 128 bytes exactos (Deep Council 2026-12-21, 1-HYBRID Phase 1)
+# Separación física de líneas de caché (0 false sharing, fail-closed vs v1):
+#   Cache line 0 [0..64)  — INMUTABLE + SipHash-2-4 MAC64 sobre [0..56) + payload
+#   Cache line 1 [64..128) — MUTABLE (seqlock, active_readers, flags, reserved)
+# ============================================================================
+PMTP_MAGIC_ATELIER_V2 = 0x504D5452  # ASCII "PMTR" (distinto de v1 "PMTP" -> fail-closed)
+PMTP_ABI_V2_VERSION = 2
+ATELIER_HEADER_128B_SIZE = 128
+ATELIER_HEADER_128B_FORMAT = "<IIIIddQQQQQQQ40s"
+ATELIER_HEADER_128B_STRUCT = struct.Struct(ATELIER_HEADER_128B_FORMAT)
+assert ATELIER_HEADER_128B_STRUCT.size == ATELIER_HEADER_128B_SIZE, (
+    f"Invalid Atelier v2 header size: {ATELIER_HEADER_128B_STRUCT.size}"
+)
+
+
+class AtelierSlabHeaderV2(NamedTuple):
+    """Cabecera canónica 128B ABI v2 con línea mutable separada y secuencia/nonce en MAC64."""
+    magic: int
+    version: int
+    D: int
+    k: int
+    isometry_error: float
+    latency_us: float
+    heartbeat_ns: int
+    boot_id_nonce: int
+    sequence_auth: int
+    mac64: int
+    seqlock: int = 2
+    active_readers: int = 0
+    flags: int = 0
+    reserved: bytes = b"\x00" * 40
+
+    @classmethod
+    def unpack(cls, buffer: bytes, offset: int = 0) -> "AtelierSlabHeaderV2":
+        if len(buffer) - offset < ATELIER_HEADER_128B_SIZE:
+            raise ValueError(
+                f"Atelier ABI v2 header truncated: {len(buffer) - offset} < {ATELIER_HEADER_128B_SIZE}"
+            )
+        return cls(*ATELIER_HEADER_128B_STRUCT.unpack_from(buffer, offset))
+
+    def pack(self) -> bytes:
+        res = self.reserved if len(self.reserved) == 40 else (self.reserved + b"\x00" * 40)[:40]
+        return ATELIER_HEADER_128B_STRUCT.pack(
+            self.magic,
+            self.version,
+            self.D,
+            self.k,
+            self.isometry_error,
+            self.latency_us,
+            self.heartbeat_ns,
+            self.boot_id_nonce,
+            self.sequence_auth,
+            self.mac64,
+            self.seqlock,
+            self.active_readers,
+            self.flags,
+            res,
+        )
+
+
+def validate_atelier_header_v2(hdr: AtelierSlabHeaderV2, buffer_nbytes: Optional[int] = None) -> None:
+    """Validación fail-closed de ABI v2 (128B). Rechaza magic/version v1."""
+    import math
+    if hdr.magic != PMTP_MAGIC_ATELIER_V2:
+        raise ValueError(f"Invalid Atelier v2 magic: {hex(hdr.magic)} != {hex(PMTP_MAGIC_ATELIER_V2)}")
+    if hdr.version != PMTP_ABI_V2_VERSION:
+        raise ValueError(f"Unsupported Atelier v2 version {hdr.version} (expected {PMTP_ABI_V2_VERSION})")
+    if hdr.D <= 0 or hdr.k <= 0 or (hdr.D * hdr.k) > PMTP_MAX_ELEMENTS:
+        raise ValueError(f"Out-of-bounds Atelier v2 dimensions D={hdr.D}, k={hdr.k}")
+    if not (math.isfinite(hdr.isometry_error) and math.isfinite(hdr.latency_us)):
+        raise FloatingPointError("Non-finite float metric in AtelierSlabHeaderV2")
+    if hdr.boot_id_nonce == 0:
+        raise ValueError("Atelier v2 boot_id_nonce must be non-zero CSPRNG nonce")
+    if buffer_nbytes is not None:
+        required = ATELIER_HEADER_128B_SIZE + hdr.D * hdr.k * 8
+        if required > buffer_nbytes:
+            raise ValueError(f"Atelier v2 payload overflow: required {required}B > mapped {buffer_nbytes}B")
+
+
+def pack_atelier_slab_v2(
+    payload_bytes: bytes,
+    D: int,
+    k: int,
+    auth_key16: bytes,
+    isometry_error: float = 0.0,
+    latency_us: float = 0.0,
+    heartbeat_ns: Optional[int] = None,
+    boot_id_nonce: Optional[int] = None,
+    sequence_auth: int = 1,
+    seqlock: int = 2,
+    active_readers: int = 0,
+    flags: int = 0,
+) -> bytes:
+    """Empaqueta slab ABI v2 (128B) con MAC64 sobre [0..56) + payload (incl. epoch, boot_id_nonce y sequence_auth)."""
+    import math
+    import os
+    import time
+    from pmtp.pmtp_shm_bus import siphash24_u64
+
+    if len(auth_key16) != 16:
+        raise ValueError(f"auth_key16 must be 16 bytes, got {len(auth_key16)}")
+    if D <= 0 or k <= 0 or (D * k) > PMTP_MAX_ELEMENTS:
+        raise ValueError(f"Invalid Atelier v2 dimensions D={D}, k={k}")
+    if len(payload_bytes) != D * k * 8:
+        raise ValueError(f"Payload mismatch: {len(payload_bytes)} != {D * k * 8}")
+    if not (math.isfinite(isometry_error) and math.isfinite(latency_us)):
+        raise FloatingPointError("Non-finite metric passed to pack_atelier_slab_v2")
+    if sequence_auth < 0:
+        raise ValueError("sequence_auth must be >= 0")
+
+    hb = int(time.time_ns() if heartbeat_ns is None else heartbeat_ns)
+    if boot_id_nonce is None:
+        nonce = int.from_bytes(os.urandom(8), "little")
+        while nonce == 0:
+            nonce = int.from_bytes(os.urandom(8), "little")
+    else:
+        nonce = int(boot_id_nonce)
+        if nonce == 0:
+            raise ValueError("boot_id_nonce must be non-zero")
+
+    hdr_zero = AtelierSlabHeaderV2(
+        magic=PMTP_MAGIC_ATELIER_V2,
+        version=PMTP_ABI_V2_VERSION,
+        D=int(D),
+        k=int(k),
+        isometry_error=float(isometry_error),
+        latency_us=float(latency_us),
+        heartbeat_ns=hb,
+        boot_id_nonce=nonce,
+        sequence_auth=int(sequence_auth),
+        mac64=0,
+        seqlock=int(seqlock),
+        active_readers=int(active_readers),
+        flags=int(flags),
+    )
+    prefix56 = hdr_zero.pack()[:56]
+    mac64 = siphash24_u64(auth_key16, prefix56 + payload_bytes)
+    return hdr_zero._replace(mac64=mac64).pack() + payload_bytes
+
+
+def verify_atelier_slab_v2_mac64(raw_slab: bytes, auth_key16: bytes) -> tuple[bool, AtelierSlabHeaderV2]:
+    """Verifica ABI v2 (128B) fail-closed y SipHash-2-4 MAC64 sobre [0..56) + payload."""
+    import hmac
+    from pmtp.pmtp_shm_bus import siphash24_u64
+
+    if len(auth_key16) != 16:
+        raise ValueError(f"auth_key16 must be 16 bytes, got {len(auth_key16)}")
+    hdr = AtelierSlabHeaderV2.unpack(raw_slab, 0)
+    try:
+        validate_atelier_header_v2(hdr, buffer_nbytes=len(raw_slab))
+    except (ValueError, FloatingPointError):
+        return False, hdr
+    expected_payload_bytes = hdr.D * hdr.k * 8
+    payload = raw_slab[ATELIER_HEADER_128B_SIZE:]
+    if len(payload) != expected_payload_bytes:
+        return False, hdr
+    expected_u64 = siphash24_u64(auth_key16, raw_slab[:56] + payload)
+    ok = hmac.compare_digest(struct.pack("<Q", expected_u64), struct.pack("<Q", hdr.mac64))
+    return ok, hdr
+
+
+class PersistentPmtpReplayWindow:
+    """
+    Ventana anti-replay persistente (atomic temp+fsync+replace) sobre `(heartbeat_ns, boot_id_nonce, sequence_auth)`.
+
+    Mitiga el riesgo residual señalado en Deep Council 2026-12-21 Round 2 (OpenAI GPT-6.2 Astra / Claude Opus 5.5):
+    la pérdida de estado anti-replay tras reinicio del verificador o rollback del reloj de pared.
+    """
+
+    def __init__(self, state_path: str) -> None:
+        import json
+        from pathlib import Path
+        self._path = Path(state_path)
+        self._state: Dict[str, Dict[str, Any]] = {}
+        if self._path.is_file():
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+            if not isinstance(raw, dict):
+                raise ValueError(f"Corrupt replay state file: {self._path}")
+            self._state = raw
+
+    def _persist(self) -> None:
+        import json
+        import os
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self._path.with_suffix(self._path.suffix + ".tmp")
+        data = json.dumps(self._state, sort_keys=True).encode("utf-8")
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self._path)
+
+    def check_and_advance_v2(
+        self, channel_id: str, heartbeat_ns: int, boot_id_nonce: int, sequence_auth: int
+    ) -> bool:
+        if sequence_auth < 0 or boot_id_nonce == 0:
+            return False
+        epoch_key = f"{int(heartbeat_ns)}:{int(boot_id_nonce):016x}"
+        entry = self._state.get(channel_id)
+        if entry is None:
+            self._state[channel_id] = {
+                "current_epoch": epoch_key,
+                "last_seq": int(sequence_auth),
+                "retired_epochs": [],
+            }
+            self._persist()
+            return True
+        if epoch_key in entry.get("retired_epochs", []):
+            return False
+        if epoch_key == entry.get("current_epoch"):
+            if int(sequence_auth) <= int(entry.get("last_seq", -1)):
+                return False
+            entry["last_seq"] = int(sequence_auth)
+            self._persist()
+            return True
+        retired = list(entry.get("retired_epochs", []))
+        if entry.get("current_epoch"):
+            retired.append(entry["current_epoch"])
+        self._state[channel_id] = {
+            "current_epoch": epoch_key,
+            "last_seq": int(sequence_auth),
+            "retired_epochs": retired,
+        }
+        self._persist()
+        return True
+
+
+def verify_atelier_slab_v2_anti_replay(
+    raw_slab: bytes,
+    auth_key16: bytes,
+    replay_window: PersistentPmtpReplayWindow,
+    channel_id: str = "default",
+    expected_boot_id_nonce: Optional[int] = None,
+) -> tuple[bool, AtelierSlabHeaderV2, str]:
+    """Autentica ABI v2 (128B) MAC64 + anti-replay persistente `(heartbeat_ns, boot_id_nonce, sequence_auth)`."""
+    ok, hdr = verify_atelier_slab_v2_mac64(raw_slab, auth_key16)
+    if not ok:
+        return False, hdr, "REJECTED_V2_INVALID_MAC64"
+    if expected_boot_id_nonce is not None and int(hdr.boot_id_nonce) != int(expected_boot_id_nonce):
+        return False, hdr, f"REJECTED_V2_BOOT_ID_MISMATCH({hdr.boot_id_nonce}!={expected_boot_id_nonce})"
+    if not replay_window.check_and_advance_v2(
+        channel_id, int(hdr.heartbeat_ns), int(hdr.boot_id_nonce), int(hdr.sequence_auth)
+    ):
+        return False, hdr, f"REJECTED_V2_REPLAY(seq={hdr.sequence_auth},boot={hdr.boot_id_nonce:016x})"
+    return True, hdr, "ATELIER_SLAB_V2_AUTHENTICATED_FRESH"
 
 
 def validate_atelier_header(hdr: AtelierSlabHeader, buffer_nbytes: Optional[int] = None) -> None:
@@ -530,7 +783,12 @@ def _load_native_siphash():
             if not _verify_native_manifest_sha256(candidate, ext, base_dir):
                 continue
             try:
-                lib = ctypes.CDLL(candidate)
+                from pmtp.native_loader import load_verified_cdll
+                lib = load_verified_cdll(
+                    candidate,
+                    manifest_path=os.path.join(base_dir, "atelier_siphash_manifest.json"),
+                    strict=True,
+                )
                 fn_checked = getattr(lib, "pmtp_siphash24_u64_checked", None)
                 if fn_checked is not None:
                     fn_checked.argtypes = [

@@ -248,7 +248,11 @@ class PmtpStiefelAdapter:
         Puente Stiefel Residual con bypass exacto de identidad (T-MP16, T-MP21).
         Para beta = 0.0 o intervención nula, copia defensiva bit a bit idéntica.
         """
-        if not enabled or abs(beta) == 0.0:
+        if not enabled:
+            return h.copy()
+        if not math.isfinite(float(beta)):
+            raise ValueError(f"beta no finito en Puente Stiefel Residual: {beta!r}")
+        if abs(beta) == 0.0:
             return h.copy()
 
         z_orig = rho_orig * u_orig

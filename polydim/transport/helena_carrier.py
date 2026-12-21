@@ -13,6 +13,7 @@ import base64
 import binascii
 import ctypes
 import hashlib
+import hmac
 import math
 import os
 import struct
@@ -38,7 +39,10 @@ def _load_helena_avx2_dll():
     if dll_path is None:
         return None
     try:
-        lib = ctypes.CDLL(dll_path)
+        from pmtp.native_loader import load_verified_cdll
+        lib = load_verified_cdll(dll_path, strict=True)
+        if lib is None:
+            return None
         c_f64_p = ctypes.POINTER(ctypes.c_double)
         c_f32_p = ctypes.POINTER(ctypes.c_float)
         c_u8_p = ctypes.POINTER(ctypes.c_uint8)
@@ -699,17 +703,41 @@ class HelenaCarrier:
 
         dim = int(metadata.get("DIMENSION", 4096))
         dtype = metadata.get("DTYPE", "FP64_4BIT_QUANT")
+        expected_checksum = metadata.get("CHECKSUM", "").strip().lower()
+        if not expected_checksum:
+            raise ValueError("Missing CHECKSUM in Helena carrier block (fail-closed)")
+        if len(expected_checksum) != 16 or any(ch not in "0123456789abcdef" for ch in expected_checksum):
+            raise ValueError("Malformed CHECKSUM in Helena carrier block (expected 16 hex chars)")
+
+        dim = HelenaCarrier._validate_dim(dim)
+
+        def _verify_chk(raw_for_hash: bytes) -> None:
+            actual_chk = hashlib.blake2s(raw_for_hash, digest_size=8).hexdigest()
+            if not hmac.compare_digest(actual_chk, expected_checksum):
+                raise ValueError(
+                    f"Helena carrier CHECKSUM mismatch: got {actual_chk}, expected {expected_checksum}"
+                )
 
         if dtype == "FP64_4BIT_QUANT":
+            expected_bytes = (dim + 1) // 2
+            _verify_chk(HelenaCarrier._decode_bounded_b64(payload, expected_bytes, expected_bytes))
             vec = HelenaCarrier.unpack_4bit(payload, dim=dim)
         elif dtype == "FP64_4BIT_PROKV":
+            expected_total = 16 + (dim + 1) // 2
+            _verify_chk(HelenaCarrier._decode_bounded_b64(payload, expected_total, expected_total))
             vec = HelenaCarrier.unpack_4bit_prokv(payload, dim=dim)
         elif dtype == "FP64_4BIT_SCALESHIFT":
+            expected_nibbles = (dim + 1) // 2
+            max_total = 16 + dim * 8 + expected_nibbles
+            _verify_chk(HelenaCarrier._decode_bounded_b64(payload, 16 + 8 + expected_nibbles, max_total))
             vec = HelenaCarrier.unpack_4bit_scaleshift(payload, dim=dim)
         elif dtype == "FP64_1BIT_SPINOR":
+            expected_bytes = (dim + 7) // 8
+            _verify_chk(HelenaCarrier._decode_bounded_b64(payload, expected_bytes, expected_bytes))
             vec = HelenaCarrier.unpack_1bit_spinor(payload, dim=dim)
         elif dtype == "FP64_ZLIB":
             vec = HelenaCarrier.unpack_exact_fp64(payload, dim=dim)
+            _verify_chk(vec.tobytes())
         else:
             raise NotImplementedError(f"Unsupported Helena carrier DTYPE: {dtype}")
 

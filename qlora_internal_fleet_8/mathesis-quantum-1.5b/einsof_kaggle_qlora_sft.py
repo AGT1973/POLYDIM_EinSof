@@ -691,7 +691,7 @@ def train_model(model_key, cfg, ngpu, total_vram, dataset_records, hf_token):
     print("  Loading tokenizer...")
     tokenizer = AutoTokenizer.from_pretrained(
         cfg["hf_id"],
-        trust_remote_code=True,
+        trust_remote_code=False,
         token=hf_token,
     )
     if tokenizer.pad_token is None:
@@ -703,7 +703,7 @@ def train_model(model_key, cfg, ngpu, total_vram, dataset_records, hf_token):
         cfg["hf_id"],
         quantization_config=bnb_config,
         device_map="auto",
-        trust_remote_code=True,
+        trust_remote_code=False,
         token=hf_token,
         torch_dtype=torch.bfloat16,
     )

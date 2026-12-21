@@ -57,7 +57,8 @@ def _validate_pos_int(val: int, name: str) -> int:
 
 
 def _bind_dll(path: Path):
-    dll = ctypes.CDLL(str(path))
+    from pmtp.native_loader import load_verified_cdll
+    dll = load_verified_cdll(path, strict=True)
 
     class _ConstView(ctypes.Structure):
         _fields_ = [("ptr", ctypes.POINTER(ctypes.c_double)), ("len", ctypes.c_uint64)]

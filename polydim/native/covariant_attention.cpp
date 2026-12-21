@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <iostream>
 #include <vector>
 #include <cmath>
@@ -217,7 +218,10 @@ void apply_cayley_so_n(double* M, size_t n, size_t k, const double* W, double ep
     }
 
     std::vector<double> InvA(n * n, 0.0);
-    if (!invert_matrix(A.data(), InvA.data(), n)) return;
+    if (!invert_matrix(A.data(), InvA.data(), n)) {
+        std::fprintf(stderr, "[covariant_attention] ERROR: singular Cayley matrix (n=%zu), update skipped\n", n);
+        return;
+    }
 
     std::vector<double> R(n * n, 0.0);
     matmul(InvA.data(), B.data(), R.data(), n, n, n);

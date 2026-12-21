@@ -199,7 +199,7 @@ def _run_isolated_python_fn(
         "  'enumerate': enumerate, 'float': float, 'int': int, 'isinstance': isinstance,\n"
         "  'len': len, 'list': list, 'max': max, 'min': min, 'range': range,\n"
         "  'round': round, 'sorted': sorted, 'sum': sum, 'tuple': tuple, 'zip': zip,\n"
-        "  'ValueError': ValueError, 'TypeError': TypeError, '__import__': __import__,\n"
+        "  'ValueError': ValueError, 'TypeError': TypeError,\n"
         "}\n"
         "ns = {'__builtins__': safe_builtins, 'math': math, 'np': np}\n"
         "exec(payload['code'], ns, ns)\n"

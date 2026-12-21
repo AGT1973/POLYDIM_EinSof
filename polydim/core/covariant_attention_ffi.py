@@ -18,7 +18,8 @@ class CovariantAttentionNative:
         if not os.path.exists(dll_path):
             raise FileNotFoundError(f"Biblioteca nativa no encontrada en: {dll_path}")
             
-        self.lib = ctypes.CDLL(dll_path)
+        from pmtp.native_loader import load_verified_cdll
+        self.lib = load_verified_cdll(dll_path, strict=True)
         self._setup_signatures()
 
     def _setup_signatures(self):

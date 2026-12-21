@@ -43,6 +43,65 @@ const _: () = assert!(
     "ABI ROTA: alignof(AtelierSlabHeader) != 64 (cache line)"
 );
 
+// ============================================================================
+// ABI v2 CANONICA: 128 bytes (Deep Council 2026-12-21, 1-HYBRID Phase 1)
+// Cache line 0 [0..64):  inmutable + SipHash-2-4 MAC64 sobre [0..56) + payload
+// Cache line 1 [64..128): atomicos mutables separados (sin false sharing)
+// ============================================================================
+#[allow(dead_code)]
+const PMTP_MAGIC_ATELIER_V2: u32 = 0x504D_5452; // "PMTR" (fail-closed vs v1 "PMTP")
+#[allow(dead_code)]
+const PMTP_ABI_V2_VERSION: u32 = 2;
+
+#[repr(C, align(64))]
+#[derive(Clone, Copy)]
+pub struct AtelierSlabHeaderV2 {
+    pub magic:          u32,      // offset  0: 0x504D5452 ("PMTR")
+    pub version:        u32,      // offset  4: 2
+    pub d:              u32,      // offset  8: Dimension latente
+    pub k:              u32,      // offset 12: Rango ortogonal
+    pub isometry_error: f64,      // offset 16: ||W^T W - I_k||_max
+    pub latency_us:     f64,      // offset 24: Latencia retraccion polar (us)
+    pub heartbeat_ns:   u64,      // offset 32: Epoch timestamp (inmutable)
+    pub boot_id_nonce:  u64,      // offset 40: CSPRNG boot-ID / instance nonce
+    pub sequence_auth:  u64,      // offset 48: Secuencia monotónica autenticada
+    pub mac64:          u64,      // offset 56: SipHash-2-4 sobre [0..56) + payload
+    pub seqlock:        u64,      // offset 64: Cache line 1 — seqlock mutable
+    pub active_readers: u64,      // offset 72: Lease readers / control bits
+    pub flags:          u64,      // offset 80: Flags mutables
+    pub reserved:       [u8; 40], // offset 88: Padding a 128B exactos
+}
+
+const _: () = assert!(
+    std::mem::size_of::<AtelierSlabHeaderV2>() == 128,
+    "ABI v2 ROTA: sizeof(AtelierSlabHeaderV2) != 128 bytes"
+);
+const _: () = assert!(
+    std::mem::align_of::<AtelierSlabHeaderV2>() == 64,
+    "ABI v2 ROTA: alignof(AtelierSlabHeaderV2) != 64 (cache line)"
+);
+
+impl AtelierSlabHeaderV2 {
+    pub fn to_bytes_128(&self) -> [u8; 128] {
+        let mut out = [0u8; 128];
+        out[0..4].copy_from_slice(&self.magic.to_le_bytes());
+        out[4..8].copy_from_slice(&self.version.to_le_bytes());
+        out[8..12].copy_from_slice(&self.d.to_le_bytes());
+        out[12..16].copy_from_slice(&self.k.to_le_bytes());
+        out[16..24].copy_from_slice(&self.isometry_error.to_le_bytes());
+        out[24..32].copy_from_slice(&self.latency_us.to_le_bytes());
+        out[32..40].copy_from_slice(&self.heartbeat_ns.to_le_bytes());
+        out[40..48].copy_from_slice(&self.boot_id_nonce.to_le_bytes());
+        out[48..56].copy_from_slice(&self.sequence_auth.to_le_bytes());
+        out[56..64].copy_from_slice(&self.mac64.to_le_bytes());
+        out[64..72].copy_from_slice(&self.seqlock.to_le_bytes());
+        out[72..80].copy_from_slice(&self.active_readers.to_le_bytes());
+        out[80..88].copy_from_slice(&self.flags.to_le_bytes());
+        out[88..128].copy_from_slice(&self.reserved);
+        out
+    }
+}
+
 impl AtelierSlabHeader {
     pub fn to_bytes_64(&self) -> [u8; 64] {
         let mut out = [0u8; 64];
@@ -123,20 +182,54 @@ fn sha256_digest(data: &[u8]) -> [u8; 32] {
     out
 }
 
+#[cfg(windows)]
+#[link(name = "bcrypt")]
+unsafe extern "system" {
+    fn BCryptGenRandom(
+        h_algorithm: *mut core::ffi::c_void,
+        pb_buffer: *mut u8,
+        cb_buffer: u32,
+        dw_flags: u32,
+    ) -> i32;
+}
+
+fn fill_os_csprng(buf: &mut [u8]) -> Result<(), &'static str> {
+    #[cfg(windows)]
+    {
+        const BCRYPT_USE_SYSTEM_PREFERRED_RNG: u32 = 0x0000_0002;
+        let status = unsafe {
+            BCryptGenRandom(
+                core::ptr::null_mut(),
+                buf.as_mut_ptr(),
+                buf.len() as u32,
+                BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+            )
+        };
+        if status == 0 {
+            return Ok(());
+        }
+        return Err("BCryptGenRandom failed");
+    }
+    #[cfg(not(windows))]
+    {
+        use std::io::Read;
+        let mut f = fs::File::open("/dev/urandom").map_err(|_| "open /dev/urandom failed")?;
+        f.read_exact(buf).map_err(|_| "read /dev/urandom failed")?;
+        Ok(())
+    }
+}
+
 fn derive_process_key16() -> [u8; 16] {
-    let secret = env::var("PMTP_SHM_KEY")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| {
-            let ns = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0);
-            format!("ephemeral_rust_{}_{}", std::process::id(), ns)
-        });
-    let digest = sha256_digest(secret.as_bytes());
+    if let Some(secret) = env::var("PMTP_SHM_KEY").ok().filter(|s| !s.is_empty()) {
+        let digest = sha256_digest(secret.as_bytes());
+        let mut k16 = [0u8; 16];
+        k16.copy_from_slice(&digest[..16]);
+        return k16;
+    }
     let mut k16 = [0u8; 16];
-    k16.copy_from_slice(&digest[..16]);
+    fill_os_csprng(&mut k16).expect(
+        "CSPRNG failure while deriving ephemeral PMTP key16; set PMTP_SHM_KEY for cross-process SHM.",
+    );
     k16
 }
 

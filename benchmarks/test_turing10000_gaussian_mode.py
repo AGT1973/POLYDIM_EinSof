@@ -17,7 +17,7 @@ sys.stdout.reconfigure(line_buffering=True)
 sys.path.insert(0, r"E:\PMTP")
 from pmtp_polydim_vector_swarm import PolydimVectorSwarmHub
 
-ALIBABA_KEY = 'sk-sp-H.LYREI.SDg8.MEUCIEzc9kSo3fxx3cW6z0lnigSjw_LyEtsHvB-XKT94cAsnAiEAvNBSf_YPS693VYKy7bL4KOtZ4WSZiF9b-YvWBpQaeV4'
+ALIBABA_KEY = os.environ.get("ALIBABA_API_KEY", "")
 ALIBABA_URL = 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions'
 
 def neumaier_sum(arr_1d):

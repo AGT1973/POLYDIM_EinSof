@@ -32,8 +32,13 @@ import tempfile
 import subprocess
 import urllib.request
 import urllib.error
+import hmac
+import secrets
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
+
+MAX_POST_BODY_BYTES = 16 * 1024 * 1024  # 16 MiB (Deep Council 2026-12-21, Item 4A)
+SESSION_CSRF_TOKEN = os.environ.get("AIIDE_SESSION_TOKEN") or secrets.token_urlsafe(32)
 import numpy as np
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -502,30 +507,82 @@ class AIIDEHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
-    def _send_cors_headers(self):
-        origin = self.headers.get("Origin", "")
-        if origin in ("", "null") or origin.startswith(("http://127.0.0.1", "http://localhost")):
-            allow_origin = origin if origin else "http://127.0.0.1:8766"
-        else:
-            allow_origin = "http://127.0.0.1:8766"
-        self.send_header("Access-Control-Allow-Origin", allow_origin)
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
+    def _allowed_authorities(self) -> set[str]:
+        port = self.server.server_port
+        return {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def _validate_host(self) -> bool:
+        hosts = self.headers.get_all("Host") or []
+        if len(hosts) != 1:
+            return False
+        host = hosts[0].strip().lower()
+        return host in self._allowed_authorities()
+
+    def _validate_origin(self, *, require_match_if_present: bool = True) -> tuple[bool, str | None]:
+        origins = self.headers.get_all("Origin") or []
+        if len(origins) > 1:
+            return False, None
+        if not origins:
+            return True, None
+        raw = origins[0].strip()
+        if raw.lower() == "null":
+            return False, None
+        try:
+            p = urlparse(raw)
+        except Exception:
+            return False, None
+        if p.scheme != "http" or not p.hostname or p.username or p.password or p.path not in ("", "/"):
+            return False, None
+        if p.port is None or p.port != self.server.server_port:
+            return False, None
+        authority = f"{p.hostname.lower()}:{p.port}"
+        if require_match_if_present and authority not in self._allowed_authorities():
+            return False, None
+        return True, f"http://{authority}"
+
+    def _validate_csrf_token(self) -> bool:
+        tok = self.headers.get("X-AIIDE-Token", "")
+        if not tok:
+            return False
+        return hmac.compare_digest(tok, SESSION_CSRF_TOKEN)
+
+    def _send_cors_headers(self, allow_origin: str | None = None):
+        if allow_origin:
+            self.send_header("Access-Control-Allow-Origin", allow_origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-AIIDE-Token")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Connection", "close")
 
     def do_OPTIONS(self):
+        if not self._validate_host():
+            self.send_error(403, "Forbidden Host")
+            return
+        ok_orig, allow_origin = self._validate_origin()
+        if not ok_orig:
+            self.send_error(403, "Forbidden Origin")
+            return
         self.send_response(204)
-        self._send_cors_headers()
+        self._send_cors_headers(allow_origin)
         self.end_headers()
 
     def do_GET(self):
+        if not self._validate_host():
+            self.send_error(403, "Forbidden Host")
+            return
+        ok_orig, allow_origin = self._validate_origin()
+        if not ok_orig:
+            self.send_error(403, "Forbidden Origin")
+            return
+        self._current_allow_origin = allow_origin
         parsed = urlparse(self.path)
         path = parsed.path
         qs = parse_qs(parsed.query)
 
         if path == "/favicon.ico":
             self.send_response(204)
-            self._send_cors_headers()
+            self._send_cors_headers(self._current_allow_origin)
             self.end_headers()
             return
 
@@ -549,10 +606,25 @@ class AIIDEHandler(BaseHTTPRequestHandler):
                 with open(safe_html, "rb") as f:
                     content = f.read()
                 ctype = "text/markdown; charset=utf-8" if safe_html.endswith(".md") else "text/html; charset=utf-8"
+                if ctype.startswith("text/html"):
+                    shim = (
+                        f'<meta name="aiide-token" content="{SESSION_CSRF_TOKEN}">'
+                        "<script>(function(){var t=document.querySelector('meta[name=\"aiide-token\"]');"
+                        "if(!t||!window.fetch)return;var orig=window.fetch;window.fetch=function(u,o){"
+                        "o=o?Object.assign({},o):{};var m=(o.method||'GET').toUpperCase();"
+                        "if(m==='POST'){var h=new Headers(o.headers||{});"
+                        "var s=typeof u==='string'?u:(u&&u.url)||'';"
+                        "if(!/^https?:\\/\\//i.test(s)||s.startsWith(location.origin)){"
+                        "h.set('X-AIIDE-Token',t.content);}o.headers=h;}return orig.call(this,u,o);};})();</script>"
+                    ).encode("utf-8")
+                    if b"</head>" in content:
+                        content = content.replace(b"</head>", shim + b"</head>", 1)
+                    else:
+                        content = shim + content
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(content)))
-                self._send_cors_headers()
+                self._send_cors_headers(getattr(self, "_current_allow_origin", None))
                 self.end_headers()
                 self.wfile.write(content)
             except Exception as e:
@@ -621,11 +693,40 @@ class AIIDEHandler(BaseHTTPRequestHandler):
         self.send_error(404, "Ruta no encontrada")
 
     def do_POST(self):
+        if not self._validate_host():
+            self._send_json({"error": "Forbidden Host"}, 403)
+            return
+        ok_orig, allow_origin = self._validate_origin()
+        if not ok_orig:
+            self._send_json({"error": "Forbidden Origin"}, 403)
+            return
+        self._current_allow_origin = allow_origin
+        if not self._validate_csrf_token():
+            self._send_json({"error": "Missing or invalid X-AIIDE-Token"}, 403)
+            return
+        # RFC 9112: reject Transfer-Encoding (chunked/ambiguous framing)
+        if self.headers.get("Transfer-Encoding") is not None:
+            self._send_json({"error": "Transfer-Encoding not supported"}, 400)
+            return
+        cl_headers = self.headers.get_all("Content-Length") or []
+        if len(cl_headers) != 1:
+            self._send_json({"error": "Invalid or missing Content-Length"}, 400)
+            return
+        try:
+            content_length = int(cl_headers[0].strip())
+        except ValueError:
+            self._send_json({"error": "Malformed Content-Length"}, 400)
+            return
+        if content_length < 0:
+            self._send_json({"error": "Negative Content-Length"}, 400)
+            return
+        if content_length > MAX_POST_BODY_BYTES:
+            self._send_json({"error": f"Payload too large (max {MAX_POST_BODY_BYTES} bytes)"}, 413)
+            return
+
         parsed = urlparse(self.path)
         path = parsed.path
-
-        content_length = int(self.headers.get("Content-Length", 0))
-        post_data = self.rfile.read(content_length)
+        post_data = self.rfile.read(content_length) if content_length > 0 else b""
 
         try:
             body = json.loads(post_data.decode("utf-8")) if post_data else {}
@@ -831,7 +932,7 @@ class AIIDEHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self._send_cors_headers()
+        self._send_cors_headers(getattr(self, "_current_allow_origin", None))
         self.end_headers()
         self.wfile.write(body)
 

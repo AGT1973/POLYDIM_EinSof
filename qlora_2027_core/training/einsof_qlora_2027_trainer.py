@@ -219,7 +219,7 @@ def train_qlora_2027(
         bnb_4bit_use_double_quant=True,
     )
 
-    tokenizer = AutoTokenizer.from_pretrained(hf_id, trust_remote_code=True, token=hf_token)
+    tokenizer = AutoTokenizer.from_pretrained(hf_id, trust_remote_code=False, token=hf_token)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "right"
@@ -231,7 +231,7 @@ def train_qlora_2027(
         quantization_config=bnb_config,
         device_map="auto",
         torch_dtype=compute_dtype,
-        trust_remote_code=True,
+        trust_remote_code=False,
         token=hf_token,
     )
     model.config.use_cache = False

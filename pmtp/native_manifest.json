@@ -1,0 +1,11 @@
+{
+  "pmtp/atelier_siphash.dll": "af5a769bc55dcb2caf1be5d9ed007b4704a06b5be281a9767b6e45028cd56d70",
+  "pmtp/atelier_siphash_v2.dll": "82aad6b7b275075424b4228e0ba77c6e599aef0bbe9278cf0e91ea23cc2d9541",
+  "polydim/native/covariant_attention.dll": "5f02ffde1addf9a7c87d7db0156d4c1ad0936ad807ac511d15edf5a48e607155",
+  "polydim/transport/helena_avx2_kernel.dll": "e995c94f422fa01f98a44cd2a131e9630bcb7982748f2441a88b143fb57a524a",
+  "prebuilt/kernel_rust.dll": "6a87a2ad3a12e7c559cbf971da4beec5b38747f6782dc9e907b4eb47c07524eb",
+  "prebuilt/libpmtp_pob.dll": "107979e3a97ac58c6b3a3674559db423da172d8b76563f695761e4c93aaba9b3",
+  "prebuilt/pmtp_kernel_cpp.dll": "be93729e6f74e4062c59804201727f802395738cc6b2aad585b964efcabd604a",
+  "prebuilt/pmtp_shm_v40.dll": "82774356dd01213cd341a7bd806870104b265b3d71b00316bc8c2ae17026518f",
+  "prebuilt/pmtp_tri_segment.dll": "226dcc309c8b57d0e3dda31537cdd35dc504b2fc27e5f29801faaab1643b371b"
+}
