@@ -27,7 +27,8 @@ echo "[3/5] ($(date -u +%H:%M:%S)) Ejecutando suite completa pytest (ABI v1, mem
 rustc -O tools/atelier_kernel/atelier_stiefel.rs -o tools/atelier_kernel/atelier_stiefel_rs
 rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.so
 rustc --crate-type cdylib -O polydim/transport/helena_avx2_kernel.rs -o polydim/transport/libhelena_avx2_kernel.so
-python -c "import hashlib, json; p='pmtp/atelier_siphash_manifest.json'; d=json.load(open(p)); d['libatelier_siphash.so']=hashlib.sha256(open('pmtp/libatelier_siphash.so','rb').read()).hexdigest(); json.dump(d, open(p,'w'), indent=2)"
+python -c "import hashlib, json; p='pmtp/atelier_siphash_manifest.json'; d=json.load(open(p)); d['libatelier_siphash.so']=hashlib.sha256(open('pmtp/libatelier_siphash.so','rb').read()).hexdigest(); json.dump(d, open(p,'w'), indent=2); nm=json.load(open('pmtp/native_manifest.json')); h=hashlib.sha256(open('polydim/transport/libhelena_avx2_kernel.so','rb').read()).hexdigest(); nm['polydim/transport/libhelena_avx2_kernel.so']=h; nm['libhelena_avx2_kernel.so']=h; json.dump(nm, open('/tmp/pmtp_audit_native_manifest.json','w'), indent=2)"
+export PMTP_NATIVE_MANIFEST_PATH=/tmp/pmtp_audit_native_manifest.json
 export PMTP_REQUIRE_NATIVE_FFI=1
 timeout 300 python -m pytest tests -v --timeout=60
 

@@ -63,11 +63,13 @@ jobs:
             if [ "${{ runner.os }}" = "Linux" ]; then
               rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.so
               rustc --crate-type cdylib -O polydim/transport/helena_avx2_kernel.rs -o polydim/transport/libhelena_avx2_kernel.so
-              python -c "import hashlib, json; p='pmtp/atelier_siphash_manifest.json'; d=json.load(open(p)); d['libatelier_siphash.so']=hashlib.sha256(open('pmtp/libatelier_siphash.so','rb').read()).hexdigest(); json.dump(d, open(p,'w'), indent=2)"
+              python -c "import hashlib, json, os; p='pmtp/atelier_siphash_manifest.json'; d=json.load(open(p)); d['libatelier_siphash.so']=hashlib.sha256(open('pmtp/libatelier_siphash.so','rb').read()).hexdigest(); json.dump(d, open(p,'w'), indent=2); nm=json.load(open('pmtp/native_manifest.json')); h=hashlib.sha256(open('polydim/transport/libhelena_avx2_kernel.so','rb').read()).hexdigest(); nm['polydim/transport/libhelena_avx2_kernel.so']=h; nm['libhelena_avx2_kernel.so']=h; out=os.path.join(os.environ['RUNNER_TEMP'],'ci_native_manifest.json'); json.dump(nm, open(out,'w'), indent=2)"
+              echo "PMTP_NATIVE_MANIFEST_PATH=${{ runner.temp }}/ci_native_manifest.json" >> "$GITHUB_ENV"
             else
               rustc --crate-type cdylib -O pmtp/atelier_siphash.rs -o pmtp/libatelier_siphash.dylib
               rustc --crate-type cdylib -O polydim/transport/helena_avx2_kernel.rs -o polydim/transport/libhelena_avx2_kernel.dylib
-              python -c "import hashlib, json; p='pmtp/atelier_siphash_manifest.json'; d=json.load(open(p)); d['libatelier_siphash.dylib']=hashlib.sha256(open('pmtp/libatelier_siphash.dylib','rb').read()).hexdigest(); json.dump(d, open(p,'w'), indent=2)"
+              python -c "import hashlib, json, os; p='pmtp/atelier_siphash_manifest.json'; d=json.load(open(p)); d['libatelier_siphash.dylib']=hashlib.sha256(open('pmtp/libatelier_siphash.dylib','rb').read()).hexdigest(); json.dump(d, open(p,'w'), indent=2); nm=json.load(open('pmtp/native_manifest.json')); h=hashlib.sha256(open('polydim/transport/libhelena_avx2_kernel.dylib','rb').read()).hexdigest(); nm['polydim/transport/libhelena_avx2_kernel.dylib']=h; nm['libhelena_avx2_kernel.dylib']=h; out=os.path.join(os.environ['RUNNER_TEMP'],'ci_native_manifest.json'); json.dump(nm, open(out,'w'), indent=2)"
+              echo "PMTP_NATIVE_MANIFEST_PATH=${{ runner.temp }}/ci_native_manifest.json" >> "$GITHUB_ENV"
             fi
             rustc -O tests/test_pmtp_hardened_all_items.rs -o test_pmtp_hardened_rust
             ./test_pmtp_hardened_rust
@@ -80,6 +82,8 @@ jobs:
           if (Get-Command rustc -ErrorAction SilentlyContinue) {
             Write-Host "Compiling Rust Helena SIMD kernel (helena_avx2_kernel.dll)..."
             rustc --crate-type cdylib -C opt-level=3 polydim/transport/helena_avx2_kernel.rs -o polydim/transport/helena_avx2_kernel.dll
+            python -c "import hashlib, json, os; nm=json.load(open('pmtp/native_manifest.json')); h=hashlib.sha256(open('polydim/transport/helena_avx2_kernel.dll','rb').read()).hexdigest(); nm['polydim/transport/helena_avx2_kernel.dll']=h; nm['helena_avx2_kernel.dll']=h; out=os.path.join(os.environ['RUNNER_TEMP'],'ci_native_manifest.json'); json.dump(nm, open(out,'w'), indent=2)"
+            "PMTP_NATIVE_MANIFEST_PATH=$env:RUNNER_TEMP\ci_native_manifest.json" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           } else {
             Write-Host "rustc not found on Windows runner; skipping optional native Helena DLL."
           }
