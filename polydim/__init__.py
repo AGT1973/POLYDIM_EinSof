@@ -7,7 +7,10 @@ from .core.manifold import StiefelManifold
 from .core.symplectic_flow import SymplecticVerletFlow, TopologicalSnapStabilizer
 from .core.memory_hippo import ModernHopfieldCAM, HippoCayleyContinuousMemory
 from .transport.helena_carrier import HelenaCarrier
-from .transport.pmtp_shm import PmtpShmBus
+try:
+    from pmtp.pmtp_shm_bus import PmtpShmBus
+except ImportError:
+    from .transport.pmtp_shm import PmtpShmBus
 from .adapters.base_adapter import BaseLatentAdapter
 from .adapters.qwen_adapter import QwenLatentAdapter
 from .adapters.stiefel_hf import StiefelAdapter
