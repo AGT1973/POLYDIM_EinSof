@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+import socket
 import sys
 import threading
 import time
@@ -29,12 +30,22 @@ from pmtp.pmtp_aladin import (
 AUTH_KEY = b"aladin-auth-test-key-32-bytes!!"[:32]
 # Puerto no utilizado en localhost para simular estado offline determinista sin depender de la red
 UNAVAILABLE_HOST = "127.0.0.1"
-UNAVAILABLE_PORT = 54321
+# Puerto bajo fuera del rango efímero OS (49152-65535) para evitar colisión/self-connect
+UNAVAILABLE_PORT = 1
 
 
 @pytest.fixture
-def offline_client() -> AladinTelepathyClient:
-    return AladinTelepathyClient(host=UNAVAILABLE_HOST, port=UNAVAILABLE_PORT, auth_key=AUTH_KEY)
+def offline_client():
+    # Socket enlazado sin listen() ni close(): garantiza que el OS no asigne este puerto
+    # como puerto efímero saliente (elimina TCP simultaneous-open en concurrencia Windows)
+    # y que ningún otro proceso pueda escuchar en él durante el test.
+    blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    blocker.bind((UNAVAILABLE_HOST, 0))
+    port = blocker.getsockname()[1]
+    try:
+        yield AladinTelepathyClient(host=UNAVAILABLE_HOST, port=port, auth_key=AUTH_KEY)
+    finally:
+        blocker.close()
 
 
 # ---------------------------------------------------------------------------
@@ -211,7 +222,7 @@ def test_aladin_concurrent_send_ptr_offline(offline_client: AladinTelepathyClien
 
     assert not errors, f"Errores en concurrencia: {errors}"
     assert len(results) == 8
-    assert all(r is False for r in results)
+    assert all(r is False for r in results), f"Resultados inesperados en modo offline: {results!r}"
 
 
 # ---------------------------------------------------------------------------
