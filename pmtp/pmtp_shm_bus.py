@@ -1041,6 +1041,10 @@ class PmtpShmBus:
         slot, gen = self.acquire_reader_lease(slab_id)
         try:
             hdr_pre = self.read_header(slab_id)
+            if hdr_pre.slab_id != slab_id:
+                raise PermissionError(
+                    f"PMTP slab_id binding violation on slab {hex(slab_id)}: header has {hex(hdr_pre.slab_id)}"
+                )
             if hdr_pre.generation != gen or hdr_pre.active_slot != slot:
                 raise RuntimeError(f"Concurrent slot/generation change detected on slab {slab_id}")
             slot_offset = HEADER_COMPACT_SIZE + (slot * payload_bytes_len)
@@ -1048,6 +1052,10 @@ class PmtpShmBus:
             meta_48 = bytes(shm.buf[:self.IMMUTABLE_META_BYTES])
             raw_payload = bytes(shm.buf[slot_offset:slot_offset + payload_bytes_len])
             hdr_post = self.read_header(slab_id)
+            if hdr_post.slab_id != slab_id:
+                raise PermissionError(
+                    f"PMTP TOCTOU slab_id mutation on slab {hex(slab_id)}: header has {hex(hdr_post.slab_id)}"
+                )
             if hdr_post.generation != gen or hdr_post.active_slot != slot:
                 raise RuntimeError(f"TOCTOU slot/generation mutation detected on slab {slab_id}")
             if verify_mac:
