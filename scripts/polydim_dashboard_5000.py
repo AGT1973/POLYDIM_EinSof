@@ -381,9 +381,10 @@ def api_eval():
     return jsonify(query_vault("EVALUACION_KAGGLE_RAFAEL", 10))
 
 if __name__ == "__main__":
+    bind_host = os.environ.get("POLYDIM_DASHBOARD_HOST", "127.0.0.1")
     print("=" * 70)
     print("  POLYDIM — Panel de Control de Silicio")
-    print("  Accesible en: http://0.0.0.0:5000")
-    print("  Desde ALADIN: http://<IP_NODE1>:5000")
+    print(f"  Accesible en: http://{bind_host}:5000")
+    print("  (Para LAN explícita: POLYDIM_DASHBOARD_HOST=0.0.0.0)")
     print("=" * 70)
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    app.run(host=bind_host, port=5000, debug=False)

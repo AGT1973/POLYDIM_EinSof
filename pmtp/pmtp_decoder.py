@@ -39,20 +39,18 @@ def polar_retraction(Z: np.ndarray) -> Tuple[np.ndarray, float]:
         raise ValueError("Fail-closed: matriz nula en polar_retraction")
     Z_s = Z_arr / max_abs
 
-    G = np.dot(Z_s.T, Z_s)
-    G = 0.5 * (G + G.T)
-    eigvals, V = np.linalg.eigh(G)
+    U_svd, svals, Vt_svd = np.linalg.svd(Z_s, full_matrices=False)
     eps64 = float(np.finfo(np.float64).eps)
-    if float(eigvals[-1]) <= 0.0 or float(eigvals[0]) <= (max(D, K) * eps64) ** 2 * float(eigvals[-1]):
+    if float(svals[0]) <= 0.0 or float(svals[-1]) <= (max(D, K) * eps64) * float(svals[0]):
         raise ValueError("Fail-closed: colapso de rango en polar_retraction")
 
-    inv_sqrt_eig = 1.0 / np.sqrt(eigvals)
-    G_inv_sqrt = np.dot(V * inv_sqrt_eig, V.T)
-    U = np.dot(Z_s, G_inv_sqrt)
+    U = np.dot(U_svd, Vt_svd)
 
     Gram_U = np.dot(U.T, U)
     diff = Gram_U - np.eye(K, dtype=np.float64)
     drift_frob = math.sqrt(max(0.0, neumaier_sum(diff ** 2)))
+    if not math.isfinite(drift_frob) or drift_frob > 1e-12:
+        raise ValueError(f"Fail-closed: defecto Stiefel excedido en polar_retraction ({drift_frob:.3e} > 1e-12)")
     return U, drift_frob
 
 

@@ -2695,8 +2695,9 @@ def main():
     )
     ap.add_argument('input', nargs='?', help='Archivo fuente .mth (o "-" para leer desde stdin)')
     ap.add_argument('-o', '--output', help='Archivo de salida (.exe, .elf, .obj, .o)')
-    ap.add_argument('-t', '--target', choices=['win64', 'elf64', 'linux', 'coff', 'elf_obj'], default='win64',
-                    help='Objetivo binario (default: win64)')
+    default_target = 'win64' if os.name == 'nt' else 'elf64'
+    ap.add_argument('-t', '--target', choices=['win64', 'elf64', 'linux', 'coff', 'elf_obj'], default=default_target,
+                    help=f'Objetivo binario (default: {default_target})')
     ap.add_argument('-c', '--compile-only', action='store_true',
                     help='Compilar solo a código objeto reubicable (.obj o .o)')
     ap.add_argument('--stdin', action='store_true',
