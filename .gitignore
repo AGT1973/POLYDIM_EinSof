@@ -38,4 +38,6 @@ Thumbs.db
 # Historico local (Regla 16)
 _HISTORICO/
 
-
+# RT-29 hygiene: compiled bytecode and local press .eml drafts
+*.pyc
+benchmarks/CORREOS_PRENSA_LISTOS/*.eml

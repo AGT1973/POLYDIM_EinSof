@@ -6,7 +6,9 @@ Author: Ariel García Traba (Independent Research / POLYDIM-EINSOF Initiative)
 
 from __future__ import annotations
 
+import math
 import os
+from typing import Optional
 
 try:
     import torch
@@ -21,24 +23,62 @@ except ImportError:
     HAS_TORCH = False
 
 class StiefelAdapter(_ModuleBase):
-    def __init__(self, W, temperature: float = 0.07):
+    def __init__(
+        self,
+        W,
+        temperature: float = 0.07,
+        verify_stiefel: bool = True,
+        stiefel_tol: float = 1e-4,
+    ):
         if not HAS_TORCH:
             raise ImportError("PyTorch is required to instantiate StiefelAdapter.")
+        if not isinstance(W, torch.Tensor) or W.ndim != 2 or W.shape[0] == 0 or W.shape[1] == 0:
+            raise ValueError("StiefelAdapter requires a non-empty 2D torch.Tensor W.")
+        if not bool(torch.isfinite(W).all().item()):
+            raise ValueError("StiefelAdapter rejected non-finite values (NaN/Inf) in W.")
+        temp_f = float(temperature)
+        if not math.isfinite(temp_f) or temp_f <= 0.0:
+            raise ValueError(f"StiefelAdapter requires finite positive temperature, got {temperature!r}.")
+        if verify_stiefel:
+            tol_f = float(stiefel_tol)
+            if not math.isfinite(tol_f) or tol_f <= 0.0:
+                raise ValueError(f"Invalid stiefel_tol: {stiefel_tol!r}")
+            w64 = W.detach().to(dtype=torch.float64)
+            if w64.shape[0] >= w64.shape[1]:
+                gram = w64.T @ w64 - torch.eye(w64.shape[1], dtype=torch.float64, device=w64.device)
+            else:
+                gram = w64 @ w64.T - torch.eye(w64.shape[0], dtype=torch.float64, device=w64.device)
+            defect = float(torch.linalg.norm(gram, ord="fro").item())
+            if not math.isfinite(defect) or defect > tol_f:
+                raise ValueError(f"Stiefel contract violated: Frobenius Gram defect {defect:.3e} > {tol_f:.3e}")
         super().__init__()
         self.register_buffer("W", W) # [d_out, d_in]
-        self.temperature = temperature
+        self.temperature = temp_f
         self.d_out = W.shape[0]
         self.d_in = W.shape[1]
 
     @classmethod
-    def from_pretrained(cls, repo_id: str = "polydim-cla/polydim-stiefel-manifold-adapters", subfolder: str = "2_qwen2_5_PMTP_v1", token: str = None):
+    def from_pretrained(
+        cls,
+        repo_id: str = "polydim-cla/polydim-stiefel-manifold-adapters",
+        subfolder: str = "2_qwen2_5_PMTP_v1",
+        token: Optional[str] = None,
+        revision: Optional[str] = None,
+        verify_stiefel: bool = True,
+        stiefel_tol: float = 1e-4,
+    ):
         """Descarga e inicializa el adaptador de Stiefel directamente desde Hugging Face."""
         filename = f"{subfolder}/adapter_weights.safetensors" if subfolder else "adapter_weights.safetensors"
-        weights_path = hf_hub_download(repo_id=repo_id, filename=filename, token=token)
+        weights_path = hf_hub_download(
+            repo_id=repo_id,
+            filename=filename,
+            token=token,
+            revision=revision,
+        )
         tensors = load_file(weights_path)
         W = tensors["W"].float()
         temp = float(tensors.get("temperature", torch.tensor(0.07)).item())
-        return cls(W, temperature=temp)
+        return cls(W, temperature=temp, verify_stiefel=verify_stiefel, stiefel_tol=stiefel_tol)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """

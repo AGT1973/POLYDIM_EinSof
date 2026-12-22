@@ -1836,6 +1836,43 @@ STIEFEL_ADMISSIBLE_OPCODES = {
 }
 
 
+import re as _re_strict
+import math as _math_strict
+
+_STRICT_INT_RE = _re_strict.compile(r"^[+-]?(?:0[xX][0-9a-fA-F]+|[0-9]+)$")
+
+
+def _strict_attr_int(attrs: Dict[str, Any], key: str, default: int = 0) -> int:
+    if key not in attrs:
+        return default
+    val = attrs[key]
+    if isinstance(val, bool) or isinstance(val, float):
+        raise ValueError(f"MTHC attribute {key} must be an integer, got {val!r}")
+    if isinstance(val, int):
+        return val
+    if isinstance(val, str):
+        s = val.strip()
+        if not _STRICT_INT_RE.match(s):
+            raise ValueError(f"MTHC attribute {key} must be a valid integer literal, got {val!r}")
+        return int(s, 0)
+    raise ValueError(f"MTHC attribute {key} has invalid integer type {type(val).__name__}: {val!r}")
+
+
+def _strict_attr_float(attrs: Dict[str, Any], key: str, default: float = 0.0) -> float:
+    if key not in attrs:
+        return default
+    val = attrs[key]
+    if isinstance(val, bool):
+        raise ValueError(f"MTHC attribute {key} must be a finite float, got bool {val!r}")
+    try:
+        out = float(val)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"MTHC attribute {key} must be a finite float, got {val!r}") from exc
+    if not _math_strict.isfinite(out):
+        raise ValueError(f"MTHC attribute {key} must be finite (no NaN/Inf), got {val!r}")
+    return out
+
+
 def validate_program_static_bounds(ast: ASTNode) -> Dict[str, Any]:
     """
     Validador estático fail-closed previo a la emisión de código máquina:
@@ -1875,11 +1912,11 @@ def validate_program_static_bounds(ast: ASTNode) -> Dict[str, Any]:
         if op not in STIEFEL_ADMISSIBLE_OPCODES:
             raise ValueError(f"StaticAdmissibilityError: opcode no admitido '{op}'")
 
-        dest = int(stmt.attrs.get('DEST', 0))
-        src_a = int(stmt.attrs.get('A', 0))
-        src_b = int(stmt.attrs.get('B', 0))
-        dim = int(stmt.attrs.get('D', 2048))
-        k_cols = int(stmt.attrs.get('K', 4 if op == 'RETRACT_STIEFEL_MAT' else 1))
+        dest = _strict_attr_int(stmt.attrs, 'DEST', 0)
+        src_a = _strict_attr_int(stmt.attrs, 'A', 0)
+        src_b = _strict_attr_int(stmt.attrs, 'B', 0)
+        dim = _strict_attr_int(stmt.attrs, 'D', 2048)
+        k_cols = _strict_attr_int(stmt.attrs, 'K', 4 if op == 'RETRACT_STIEFEL_MAT' else 1)
 
         if dim <= 0 or k_cols <= 0 or k_cols > dim:
             raise ValueError(
@@ -2091,15 +2128,15 @@ def _emit_elf64_program(
         if stmt.type == ASTNodeType.OPCODE_STMT:
             opcode_count += 1
             op = stmt.attrs.get('opcode', 'OPCODE')
-            dest = int(stmt.attrs.get('DEST', 0))
-            src_a = int(stmt.attrs.get('A', 0))
-            src_b = int(stmt.attrs.get('B', 0))
-            dim = int(stmt.attrs.get('D', 2048))
-            k_cols = int(stmt.attrs.get('K', 4 if op == 'RETRACT_STIEFEL_MAT' else 1))
-            zero_fill = bool(int(stmt.attrs.get('ZERO', 0)))
+            dest = _strict_attr_int(stmt.attrs, 'DEST', 0)
+            src_a = _strict_attr_int(stmt.attrs, 'A', 0)
+            src_b = _strict_attr_int(stmt.attrs, 'B', 0)
+            dim = _strict_attr_int(stmt.attrs, 'D', 2048)
+            k_cols = _strict_attr_int(stmt.attrs, 'K', 4 if op == 'RETRACT_STIEFEL_MAT' else 1)
+            zero_fill = bool(_strict_attr_int(stmt.attrs, 'ZERO', 0))
             sages = stmt.attrs.get('SAGES', 'NONE')
-            alpha = float(stmt.attrs.get('ALPHA', 1.0))
-            gamma = float(stmt.attrs.get('GAMMA', 0.05))
+            alpha = _strict_attr_float(stmt.attrs, 'ALPHA', 1.0)
+            gamma = _strict_attr_float(stmt.attrs, 'GAMMA', 0.05)
 
             if op == 'LOGIC_FALSUM_GATE':
                 src_a_vaddr = emitter.slab_to_vaddr(src_a)
@@ -2117,7 +2154,7 @@ def _emit_elf64_program(
                 fixups.append(emitter.emit_print_string(log))
 
             elif op in ('RETRACT_STIEFEL', 'RETRACT_STIEFEL_MAT'):
-                repeat_n = max(1, int(stmt.attrs.get('REPEAT', 1)))
+                repeat_n = max(1, _strict_attr_int(stmt.attrs, 'REPEAT', 1))
                 if stmt.attrs.get('INIT', 1 if op == 'RETRACT_STIEFEL_MAT' else 0):
                     emitter.emit_init_slab(dest_vaddr, dim, dest, k_cols=k_cols, zero_fill=zero_fill)
                 if repeat_n > 1:
@@ -2148,7 +2185,7 @@ def _emit_elf64_program(
                 fixups.append(emitter.emit_print_string(log))
 
             elif op == 'LOGIC_ORTHO_NOT':
-                retract = bool(int(stmt.attrs.get('RETRACT', 1)))
+                retract = bool(_strict_attr_int(stmt.attrs, 'RETRACT', 1))
                 if stmt.attrs.get('INIT', 0):
                     emitter.emit_init_slab(src_a_vaddr, dim, src_a, k_cols=k_cols, zero_fill=False)
                     emitter.emit_init_slab(src_b_vaddr, dim, src_b, k_cols=k_cols, zero_fill=False)
@@ -2159,7 +2196,7 @@ def _emit_elf64_program(
                 fixups.append(emitter.emit_print_string(log))
 
             elif op == 'LOGIC_MEET_PROJ':
-                retract = bool(int(stmt.attrs.get('RETRACT', 1)))
+                retract = bool(_strict_attr_int(stmt.attrs, 'RETRACT', 1))
                 if stmt.attrs.get('INIT', 0):
                     emitter.emit_init_slab(src_a_vaddr, dim, src_a, k_cols=k_cols, zero_fill=False)
                     emitter.emit_init_slab(src_b_vaddr, dim, src_b, k_cols=k_cols, zero_fill=False)
@@ -2179,7 +2216,7 @@ def _emit_elf64_program(
                 fixups.append(emitter.emit_print_string(log))
 
             elif op == 'LOGIC_SASAKI_IMPL':
-                retract = bool(int(stmt.attrs.get('RETRACT', 1)))
+                retract = bool(_strict_attr_int(stmt.attrs, 'RETRACT', 1))
                 if stmt.attrs.get('INIT', 0):
                     emitter.emit_init_slab(dest_vaddr, dim, dest, k_cols=k_cols, zero_fill=False)
                 fixups.extend(emitter.emit_logic_sasaki_impl(dest_vaddr, src_a_vaddr, src_b_vaddr, dim, k_cols=k_cols))
@@ -2189,7 +2226,7 @@ def _emit_elf64_program(
                 fixups.append(emitter.emit_print_string(log))
 
             elif op == 'LOGIC_FALSUM_GATE':
-                tau = float(stmt.attrs.get('TAU', 1e-6))
+                tau = _strict_attr_float(stmt.attrs, 'TAU', 1e-6)
                 mode_ortho = str(stmt.attrs.get('MODE', 'MIN')).upper() == 'ORTHO'
                 fixups.extend(emitter.emit_logic_falsum_gate(src_a_vaddr, src_b_vaddr, dim, k_cols=k_cols, tau=tau, mode_ortho=mode_ortho))
                 log = f"[+] Inst {opcode_count:02d} (⊥ FALSUM_GATE): Control X V_{k_cols}(R^{dim}) ({'ORTHO' if mode_ortho else 'MIN'}, tau={tau:.2e}) PASS\n"
@@ -2200,14 +2237,14 @@ def _emit_elf64_program(
                 fixups.append(emitter.emit_print_string(log))
 
             elif op in ('SYMPLECTIC_COVARIANT_UK', 'ROT_SYMPLECTIC_UK'):
-                theta = float(stmt.attrs.get('THETA', 0.05))
+                theta = _strict_attr_float(stmt.attrs, 'THETA', 0.05)
                 fixups.extend(emitter.emit_symplectic_covariant_uk(dest_vaddr, src_a_vaddr, dim, k_cols=k_cols, theta=theta))
                 fixups.extend(emitter.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True))
                 log = f"[+] Inst {opcode_count:02d} ({op}): Lema 5.1 U({dim//2}) Sp({dim}) cap O({dim}) Slab 0x{dest:X} theta={theta:.4f} | HW_ASSERT PASS\n"
                 fixups.append(emitter.emit_print_string(log))
 
             elif op in ('EXP_SE3', 'LOG_SE3', 'SYMPLECTIC_STEP'):
-                dt_theta = float(stmt.attrs.get('THETA', stmt.attrs.get('DT', 0.01)))
+                dt_theta = _strict_attr_float(stmt.attrs, 'THETA' if 'THETA' in stmt.attrs else 'DT', 0.01)
                 fixups.extend(emitter.emit_symplectic_covariant_uk(dest_vaddr, src_a_vaddr, dim, k_cols=k_cols, theta=dt_theta))
                 fixups.extend(emitter.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True))
                 log = f"[+] Inst {opcode_count:02d} ({op}): Flujo Lie/Simplectico R^{dim} Slab 0x{src_a:X} -> 0x{dest:X} dt={dt_theta:.4f} | HW_ASSERT PASS\n"
@@ -2280,15 +2317,15 @@ def _emit_win64_program(
         if stmt.type == ASTNodeType.OPCODE_STMT:
             opcode_count += 1
             op = stmt.attrs.get('opcode', 'OPCODE')
-            dest = int(stmt.attrs.get('DEST', 0))
-            src_a = int(stmt.attrs.get('A', 0))
-            src_b = int(stmt.attrs.get('B', 0))
-            dim = int(stmt.attrs.get('D', 2048))
-            k_cols = int(stmt.attrs.get('K', 4 if op == 'RETRACT_STIEFEL_MAT' else 1))
-            zero_fill = bool(int(stmt.attrs.get('ZERO', 0)))
+            dest = _strict_attr_int(stmt.attrs, 'DEST', 0)
+            src_a = _strict_attr_int(stmt.attrs, 'A', 0)
+            src_b = _strict_attr_int(stmt.attrs, 'B', 0)
+            dim = _strict_attr_int(stmt.attrs, 'D', 2048)
+            k_cols = _strict_attr_int(stmt.attrs, 'K', 4 if op == 'RETRACT_STIEFEL_MAT' else 1)
+            zero_fill = bool(_strict_attr_int(stmt.attrs, 'ZERO', 0))
             sages = stmt.attrs.get('SAGES', 'NONE')
-            alpha = float(stmt.attrs.get('ALPHA', 1.0))
-            gamma = float(stmt.attrs.get('GAMMA', 0.05))
+            alpha = _strict_attr_float(stmt.attrs, 'ALPHA', 1.0)
+            gamma = _strict_attr_float(stmt.attrs, 'GAMMA', 0.05)
 
             if op == 'LOGIC_FALSUM_GATE':
                 src_a_vaddr = gen.slab_to_vaddr(src_a)
@@ -2306,7 +2343,7 @@ def _emit_win64_program(
                 gen.emit_print_string(log)
 
             elif op in ('RETRACT_STIEFEL', 'RETRACT_STIEFEL_MAT'):
-                repeat_n = max(1, int(stmt.attrs.get('REPEAT', 1)))
+                repeat_n = max(1, _strict_attr_int(stmt.attrs, 'REPEAT', 1))
                 if stmt.attrs.get('INIT', 1 if op == 'RETRACT_STIEFEL_MAT' else 0):
                     gen.emit_init_slab(dest_vaddr, dim, dest, k_cols=k_cols, zero_fill=zero_fill)
                 if repeat_n > 1:
@@ -2336,7 +2373,7 @@ def _emit_win64_program(
                 gen.emit_print_string(log)
 
             elif op == 'LOGIC_ORTHO_NOT':
-                retract = bool(int(stmt.attrs.get('RETRACT', 1)))
+                retract = bool(_strict_attr_int(stmt.attrs, 'RETRACT', 1))
                 if stmt.attrs.get('INIT', 0):
                     gen.emit_init_slab(src_a_vaddr, dim, src_a, k_cols=k_cols, zero_fill=False)
                     gen.emit_init_slab(src_b_vaddr, dim, src_b, k_cols=k_cols, zero_fill=False)
@@ -2345,7 +2382,7 @@ def _emit_win64_program(
                 gen.emit_print_string(log)
 
             elif op == 'LOGIC_MEET_PROJ':
-                retract = bool(int(stmt.attrs.get('RETRACT', 1)))
+                retract = bool(_strict_attr_int(stmt.attrs, 'RETRACT', 1))
                 if stmt.attrs.get('INIT', 0):
                     gen.emit_init_slab(src_a_vaddr, dim, src_a, k_cols=k_cols, zero_fill=False)
                     gen.emit_init_slab(src_b_vaddr, dim, src_b, k_cols=k_cols, zero_fill=False)
@@ -2362,7 +2399,7 @@ def _emit_win64_program(
                 gen.emit_print_string(log)
 
             elif op == 'LOGIC_SASAKI_IMPL':
-                retract = bool(int(stmt.attrs.get('RETRACT', 1)))
+                retract = bool(_strict_attr_int(stmt.attrs, 'RETRACT', 1))
                 if stmt.attrs.get('INIT', 0):
                     gen.emit_init_slab(dest_vaddr, dim, dest, k_cols=k_cols, zero_fill=False)
                 gen.emit_logic_sasaki_impl(dest_vaddr, src_a_vaddr, src_b_vaddr, dim, k_cols=k_cols, retract=retract)
@@ -2370,7 +2407,7 @@ def _emit_win64_program(
                 gen.emit_print_string(log)
 
             elif op == 'LOGIC_FALSUM_GATE':
-                tau = float(stmt.attrs.get('TAU', 1e-6))
+                tau = _strict_attr_float(stmt.attrs, 'TAU', 1e-6)
                 mode_ortho = str(stmt.attrs.get('MODE', 'MIN')).upper() == 'ORTHO'
                 gen.emit_logic_falsum_gate(src_a_vaddr, src_b_vaddr, dim, k_cols=k_cols, tau=tau, mode_ortho=mode_ortho)
                 log = f"[+] Inst {opcode_count:02d} (⊥ FALSUM_GATE): Control X V_{k_cols}(R^{dim}) ({'ORTHO' if mode_ortho else 'MIN'}, tau={tau:.2e}) PASS\r\n"
@@ -2381,13 +2418,13 @@ def _emit_win64_program(
                 gen.emit_print_string(log)
 
             elif op in ('SYMPLECTIC_COVARIANT_UK', 'ROT_SYMPLECTIC_UK'):
-                theta = float(stmt.attrs.get('THETA', 0.05))
+                theta = _strict_attr_float(stmt.attrs, 'THETA', 0.05)
                 gen.emit_symplectic_covariant_uk(dest_vaddr, src_a_vaddr, dim, k_cols=k_cols, theta=theta, verify_hw=True)
                 log = f"[+] Inst {opcode_count:02d} ({op}): Lema 5.1 U({dim//2}) Sp({dim}) cap O({dim}) Slab 0x{dest:X} theta={theta:.4f} | HW_ASSERT PASS\r\n"
                 gen.emit_print_string(log)
 
             elif op in ('EXP_SE3', 'LOG_SE3', 'SYMPLECTIC_STEP'):
-                dt_theta = float(stmt.attrs.get('THETA', stmt.attrs.get('DT', 0.01)))
+                dt_theta = _strict_attr_float(stmt.attrs, 'THETA' if 'THETA' in stmt.attrs else 'DT', 0.01)
                 gen.emit_symplectic_covariant_uk(dest_vaddr, src_a_vaddr, dim, k_cols=k_cols, theta=dt_theta, verify_hw=True)
                 log = f"[+] Inst {opcode_count:02d} ({op}): Flujo Lie/Simplectico R^{dim} Slab 0x{src_a:X} -> 0x{dest:X} dt={dt_theta:.4f} | HW_ASSERT PASS\r\n"
                 gen.emit_print_string(log)

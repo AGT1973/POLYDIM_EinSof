@@ -22,17 +22,35 @@ class PmtpRiemannianStiefel:
     """
 
     @staticmethod
-    def project_tangent(W: np.ndarray, G: np.ndarray) -> np.ndarray:
+    def project_tangent(
+        W: np.ndarray,
+        G: np.ndarray,
+        verify_stiefel: bool = True,
+        stiefel_tol: float = 1e-5,
+    ) -> np.ndarray:
         """
         Proyecta un gradiente o perturbación G in R^(D x r) sobre el espacio tangente
         T_W St(D, r) = { Delta in R^(D x r) : W^T Delta + Delta^T W = 0 }.
         Formula: Delta = G - W * sym(W^T G) con sym(A) = 0.5 * (A + A^T).
         """
-        if W.shape != G.shape:
-            raise ValueError(f"project_tangent dimension mismatch: W={W.shape}, G={G.shape}")
-        WtG = np.dot(W.T, G)
+        W_arr = np.asarray(W, dtype=np.float64)
+        G_arr = np.asarray(G, dtype=np.float64)
+        if W_arr.ndim != 2 or W_arr.shape[0] == 0 or W_arr.shape[1] == 0:
+            raise ValueError(f"project_tangent requires non-empty 2D W, got shape={W_arr.shape}")
+        if W_arr.shape != G_arr.shape:
+            raise ValueError(f"project_tangent dimension mismatch: W={W_arr.shape}, G={G_arr.shape}")
+        if not np.all(np.isfinite(W_arr)) or not np.all(np.isfinite(G_arr)):
+            raise ValueError("Non-finite input (NaN/Inf) in project_tangent")
+        if verify_stiefel:
+            r = W_arr.shape[1]
+            if W_arr.shape[0] < r:
+                raise ValueError(f"project_tangent requires D >= r for St(D, r), got {W_arr.shape}")
+            gram_err = float(np.linalg.norm(W_arr.T @ W_arr - np.eye(r, dtype=np.float64), ord="fro"))
+            if not math.isfinite(gram_err) or gram_err > stiefel_tol:
+                raise ValueError(f"project_tangent base W not on Stiefel manifold: ||W^T W - I||_F={gram_err:.3e} > {stiefel_tol:.3e}")
+        WtG = np.dot(W_arr.T, G_arr)
         sym_WtG = 0.5 * (WtG + WtG.T)
-        return G - np.dot(W, sym_WtG)
+        return G_arr - np.dot(W_arr, sym_WtG)
 
     @classmethod
     def cayley_woodbury_retraction(
@@ -366,17 +384,17 @@ class PmtpRiemannianStiefel:
             X2 = X + 0.5 * h * k1
             if project_stages:
                 X2 = cls._polar_retract_order4_exact(X2, iters=2)
-            k2 = cls.project_tangent(X2, np.asarray(vector_field_fn(t + 0.5 * h, X2), dtype=np.float64))
+            k2 = cls.project_tangent(X2, np.asarray(vector_field_fn(t + 0.5 * h, X2), dtype=np.float64), verify_stiefel=project_stages)
 
             X3 = X + 0.5 * h * k2
             if project_stages:
                 X3 = cls._polar_retract_order4_exact(X3, iters=2)
-            k3 = cls.project_tangent(X3, np.asarray(vector_field_fn(t + 0.5 * h, X3), dtype=np.float64))
+            k3 = cls.project_tangent(X3, np.asarray(vector_field_fn(t + 0.5 * h, X3), dtype=np.float64), verify_stiefel=project_stages)
 
             X4 = X + h * k3
             if project_stages:
                 X4 = cls._polar_retract_order4_exact(X4, iters=2)
-            k4 = cls.project_tangent(X4, np.asarray(vector_field_fn(t + h, X4), dtype=np.float64))
+            k4 = cls.project_tangent(X4, np.asarray(vector_field_fn(t + h, X4), dtype=np.float64), verify_stiefel=project_stages)
 
             incr = (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
             X = cls._polar_retract_order4_exact(X + incr, iters=4)
