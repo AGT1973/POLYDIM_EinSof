@@ -114,6 +114,14 @@ class PmtpChannel:
                 raise ValueError("norma latente no finita o fuera de rango FP64")
             unit = scaled / norm_scaled
             desc = self.bus.publish_tensor(unit)
+            get_conn = getattr(self.bus, "get_connection_descriptor", None)
+            if callable(get_conn):
+                try:
+                    conn_desc = get_conn(desc)
+                    if isinstance(conn_desc, str) and conn_desc.startswith("PMTP://"):
+                        desc = conn_desc
+                except Exception:
+                    pass
             nonce = secrets.token_hex(16)
             meta_mac = self._compute_meta_mac(str(desc), int(vec.size), nrm, text=text, nonce=nonce)
             msg["pmtp"] = {"slab": desc, "dim": int(vec.size), "norm": nrm, "nonce": nonce, "mac": meta_mac}

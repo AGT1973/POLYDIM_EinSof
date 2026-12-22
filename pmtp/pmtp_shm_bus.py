@@ -386,6 +386,7 @@ class PmtpShmBus:
         self._next_slab_seq: int = 1
         self._local_lock = threading.RLock()
         self._slab_locks: Dict[int, threading.RLock] = {}
+        self._seen_generations: Dict[Tuple[str, int], int] = {}
 
         if auth_key is not None:
             key_raw = bytes(auth_key)
@@ -837,6 +838,8 @@ class PmtpShmBus:
             payload_bytes=zero_payload,
         )
         shm.buf[:HEADER_COMPACT_SIZE] = header_bytes
+        with self._local_lock:
+            self._seen_generations[(str(name), int(slab_id))] = 1
         return shm
 
     def read_header(self, slab_id: int) -> PmtpCompactHeader:
@@ -888,6 +891,10 @@ class PmtpShmBus:
                     target_view[:] = data[:]
                     payload_raw = bytes(shm.buf[slot_offset:slot_offset + info["payload_bytes"]])
 
+                    if hdr.generation >= 0xFFFFFFFF:
+                        raise OverflowError(
+                            f"PMTP uint32 generation exhausted on slab {slab_id}; release and reallocate"
+                        )
                     new_gen = hdr.generation + 1
                     ret0 = (target_slot != 0)
                     ret1 = (target_slot != 1)
@@ -1067,6 +1074,16 @@ class PmtpShmBus:
                         f"PMTP MAC authentication failure on slab {hex(hdr_post.slab_id)} slot {slot}: "
                         "posible inyección o corrupción TOCTOU."
                     )
+            shm_key = (str(info.get("name", "")), int(slab_id))
+            with self._local_lock:
+                prev_gen = self._seen_generations.get(shm_key, 0)
+                if gen < prev_gen:
+                    raise PermissionError(
+                        f"PMTP generation rollback detected on slab {hex(slab_id)}: "
+                        f"got {gen} < seen {prev_gen}"
+                    )
+                if gen > prev_gen:
+                    self._seen_generations[shm_key] = gen
             arr = np.frombuffer(raw_payload, dtype=info["dtype"]).copy()
             return arr, gen
         finally:
