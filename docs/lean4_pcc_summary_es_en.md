@@ -96,3 +96,15 @@ Exact rational expansion for $G = W_n^\top W_n = I + E$:
 - **CI run (`70d7489`, 7/7 `success`):** <https://github.com/AGT1973/POLYDIM_EinSof/actions/runs/50864814325>
 - **Related Discussion (`#7`):** <https://github.com/AGT1973/POLYDIM_EinSof/discussions/7>
 - **Author:** Ariel H. García Traba — *Independent Research / POLYDIM-EinsofOS Research Initiative*
+
+---
+
+## 7. Ecosystem Watchlist (Lean 4 Zulip & ALADIN, Dec 2026)
+
+Passive technical monitoring references from `LEAN4_ZULIP` / `ALADIN_SOTA_MULTIPOLLAR` (all external interactions on `leanprover.zulipchat.com` and `github.com/leanprover*` remain strictly **translation-only** per `active_vault.LEAN_ZULIP_GITHUB_TRANSLATION_ONLY_POLICY`):
+
+- **`lean-hardware-float`** (`https://github.com/kim-em/lean-hardware-float`, Kim Morrison, `#Project announcements`, Dec 2026): Lean 4 specification of IEEE-754 floating-point semantics as executed by x86-64 (SSE, FMA3, x87) and AArch64. Directly complementary to auditing `neumaier_sum_norm_fp64` and Q1 above.
+- **`#mathlib4 > RFC: refactor manifolds`** (Yury G. Kudryashov, draft PR `#47649`, Dec 2026): API-drift watch item before formalizing `St(k, D)` / `Gr(k, D)` directly on Mathlib manifolds.
+- **`#general > Discussion: SciLean revived`** (Tomas Skrivan, Dec 2026): tracked for potential future differentiable PDE / manifold verification synergy.
+- **`#general > PaperLib`** (Google formalized textbook math/CS modules, Dec 2026): reference for background textbook formalization reuse.
+- **New Python modules implemented in this repo (`2026-12-22`):** [`pmtp/pmtp_sota_20261222.py`](../pmtp/pmtp_sota_20261222.py) (`StrideKVCacheController`, `StiefelHuperMetricBounds`, `RetractionFreeStiefelLoRA`) and [`tests/test_aladin_zulip_sota_20261222.py`](../tests/test_aladin_zulip_sota_20261222.py).
