@@ -7,6 +7,7 @@ import gc
 # ============================================================================
 
 import os
+import stat
 import sys
 import mmap
 import secrets
@@ -418,10 +419,26 @@ class PmtpShmBus:
         """Abre/crea el archivo lock dedicado (1 byte) para exclusión mutua cross-process."""
         uid_tag = f"_{os.getuid()}" if hasattr(os, "getuid") else ""
         lock_dir = os.path.join(tempfile.gettempdir(), f"pmtp_shm_locks{uid_tag}")
-        os.makedirs(lock_dir, exist_ok=True)
+        os.makedirs(lock_dir, mode=0o700, exist_ok=True)
+        if os.name != "nt":
+            st_dir = os.lstat(lock_dir)
+            if stat.S_ISLNK(st_dir.st_mode) or not stat.S_ISDIR(st_dir.st_mode):
+                raise PermissionError(f"PMTP lock_dir inseguro (symlink/no-dir): {lock_dir}")
+            if hasattr(os, "getuid") and st_dir.st_uid != os.getuid():
+                raise PermissionError(f"PMTP lock_dir owner mismatch: {lock_dir}")
+            if (st_dir.st_mode & 0o077) != 0:
+                os.chmod(lock_dir, 0o700)
         safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in shm_name)[:120]
         lock_path = os.path.join(lock_dir, f"{safe_name}.lock")
-        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        open_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(lock_path, open_flags, 0o600)
+        if os.name != "nt":
+            st_f = os.fstat(fd)
+            if not stat.S_ISREG(st_f.st_mode) or (hasattr(os, "getuid") and st_f.st_uid != os.getuid()):
+                os.close(fd)
+                raise PermissionError(f"PMTP lock file inseguro/owner mismatch: {lock_path}")
+            if (st_f.st_mode & 0o077) != 0:
+                os.fchmod(fd, 0o600)
         try:
             if os.fstat(fd).st_size == 0:
                 os.write(fd, b"\x00")
@@ -1241,9 +1258,30 @@ class PmtpShmBus:
             self._next_slab_seq += 1
         sid = chosen_sid
         if sid in self.slabs and self.slabs[sid]["num_elements"] == arr.size and not self.slabs[sid].get("released", False):
-            self.publish_snapshot_atomic(sid, arr)
+            ok = self.publish_snapshot_atomic(sid, arr)
+            if not ok:
+                raise RuntimeError(f"publish_snapshot_atomic rechazado/stale para slab {sid}")
         else:
             if sid in self.slabs:
+                with self._slab_guard(sid):
+                    cur_info = self.slabs.get(sid)
+                    if cur_info is not None:
+                        try:
+                            cur_hdr = self.read_header(sid)
+                            r0 = cur_hdr.state_and_readers & 0xFFFFFFFF
+                            r1 = (cur_hdr.state_and_readers >> 32) & 0x1FFFFFFF
+                        except Exception:
+                            cur_hdr, r0, r1 = None, 0, 0
+                        if (r0 > 0 or r1 > 0) and not cur_info.get("released", False):
+                            raise RuntimeError(
+                                f"Reemplazo de slab {sid} rechazado: lectores activos (r0={r0}, r1={r1})"
+                            )
+                        if cur_hdr is not None and not cur_info.get("is_attached", False):
+                            try:
+                                destroy_sr = cur_hdr.state_and_readers | (1 << 63)
+                                cur_info["shm"].buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
+                            except Exception:
+                                pass
                 old_info = self.slabs.pop(sid)
                 old_shm = old_info["shm"]
                 if not old_info.get("is_attached", False):
@@ -1256,7 +1294,9 @@ class PmtpShmBus:
                     pass
                 self._close_lock_fd(old_info, unlink_lock=(not old_info.get("is_attached", False)))
             self.allocate_tensor_slab(sid, arr.size, dtype=np.float64, scale=1.0)
-            self.publish_snapshot_atomic(sid, arr)
+            ok = self.publish_snapshot_atomic(sid, arr)
+            if not ok:
+                raise RuntimeError(f"publish_snapshot_atomic falló tras realocar slab {sid}")
         self.slabs[sid]["released"] = False
         self.slabs[sid]["published_at_ns"] = time.time_ns()
         hdr = self.read_header(sid)

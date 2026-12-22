@@ -39,16 +39,35 @@ def polar_retract_order4_fp64(X: np.ndarray, max_iter: int = 12, tol: float = 1e
     k = A.shape[1]
     I_k = np.eye(k, dtype=np.float64)
 
+    converged = False
+    err = float("inf")
     for _ in range(max_iter):
         G = Y.T @ Y
         err = float(np.linalg.norm(G - I_k, ord="fro"))
+        if not math.isfinite(err):
+            raise ValueError("Non-finite Gram defect in polar_retract_order4_fp64")
         if err <= tol:
+            converged = True
             break
         # Order-4 Halley step: Y_{n+1} = Y_n (3 I + G)(I + 3 G)^{-1}
         lhs = I_k + 3.0 * G
         rhs = 3.0 * I_k + G
-        step = np.linalg.solve(lhs, rhs)
+        try:
+            step = np.linalg.solve(lhs, rhs)
+        except np.linalg.LinAlgError as exc:
+            raise ValueError(f"Singular Halley system in polar_retract_order4_fp64: {exc}") from exc
         Y = Y @ step
+        if not np.all(np.isfinite(Y)):
+            raise ValueError("Non-finite iterate produced in polar_retract_order4_fp64")
+
+    if not converged:
+        err = stiefel_defect_fro(Y)
+    admit_tol = max(tol, min(1e-12, 16.0 * math.sqrt(k) * float(np.finfo(np.float64).eps)))
+    if not math.isfinite(err) or err > admit_tol:
+        raise ValueError(
+            f"polar_retract_order4_fp64 failed to converge onto St({k}, {A.shape[0]}): "
+            f"defect={err:.3e} > admit_tol={admit_tol:.3e} (ill-conditioned or rank-deficient input)"
+        )
     return Y
 
 
