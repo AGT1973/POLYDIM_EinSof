@@ -374,6 +374,7 @@ class PmtpShmBus:
         backend: str = "auto",
         lease_ttl_seconds: float = 30.0,
         mac_mode: str = "siphash24",
+        require_auth_key: bool = False,
     ):
         self.prefix = prefix
         self.max_slabs = max_slabs
@@ -394,9 +395,13 @@ class PmtpShmBus:
             env_secret = os.environ.get("PMTP_SHM_KEY")
             if env_secret:
                 key_raw = env_secret.encode("utf-8")
+            elif require_auth_key:
+                raise ValueError("PMTP_SHM_KEY or explicit auth_key is required when require_auth_key=True")
             else:
                 key_raw = os.urandom(32)
-                logger.debug("PMTP_SHM_KEY no definida; usando clave efímera intra-proceso")
+                logger.warning(
+                    "PMTP_SHM_KEY no definida; usando clave efímera CSPRNG intra-proceso (incompatible con lectores multi-proceso)."
+                )
         self._auth_key: bytes = derive_pmtp_key16(key_raw)
         self._auth_key_32: bytes = hashlib.blake2s(b"PMTP_BLAKE2S_32:" + key_raw, digest_size=32).digest()
         if mac_mode not in ("siphash24", "blake2s64"):

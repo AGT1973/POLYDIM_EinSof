@@ -24,6 +24,7 @@ import socket
 import stat
 import struct
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Optional, Tuple
@@ -35,7 +36,7 @@ try:
 except ImportError:
     psycopg = None  # type: ignore
 
-PMTP_BIND_HOST = os.environ.get("ALADIN_PMTP_BIND", "0.0.0.0")
+PMTP_BIND_HOST = os.environ.get("ALADIN_PMTP_BIND", "127.0.0.1")
 PMTP_PORT = int(os.environ.get("ALADIN_PMTP_PORT", "9999"))
 MAGIC = 0x504D5450
 SUPPORTED_VERSION = 1
@@ -55,10 +56,14 @@ STATUS_ERR_BAD_HEADER = 3
 STATUS_ERR_BAD_SLAB_ID = 4
 STATUS_ERR_NON_FINITE = 5
 STATUS_ERR_SHM_IO = 6
+STATUS_ERR_BAD_NORM = 7
 
 MAX_PAYLOAD_BYTES = int(os.environ.get("ALADIN_PMTP_MAX_BYTES", str(64 * 1024 * 1024)))  # 64 MiB
 MAX_FRAME_DEADLINE_S = float(os.environ.get("ALADIN_PMTP_DEADLINE_S", "5.0"))
 MAX_RETAINED_SLABS = int(os.environ.get("ALADIN_PMTP_MAX_SLABS", "64"))
+MAX_NORM_ERR = float(os.environ.get("ALADIN_PMTP_MAX_NORM_ERR", "1e-6"))
+MAX_CONCURRENT_CLIENTS = max(1, int(os.environ.get("ALADIN_PMTP_MAX_CLIENTS", "16")))
+ALLOW_OVERWRITE = os.environ.get("ALADIN_PMTP_ALLOW_OVERWRITE", "0").strip().lower() in ("1", "true", "yes")
 SHM_DIR = os.environ.get("ALADIN_PMTP_SHM_DIR", "/dev/shm")
 NODE_NAME = os.environ.get("ALADIN_NODE_NAME", "Aladin")
 DB_CONFIG = os.environ.get("ALADIN_DB_DSN", "dbname=polydim_vec_db user=postgres host=127.0.0.1 port=5432")
@@ -222,6 +227,8 @@ def handle_client_connection(
     frame_deadline_s: float = MAX_FRAME_DEADLINE_S,
     max_retained_slabs: int = MAX_RETAINED_SLABS,
     enable_db_log: bool = True,
+    max_norm_err: float = MAX_NORM_ERR,
+    allow_overwrite: bool = ALLOW_OVERWRITE,
 ) -> int:
     """Handles a single TCP connection fail-closed. Never raises into the accept loop."""
     t0 = time.perf_counter()
@@ -255,6 +262,13 @@ def handle_client_connection(
             _send_ack(conn, STATUS_ERR_NON_FINITE, float("inf"), (time.perf_counter() - t0) * 1000.0)
             return STATUS_ERR_NON_FINITE
         norm_err = abs(norm - 1.0)
+        if norm_err > max_norm_err:
+            _send_ack(conn, STATUS_ERR_BAD_NORM, norm_err, (time.perf_counter() - t0) * 1000.0)
+            return STATUS_ERR_BAD_NORM
+
+        if not allow_overwrite and os.path.lexists(os.path.join(shm_dir, f"aladin_slab_{slab_id}")):
+            _send_ack(conn, STATUS_ERR_SHM_IO, norm_err, (time.perf_counter() - t0) * 1000.0)
+            return STATUS_ERR_SHM_IO
 
         try:
             shm_path = _atomic_write_shm_slab(
@@ -319,14 +333,24 @@ def start_aladin_listener(bind_host: str = PMTP_BIND_HOST, port: int = PMTP_PORT
 
     print("========================================================", flush=True)
     print(f" [*] NODO PMTP HARDENED ACTIVO: [{NODE_NAME}] (Debian 13 Headless)", flush=True)
-    print(f" [*] Escuchando en {bind_host}:{port} (max_bytes={MAX_PAYLOAD_BYTES}, max_slabs={MAX_RETAINED_SLABS})...", flush=True)
+    print(f" [*] Escuchando en {bind_host}:{port} (max_bytes={MAX_PAYLOAD_BYTES}, max_slabs={MAX_RETAINED_SLABS}, max_norm_err={MAX_NORM_ERR:.1e}, max_clients={MAX_CONCURRENT_CLIENTS})...", flush=True)
+    if bind_host not in ("127.0.0.1", "::1", "localhost"):
+        print(f" [!] WARNING: ALADIN_PMTP_BIND={bind_host} expone el puerto TCP fuera de loopback sin HMAC de capa transporte; usar firewall LAN / WireGuard / SSH tunnel.", flush=True)
     print("========================================================", flush=True)
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind((bind_host, port))
-    sock.listen(16)
+    sock.listen(MAX_CONCURRENT_CLIENTS)
     sock.settimeout(1.0)
+
+    conn_sem = threading.BoundedSemaphore(MAX_CONCURRENT_CLIENTS)
+
+    def _serve(client_sock: socket.socket) -> None:
+        try:
+            handle_client_connection(client_sock)
+        finally:
+            conn_sem.release()
 
     try:
         while running:
@@ -339,7 +363,17 @@ def start_aladin_listener(bind_host: str = PMTP_BIND_HOST, port: int = PMTP_PORT
                     continue
                 time.sleep(0.05)
                 continue
-            handle_client_connection(conn)
+            if not conn_sem.acquire(blocking=False):
+                try:
+                    _send_ack(conn, STATUS_ERR_SHM_IO, float("inf"), 0.0)
+                finally:
+                    try:
+                        conn.close()
+                    except OSError:
+                        pass
+                continue
+            th = threading.Thread(target=_serve, args=(conn,), name="pmtp-client", daemon=True)
+            th.start()
     finally:
         try:
             sock.close()
