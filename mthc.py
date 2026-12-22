@@ -1962,16 +1962,22 @@ def emit_lean_proof_and_verify(
     import json
     import time
 
+    def _require_nonneg_int(label: str, val: Any) -> int:
+        if not isinstance(val, int) or isinstance(val, bool) or val < 0:
+            raise ValueError(f"LeanProofSanitizationError: {label} must be non-negative int, got {val!r}")
+        return int(val)
+
     ops = static_info["op_records"]
-    num_slabs = static_info["num_slabs"]
-    bss_size = static_info.get("bss_size_bytes", BSS_SIZE)
-    slab_stride = static_info.get("slab_stride_bytes", SLAB_STRIDE_BYTES)
-    max_slabs = static_info.get("max_bss_slabs", MAX_BSS_SLABS)
+    num_slabs = _require_nonneg_int("num_slabs", static_info["num_slabs"])
+    bss_size = _require_nonneg_int("bss_size_bytes", static_info.get("bss_size_bytes", BSS_SIZE))
+    slab_stride = _require_nonneg_int("slab_stride_bytes", static_info.get("slab_stride_bytes", SLAB_STRIDE_BYTES))
+    max_slabs = _require_nonneg_int("max_bss_slabs", static_info.get("max_bss_slabs", MAX_BSS_SLABS))
     src_sha256 = hashlib.sha256(source.encode("utf-8")).hexdigest()
     lean_path = os.path.splitext(output_path)[0] + ".proof.lean"
 
     ops_lean = ", ".join(
-        f"{{ destSlot := {r['dest_slot']}, payloadBytes := {r['bytes']} }}"
+        f"{{ destSlot := {_require_nonneg_int('dest_slot', r['dest_slot'])}, "
+        f"payloadBytes := {_require_nonneg_int('bytes', r['bytes'])} }}"
         for r in ops
     )
     lean_src = f"""/-
@@ -2015,6 +2021,11 @@ theorem all_insts_memory_safe : programOps.all instSafe = true := by decide
 
 end Mathesis.PCC
 """
+    # Fail-closed guard against covert sorry/admit/axiom/native_decide (RT-07/RT-33/RT-34)
+    for forbidden in ("sorry", "admit", "axiom ", "native_decide"):
+        if forbidden in lean_src:
+            raise ValueError(f"LeanProofSanitizationError: forbidden token {forbidden!r} in generated proof")
+
     out_dir = os.path.dirname(os.path.abspath(lean_path))
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)

@@ -196,8 +196,8 @@ def test_admissibility_basis_fixed_k1_and_k8():
     gate = PmtpAdmissibilityGate(stiefel_tol=1e-12, grassmann_tol=1.0, basis_cosine_min=0.98)
     for k in (1, 8):
         R = _rand_stiefel(rng, 64, k)
-        # Small rotation theta ~ 0.10 rad => cos(theta) ~ 0.995 >= 0.98
-        theta = 0.10
+        # Small rotation theta=0.05 rad stays strictly inside global Frobenius cap sqrt(2*(1-0.98))=0.20
+        theta = 0.05
         noise = _rand_stiefel(rng, 64, k)
         noise = noise - R @ (R.T @ noise)
         noise, _ = np.linalg.qr(noise, mode="reduced")
@@ -206,6 +206,27 @@ def test_admissibility_basis_fixed_k1_and_k8():
         X = U @ Vt
         verdict = gate.evaluate(X, reference=R, mode="basis_fixed")
         assert verdict.admitted, f"k={k} falsely rejected: {verdict.reason}"
+
+
+def test_helena_unit_retract_rejects_2d_rank_gt_1():
+    from polydim.transport.helena_carrier import neumaier_unit_retract
+    rng = np.random.default_rng(3)
+    mat = rng.standard_normal((16, 4))
+    with pytest.raises(ValueError, match="Stiefel polar retraction"):
+        neumaier_unit_retract(mat)
+    # 1D and single-column vectors continue working identically
+    v = neumaier_unit_retract(rng.standard_normal((16, 1)))
+    assert abs(float(np.linalg.norm(v)) - 1.0) < 1e-14
+
+
+def test_mthc_emit_lean_rejects_non_int_injection(tmp_path):
+    from mthc import emit_lean_proof_and_verify
+    bad_info = {
+        "op_records": [{"dest_slot": "0 }; theorem fake : True := by sorry --", "bytes": 64}],
+        "num_slabs": 1,
+    }
+    with pytest.raises(ValueError, match="LeanProofSanitizationError"):
+        emit_lean_proof_and_verify(bad_info, "NOP", str(tmp_path / "x.bin"), verify_lean=False)
 
 
 # ---------------------------------------------------------------------------

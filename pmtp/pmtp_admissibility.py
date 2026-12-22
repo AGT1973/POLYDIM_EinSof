@@ -320,9 +320,9 @@ class PmtpAdmissibilityGate:
         min_col_cos = float(np.min(col_cosines))
         basis_cos = min(basis_cos_mean, min_col_cos)
         diff_frob = math.sqrt(max(0.0, diff_frob_sq))
-        # Exact tight Frobenius bound for k unit-norm columns with cos(theta_j) >= basis_cosine_min:
-        # ||X - R||_F^2 = sum_j 2*(1 - cos(theta_j)) <= 2*k*(1 - basis_cosine_min).
-        max_frob_err = math.sqrt(2.0 * k * max(0.0, 1.0 - float(self.basis_cosine_min)))
+        # Preserve strict global Frobenius cap <= 1.0 so k=201 Householder reflections
+        # (||H - I||_F = 2.0, col_cos = 1 - 2/k = 0.9900) remain fail-closed in basis_fixed mode.
+        max_frob_err = min(1.0, math.sqrt(2.0 * max(0.0, 1.0 - float(self.basis_cosine_min))))
 
         if anchor_operator is not None:
             spec_ok, _, spec_reason = self.validate_anchor_spectrum(anchor_operator, require_distinct_sv=False)

@@ -147,7 +147,13 @@ def neumaier_unit_retract(vec: np.ndarray) -> np.ndarray:
     Silicon Witness:
         `tests/test_redteam_council_20261216.py::test_helena_huge_finite_unit_retract_no_nan`.
     """
-    arr = np.ascontiguousarray(vec, dtype=np.float64).ravel()
+    raw = np.asarray(vec, dtype=np.float64)
+    if raw.ndim >= 2 and min(raw.shape) > 1:
+        raise ValueError(
+            f"neumaier_unit_retract only accepts 1D vectors on S^(D-1), got shape={raw.shape}; "
+            "use Stiefel polar retraction for rank-k matrices."
+        )
+    arr = np.ascontiguousarray(raw, dtype=np.float64).ravel()
     return _neumaier_unit_direction_fp64(arr)
 
 
