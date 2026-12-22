@@ -191,6 +191,34 @@ class HelenaCarrier:
         return raw
 
     @staticmethod
+    def _verify_or_fallback_exact(
+        u: np.ndarray,
+        reconstructed: np.ndarray,
+        slab_id: str,
+        min_cosine: float | None,
+        fallback_exact: bool,
+        mode: str,
+    ) -> str | None:
+        if min_cosine is None:
+            return None
+        if isinstance(min_cosine, bool) or not math.isfinite(float(min_cosine)) or not (0.0 < float(min_cosine) <= 1.0):
+            raise ValueError(f"Invalid min_cosine threshold: {min_cosine!r}")
+        if not bool(np.all(np.isfinite(reconstructed))):
+            if fallback_exact:
+                return HelenaCarrier.pack_exact_fp64(u, slab_id=slab_id)
+            raise ValueError(f"Helena {mode} reconstruction produced non-finite values")
+        rec_u = neumaier_unit_retract(reconstructed)
+        cos_sim = math.fsum((u * rec_u).tolist())
+        if not math.isfinite(cos_sim) or cos_sim < float(min_cosine):
+            if fallback_exact:
+                return HelenaCarrier.pack_exact_fp64(u, slab_id=slab_id)
+            raise ValueError(
+                f"Helena {mode} fidelity gate rejected adversarial/high-distortion input: "
+                f"cos_sim={cos_sim:.6f} < min_cosine={float(min_cosine):.6f}"
+            )
+        return None
+
+    @staticmethod
     def pack_1bit_spinor(vec: np.ndarray, slab_id: str = "helena_spinor") -> str:
         """
         Packs unit vector in S^(D-1) into 1-bit sign spinor (8 coords/byte).
@@ -227,7 +255,12 @@ class HelenaCarrier:
         return neumaier_unit_retract(vec)
 
     @staticmethod
-    def pack_4bit(vec: np.ndarray, slab_id: str = "helena_vec") -> str:
+    def pack_4bit(
+        vec: np.ndarray,
+        slab_id: str = "helena_vec",
+        min_cosine: float | None = None,
+        fallback_exact: bool = False,
+    ) -> str:
         """
         Packs a unit vector in S^(D-1) into 4-bit uniform quantization (~683 tokens at D=4096).
 
@@ -246,6 +279,11 @@ class HelenaCarrier:
         low, high = -3.0 * sigma, 3.0 * sigma
 
         q_vals = np.clip(np.round((u - low) / (high - low) * 15.0), 0.0, 15.0).astype(np.uint8)
+        if min_cosine is not None:
+            rec = low + (q_vals.astype(np.float64) / 15.0) * (high - low)
+            fb = HelenaCarrier._verify_or_fallback_exact(u, rec, slab_id, min_cosine, fallback_exact, "pack_4bit")
+            if fb is not None:
+                return fb
         if dim % 2 == 1:
             q_vals = np.append(q_vals, np.uint8(0))
         packed_bytes = ((q_vals[0::2] << 4) | (q_vals[1::2] & 0x0F)).tobytes()
@@ -282,7 +320,12 @@ class HelenaCarrier:
         return neumaier_unit_retract(vec)
 
     @staticmethod
-    def pack_4bit_prokv(vec: np.ndarray, slab_id: str = "helena_prokv") -> str:
+    def pack_4bit_prokv(
+        vec: np.ndarray,
+        slab_id: str = "helena_prokv",
+        min_cosine: float | None = None,
+        fallback_exact: bool = False,
+    ) -> str:
         """
         PRO-KV (Mohamed et al., arXiv:2612.19709v1): Pre-RoPE / Channel-Mean Offset Removal before 4-bit quantization.
 
@@ -304,7 +347,16 @@ class HelenaCarrier:
         low, high = -3.0 * sigma_c, 3.0 * sigma_c
         span = max(high - low, 1e-30)
 
+        if not (math.isfinite(mu) and math.isfinite(sigma_c) and sigma_c > 0.0):
+            if fallback_exact:
+                return HelenaCarrier.pack_exact_fp64(u, slab_id=slab_id)
+            raise ValueError("Non-finite or degenerate PRO-KV statistics (DC-bias collapse)")
         q_vals = np.clip(np.round((centered - low) / span * 15.0), 0.0, 15.0).astype(np.uint8)
+        if min_cosine is not None:
+            rec = (low + (q_vals.astype(np.float64) / 15.0) * (high - low)) + mu
+            fb = HelenaCarrier._verify_or_fallback_exact(u, rec, slab_id, min_cosine, fallback_exact, "pack_4bit_prokv")
+            if fb is not None:
+                return fb
         if dim % 2 == 1:
             q_vals = np.append(q_vals, np.uint8(0))
         packed_nibbles = ((q_vals[0::2] << 4) | (q_vals[1::2] & 0x0F)).tobytes()
@@ -343,7 +395,11 @@ class HelenaCarrier:
 
     @staticmethod
     def pack_4bit_scaleshift(
-        vec: np.ndarray, slab_id: str = "helena_scaleshift", block_size: int = 16
+        vec: np.ndarray,
+        slab_id: str = "helena_scaleshift",
+        block_size: int = 16,
+        min_cosine: float | None = None,
+        fallback_exact: bool = False,
     ) -> str:
         """
         ScaleShift (arXiv:2612.20134v1): Vectorized micro-block (default 16) asymmetric affine 4-bit quantization.
@@ -356,7 +412,7 @@ class HelenaCarrier:
         Silicon Witness:
             `tests/test_pmtp_aladin_sota_202612.py::test_helena_scaleshift_preserves_outliers`.
         """
-        if block_size <= 0 or block_size > 1024:
+        if isinstance(block_size, bool) or not isinstance(block_size, int) or block_size <= 0 or block_size > 1024:
             raise ValueError(f"Invalid ScaleShift block_size: {block_size}")
         u = neumaier_unit_retract(vec)
         dim = len(u)
@@ -371,12 +427,22 @@ class HelenaCarrier:
         blocks = padded.reshape(n_blocks, block_size)
         b_min = np.min(blocks, axis=1).astype(np.float32)
         b_max = np.max(blocks, axis=1).astype(np.float32)
+        if not (bool(np.all(np.isfinite(b_min))) and bool(np.all(np.isfinite(b_max)))):
+            if fallback_exact:
+                return HelenaCarrier.pack_exact_fp64(u, slab_id=slab_id)
+            raise ValueError("ScaleShift FP32 block bound overflow (extreme outlier)")
         b_span = np.maximum(b_max.astype(np.float64) - b_min.astype(np.float64), 1e-12)
         q_blocks = np.clip(
             np.round(((blocks - b_min.astype(np.float64)[:, None]) / b_span[:, None]) * 15.0),
             0.0,
             15.0,
         ).astype(np.uint8)
+        if min_cosine is not None:
+            rec_blocks = b_min.astype(np.float64)[:, None] + (q_blocks.astype(np.float64) / 15.0) * b_span[:, None]
+            rec = rec_blocks.ravel()[:dim] + mu
+            fb = HelenaCarrier._verify_or_fallback_exact(u, rec, slab_id, min_cosine, fallback_exact, "pack_4bit_scaleshift")
+            if fb is not None:
+                return fb
         q_vals = q_blocks.ravel()[:dim]
         if dim % 2 == 1:
             q_vals = np.append(q_vals, np.uint8(0))
