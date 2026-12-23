@@ -1,0 +1,35 @@
+name = "StabExtentRank"
+version = "0.1.0"
+defaultTargets = [
+  "Definitions",
+  "Lemma2_2_PauliTraceTranspose",
+  "Lemma2_13_OverlapBound",
+  "Lemma2_15_FunctionNorms",
+  "Lemma5_5_LogInversion",
+]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "0df444a360eaa60ab8c11dca51a86af692955474"
+
+[[lean_lib]]
+name = "Definitions"
+roots = [
+  "Definitions.Def_StabilizerRank",
+  "Definitions.Def_StabExtentRank_Basic",
+  "Definitions.Def_StabExtentRank_Norms",
+  "Definitions.Def_StabExtentRank_Functions",
+]
+
+[[lean_lib]]
+name = "Lemma2_2_PauliTraceTranspose"
+
+[[lean_lib]]
+name = "Lemma2_13_OverlapBound"
+
+[[lean_lib]]
+name = "Lemma2_15_FunctionNorms"
+
+[[lean_lib]]
+name = "Lemma5_5_LogInversion"
