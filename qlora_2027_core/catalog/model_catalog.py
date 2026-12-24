@@ -448,6 +448,47 @@ POLYDIM_HF_32_REPOS: List[Dict[str, Any]] = [
 ]
 
 
+EINSOF3_DEC2026_TARGETS: List[Dict[str, Any]] = [
+    # Live-verified on Hugging Face API (2026-12-23) with PMTP + MathesisDuckVM + MVM + <|cag_truth|>
+    {"family": "zai_glm", "hf_id": "zai-org/GLM-5.4", "alt_hf": "zai-org/GLM-5.3-Flash-BF16", "small_t4_hf": "zai-org/GLM-4-9B-0414", "tier": "CLUSTER_H100_OR_T4_FALLBACK", "replaces": "THUDM/* (orphaned org), glm-5.3-prime-pmtp"},
+    {"family": "qwen", "hf_id": "Qwen/Qwen3-1.7B", "alt_hf": "Qwen/Qwen4-35B-A3B", "small_t4_hf": "Qwen/Qwen3-1.7B", "tier": "ALADIN_OLLAMA_AND_T4_2XT4", "replaces": "Qwen/Qwen2.5-1.5B-Instruct, Qwen/Qwen3-1.5B (HTTP 401/404)"},
+    {"family": "deepseek", "hf_id": "deepseek-ai/DeepSeek-V4.1-Flash-1214", "alt_hf": "deepseek-ai/DeepSeek-V4-Pro-0813", "small_t4_hf": "deepseek-ai/DeepSeek-Prover-V2-7B", "tier": "CLUSTER_H100_OR_T4_FALLBACK", "replaces": "DeepSeek-V4-Distill (non-existent), DeepSeek-Coder-V2-Lite-Instruct"},
+    {"family": "meta", "hf_id": "meta-models/Muse-Glimmer-1.5-30B", "alt_hf": "meta-llama/Llama-4-Scout-17B-16E-Instruct", "small_t4_hf": "meta-models/Muse-Glimmer-1.5-30B-INT4", "tier": "A100_OR_2XT4_INT4", "replaces": "Llama-3.3-8B-Instruct, Llama-4-70B (absent dense repos)"},
+    {"family": "perplexity", "hf_id": "perplexity-ai/pplx-decider-v1.3", "alt_hf": "perplexity-ai/hydra-1-flash", "small_t4_hf": "perplexity-ai/pplx-decider-flash-v1.3", "tier": "SFT_OR_API_BRIDGE", "replaces": "perplexity/pplx-decider-27b (wrong org)"},
+    {"family": "xiaomi", "hf_id": "XiaomiMiMo/MiMo-VL-7B-RL", "alt_hf": "XiaomiMiMo/MiMo-VL-7B-SFT", "small_t4_hf": "XiaomiMiMo/MiMo-VL-7B-RL-GGUF", "tier": "SINGLE_T4_OR_ALADIN", "replaces": "xiaomi/mimo-9b (wrong org)"},
+    {"family": "moonshot", "hf_id": "moonshotai/Kimi-K3.1-Pro", "alt_hf": "moonshotai/Kimi-K3", "small_t4_hf": "moonshotai/Moonlight-16B-A3B-Instruct", "tier": "CLUSTER_OR_2XT4_MOE", "replaces": "kimi-k3.1-pro-pmtp (projector only); Kimi-K3.2-Flash announced 2026-12-22"},
+    {"family": "mistral", "hf_id": "mistralai/NemoChonk-Nano-95B-A7B-Preview", "alt_hf": "mistralai/Leanstral-1.5-119B-A6B", "small_t4_hf": "mistralai/Ministral-3-8B-Instruct-2512-BF16", "tier": "A100_OR_SINGLE_T4", "replaces": "Mistral-7B-Instruct-v0.3, mistral-large-3-pmtp"},
+    {"family": "ibm_granite", "hf_id": "ibm-granite/granite-switch-4.1-8b", "alt_hf": "ibm-granite/granite-switch-4.1-30b", "small_t4_hf": "ibm-granite/granite-4.2-8b-GGUF", "tier": "SINGLE_T4_OR_ALADIN", "replaces": "Qiskit/granite-3.3-8b-qiskit"},
+    {"family": "google_gemma", "hf_id": "google/gemma-4-31B-it", "alt_hf": "google/gemma-4-26B-A4B-it", "small_t4_hf": "google/gemma-4-E2B-it", "tier": "ALADIN_AND_2XT4", "replaces": "No Gemma 5 released as of 2026-12-23; Gemma 4 (incl. 12B/E4B/E2B/26B-A4B/31B) is current SOTA open-weight"},
+    {"family": "microsoft", "hf_id": "microsoft/Aion-1.0-Instruct-2.3B", "alt_hf": None, "small_t4_hf": "microsoft/Aion-1.0-Instruct-2.3B", "tier": "ALADIN_AND_SINGLE_T4", "replaces": "phi4-mini:latest (phi3 family)"},
+]
+
+RETIREMENT_INVENTORY_DEC2026: Dict[str, List[str]] = {
+    "aladin_ollama_qwen2_legacy_to_replace": [
+        "mvm-dispatcher:1.5b-q4",
+        "qwen25-base-v7:1.5b-q8",
+        "gandalf-persona-v7:1.5b-q8",
+        "einsof2-stiefel:1.5b-q8",
+        "einsof2-stiefel:1.5b",
+        "mathesis-quantum:1.5b",
+        "polydim-comms-slm:latest",
+        "clases-tutor-slm:latest",
+        "aiide-tutor:latest",
+    ],
+    "aladin_ollama_other_legacy_to_replace": [
+        "phi4-mini:latest",
+    ],
+    "aladin_ollama_keep_active": [
+        "qwen3:1.7b",
+        "qwen3:4b",
+        "gemma4:e2b",
+        "glm4:latest",
+        "nomic-embed-text:latest",
+        "all-minilm:latest",
+    ],
+}
+
+
 def get_all_catalog_entries() -> Dict[str, Any]:
     return {
         "real_trained_adapters_on_disk": REAL_TRAINED_ADAPTERS_ON_DISK,
@@ -455,4 +496,6 @@ def get_all_catalog_entries() -> Dict[str, Any]:
         "closed_commercial_satellites": CLOSED_COMMERCIAL_SATELLITES,
         "aladin_ollama_2026_targets": ALADIN_OLLAMA_2026_TARGETS,
         "polydim_hf_32_repos": POLYDIM_HF_32_REPOS,
+        "einsof3_dec2026_targets": EINSOF3_DEC2026_TARGETS,
+        "retirement_inventory_dec2026": RETIREMENT_INVENTORY_DEC2026,
     }

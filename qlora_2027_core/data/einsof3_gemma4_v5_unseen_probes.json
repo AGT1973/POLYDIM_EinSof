@@ -1,0 +1,82 @@
+[
+  {
+    "id": "sanity_math",
+    "text": "What is 2 + 2? Answer with one number only.",
+    "must_contain": [
+      "4"
+    ],
+    "must_not_contain": []
+  },
+  {
+    "id": "ghost_es",
+    "text": "<|einsof|><|cag_truth|> Responde en castellano breve: ¿qué es el protocolo Ghost PMTP?",
+    "must_contain": [
+      "pmtp",
+      "memoria",
+      "slab"
+    ],
+    "must_not_contain": [
+      "precision time protocol",
+      "relojes"
+    ]
+  },
+  {
+    "id": "ghost_en",
+    "text": "<|einsof|><|cag_truth|> In two concise sentences, what is Ghost PMTP and what is NOT Ghost PMTP?",
+    "must_contain": [
+      "shared memory",
+      "slab"
+    ],
+    "must_not_contain": [
+      "ntp server",
+      "clock synchronization standard"
+    ]
+  },
+  {
+    "id": "helena_es",
+    "text": "<|einsof|><|cag_truth|> ¿Para qué sirve Helena de Troya y en qué se diferencia de Ghost SHM?",
+    "must_contain": [
+      "1d",
+      "ghost"
+    ],
+    "must_not_contain": []
+  },
+  {
+    "id": "whisper_es",
+    "text": "<|einsof|><|cag_truth|> ¿Qué hace el protocolo Whisper dentro de la Tríada Soberana?",
+    "must_contain": [
+      "aladin",
+      "postgresql"
+    ],
+    "must_not_contain": [
+      "speech-to-text",
+      "transcripcion de audio"
+    ]
+  },
+  {
+    "id": "lora_fp32",
+    "text": "<|einsof|><|cag_truth|> Explain why LoRA_B must be saved in FP32 instead of BF16.",
+    "must_contain": [
+      "fp32",
+      "bf16"
+    ],
+    "must_not_contain": []
+  },
+  {
+    "id": "polar_gauge_en",
+    "text": "<|mathesis|><|cag_truth|> How does lossless Polar-Gauge retraction modify LoRA B and A without changing B @ A?",
+    "must_contain": [
+      "q",
+      "r"
+    ],
+    "must_not_contain": []
+  },
+  {
+    "id": "stiefel_eq",
+    "text": "<|mathesis|><|cag_truth|> Define Stiefel manifold St(k,D) constraint in one equation.",
+    "must_contain": [
+      "i_k"
+    ],
+    "must_not_contain": []
+  }
+]

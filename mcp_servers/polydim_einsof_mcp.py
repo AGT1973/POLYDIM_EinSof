@@ -51,7 +51,7 @@ except Exception:
     PmtpStiefelAdapter = None
     _HAS_QDWH = False
 
-DEFAULT_MODEL = os.environ.get("EINSOF_DEFAULT_MODEL", "einsof2-deepseek-v4-stiefel:latest")
+DEFAULT_MODEL = os.environ.get("EINSOF_DEFAULT_MODEL", "qwen3:1.7b")
 CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions"
 MAX_DIM_D = 16384
 
@@ -266,7 +266,7 @@ def _pick_best_model(requested: str, available: list[str]) -> str:
         return requested
     if requested in available:
         return requested
-    for pref in ("einsof2", "mathesis-quantum", "polydim", "deepseek-r1", "qwen", "gemma"):
+    for pref in ("einsof3", "qwen3:1.7b", "qwen3:4b", "gemma4:e2b", "polydim", "qwen3", "gemma4", "einsof2"):
         for m in available:
             if pref in m.lower():
                 return m

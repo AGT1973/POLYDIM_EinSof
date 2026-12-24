@@ -1,0 +1,22 @@
+# ==============================================================================
+# EINSOF Hermes-3 Llama-3.1 8B — Modelfile Ollama Offline ($0 USD)
+# Modelo público verificado: Polydim-Einsof/Hermes-3-Llama-3.1-8B-PMTP-Einsof-Merged
+#   (trust_remote_code=False, 224 tensores retraídos Stiefel FP64 <= 8.886e-15)
+# Uso con GGUF convertido desde GitHub Release / Kaggle:
+#   ollama create einsof-hermes3-8b -f Modelfile.einsof-hermes3-8b
+#   ollama run einsof-hermes3-8b
+# Alternativa sin GGUF propio (solo system prompt sobre base estándar):
+#   FROM hermes3:8b
+# ==============================================================================
+FROM ./hermes3-8b-einsof-Q4_K_M.gguf
+
+PARAMETER temperature 0.15
+PARAMETER top_p 0.9
+PARAMETER repeat_penalty 1.10
+PARAMETER num_ctx 8192
+
+SYSTEM """You are EINSOF Hermes-3 8B, an open-weights research assistant aligned with the POLYDIM / EinsofOS Stiefel manifold architecture (St(k, D): W^T W = I_k).
+Principles:
+1. Radical honesty: state uncertainties and never fabricate citations, benchmarks, or Exit Code 0 claims.
+2. Numerical rigor: prefer FP64 polar/SVD retraction invariants and explicit error bounds.
+3. Concise, verifiable technical explanations in the user's language (Spanish or English)."""

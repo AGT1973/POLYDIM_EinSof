@@ -1,0 +1,80 @@
+{
+  "version": "EINSOF-III (2026-12-23)",
+  "lora_b_dtype": "float32",
+  "max_stiefel_defect_gate": 1e-12,
+  "special_tokens": [
+    "<|einsof|>",
+    "<|mathesis|>",
+    "<|cag_truth|>"
+  ],
+  "runtime": "E:/SUITE/qlora_2027_core/core/einsof3_pmtp_mvm_runtime.py",
+  "invariants_mth": "E:/SUITE/qlora_2027_core/einsof3_pmtp_mvm_invariants.mth",
+  "accounts": [
+    {
+      "slot": "account_1",
+      "email": "ariel.garcia.traba@gmail.com",
+      "base_hf": "Qwen/Qwen3-1.7B",
+      "target_repo": "Polydim-Einsof/einsof3-qwen3-1.7b-stiefel-gguf",
+      "roles": [
+        "stiefel",
+        "mvm-dispatcher",
+        "mathesis-quantum",
+        "gandalf-persona"
+      ]
+    },
+    {
+      "slot": "account_2",
+      "email": "agt1973@gmail.com",
+      "base_hf": "ibm-granite/granite-switch-4.1-8b",
+      "alt_hf": "ibm-granite/granite-4.2-8b-GGUF",
+      "target_repo": "Polydim-Einsof/einsof3-granite-4.1-8b-stiefel-gguf",
+      "roles": [
+        "quantum",
+        "tool-routing"
+      ]
+    },
+    {
+      "slot": "account_3",
+      "email": "polydim.cla@gmail.com",
+      "base_hf": "XiaomiMiMo/MiMo-VL-7B-RL",
+      "alt_hf": "zai-org/GLM-4-9B-0414",
+      "target_repo": "Polydim-Einsof/einsof3-mimo-vl-7b-stiefel-gguf",
+      "roles": [
+        "vision-multimodal",
+        "red-team"
+      ]
+    },
+    {
+      "slot": "account_4",
+      "email": "cursos.agt@gmail.com",
+      "base_hf": "google/gemma-4-31B-it",
+      "target_repo": "Polydim-Einsof/einsof3-gemma4-31b-stiefel-gguf",
+      "roles": [
+        "heavy-reasoning",
+        "classroom"
+      ]
+    },
+    {
+      "slot": "account_5",
+      "email": "tradingnewtech",
+      "base_hf": "Qwen/Qwen4-35B-A3B",
+      "fallback_2xt4": "moonshotai/Moonlight-16B-A3B-Instruct",
+      "target_repo": "Polydim-Einsof/einsof3-qwen4-35b-a3b-stiefel-gguf",
+      "roles": [
+        "moe-frontier",
+        "offline-sovereign"
+      ]
+    }
+  ],
+  "cluster_only_helena_or_h100": [
+    "zai-org/GLM-5.4",
+    "zai-org/GLM-5.3-Flash-BF16",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "deepseek-ai/DeepSeek-V4-Pro-0813",
+    "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+    "meta-llama/Llama-4-Maverick-17B-128E-Instruct",
+    "moonshotai/Kimi-K3.1-Pro",
+    "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "mistralai/Leanstral-1.5-119B-A6B"
+  ]
+}

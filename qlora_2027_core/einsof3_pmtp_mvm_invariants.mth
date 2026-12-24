@@ -1,0 +1,18 @@
+# POLYDIM-EINSOF III (EINSOF-3) — Unified PMTP + Mathesis + MVM Invariants (.mth)
+# Executed in real time without AOT compilation by MathesisDuckVM (Rule 17.3)
+# and portable across Kaggle, Google Colab, ALADIN, and Node 1.
+#
+# Verified Invariants:
+#   - Register 0x1000: MVM Boundary Coerced Slab in St(K=4, D=64) (FP64, fail-closed)
+#   - Register 0x2000: Symplectic Covariant Evolution + Order-4 Polar Stiefel Retraction
+#   - Strict Unnormalized Frobenius Gate: ||W^T W - I_K||_F <= 1e-12 (FP64 ~ 1e-16)
+#   - Mandatory HALT_EQUILIBRIUM execution receipt (zero 1D token serialization)
+
+SECTION_VECTOR {
+  RETRACT_STIEFEL_MAT DEST=0x1000 D=64 K=4 REPEAT=4
+  SYMPLECTIC_COVARIANT_UK DEST=0x2000 A=0x1000 D=64 K=4 THETA=0.05
+  RETRACT_STIEFEL_MAT DEST=0x2000 D=64 K=4 REPEAT=4
+  ASSERT_STIEFEL DEST=0x2000 D=64 K=4
+  NEUMAIER_REDUCE DEST=0x2000 A=0x2000 D=64 K=4
+  HALT_EQUILIBRIUM
+}

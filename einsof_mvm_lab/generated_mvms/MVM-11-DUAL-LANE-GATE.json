@@ -1,0 +1,43 @@
+{
+  "spec": {
+    "mvm_id": "MVM-11-DUAL-LANE-GATE",
+    "role": "DualLaneGroundingMVM",
+    "description": "Validates DualLaneSlabV2 invariants and closed-weight cache grounding.",
+    "domain": "pmtp_mvm_grounding",
+    "inputs": [
+      "raw_text",
+      "slab_id"
+    ],
+    "outputs": [
+      "grounding_gate",
+      "dart_scene"
+    ],
+    "dim_d": 64,
+    "rank_k": 4
+  },
+  "dual_lane_slab": {
+    "slab_id": "dlv2_1_db6d40438758624a",
+    "generation": 1,
+    "schema_ver": "pmtp_dual_lane_v2.0",
+    "manifold_id": "St(4,64)",
+    "model_fingerprint_hash": "8e24102c70df3223",
+    "c2c_kv_allowed": false,
+    "neural_dtype": "float16/bfloat16_view",
+    "exact_dtype": "float64",
+    "shape": [
+      64,
+      4
+    ],
+    "stiefel_defect_fp64": 5.09462790143219e-16,
+    "r0_alignment_err": 2.5651509712403984,
+    "sideband_sha256": "86792399d3670aa1b1036bf037add6e8e6b6cb6bb548b925a3b996aa3b592f9c",
+    "sideband_raw_bytes": 277,
+    "sideband_zlib_bytes": 209,
+    "lossless_channel": "SSH+zlib+SHA256",
+    "checksum_fp64": "db6d40438758624a"
+  },
+  "verified_fp64_defect": 5.09462790143219e-16,
+  "sideband_sha256": "86792399d3670aa1b1036bf037add6e8e6b6cb6bb548b925a3b996aa3b592f9c",
+  "created_utc": "2026-12-23T17:50:26Z",
+  "status": "VALIDATED_FAIL_CLOSED_EXIT_0"
+}
