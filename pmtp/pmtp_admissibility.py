@@ -68,6 +68,15 @@ class PmtpAdmissibilityGate:
         self.min_sv_gap = float(min_sv_gap)
         self.max_cond = float(max_cond)
 
+    @staticmethod
+    def _coerce_numeric_f64(value: np.ndarray, *, copy: bool = False) -> np.ndarray:
+        """Reject bool, object, complex, string, and structured dtypes BEFORE float64 coercion."""
+        raw = np.asarray(value)
+        if raw.dtype.kind == "b" or raw.dtype.hasobject or raw.dtype.names is not None or raw.dtype.kind not in ("f", "i", "u"):
+            raise TypeError(f"Fail-closed: non-numeric/bool/object dtype rejected ({raw.dtype!r})")
+        arr = np.asarray(raw, dtype=np.float64)
+        return arr.copy() if copy else arr
+
     def validate_anchor_spectrum(
         self,
         anchor_matrix: np.ndarray,
@@ -79,7 +88,10 @@ class PmtpAdmissibilityGate:
         polar-factor uniqueness (even for repeated singular values such as `A = I`).
         Set `require_distinct_sv=True` only when strict singular-value separation is needed.
         """
-        A = np.asarray(anchor_matrix, dtype=np.float64)
+        try:
+            A = self._coerce_numeric_f64(anchor_matrix)
+        except (TypeError, ValueError):
+            return False, {"cond": float("inf"), "min_sv": 0.0, "min_sv_gap": 0.0}, "REJECTED_GATE3_DEGENERATE_SPECTRUM(NON_NUMERIC)"
         if A.ndim != 2 or A.size == 0 or not bool(np.all(np.isfinite(A))):
             return False, {"cond": float("inf"), "min_sv": 0.0, "min_sv_gap": 0.0}, "REJECTED_GATE3_DEGENERATE_SPECTRUM(NON_FINITE)"
         s = np.linalg.svd(A, compute_uv=False)
@@ -110,7 +122,10 @@ class PmtpAdmissibilityGate:
         Silicon Witness:
             `tests/test_admissibility_gate.py`.
         """
-        U_arr = np.asarray(U, dtype=np.float64).copy()
+        try:
+            U_arr = PmtpAdmissibilityGate._coerce_numeric_f64(U, copy=True)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         if U_arr.ndim == 1:
             U_arr = U_arr[:, None]
         if U_arr.ndim != 2 or U_arr.size == 0 or not bool(np.all(np.isfinite(U_arr))):
@@ -138,8 +153,21 @@ class PmtpAdmissibilityGate:
         if mode not in ("basis_fixed", "grassmann_quotient"):
             raise ValueError(f"Modo desconocido: {mode}")
 
-        # Gate 1: Compilabilidad / integridad numérica
-        X_arr = np.asarray(X, dtype=np.float64)
+        # Gate 1: Compilabilidad / integridad numérica (rechazo estricto de bool/no-numérico antes del cast)
+        try:
+            X_arr = self._coerce_numeric_f64(X)
+        except (TypeError, ValueError):
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=False,
+                gate2_stiefel_valid=False,
+                gate3_semantic_aligned=False,
+                stiefel_defect=float("inf"),
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE1_NON_NUMERIC_DTYPE",
+            )
         if X_arr.ndim == 1:
             X_arr = X_arr[:, None]
         if (
@@ -235,7 +263,20 @@ class PmtpAdmissibilityGate:
                 reason="REJECTED_GATE3_MISSING_RECEIVER_ANCHOR",
             )
 
-        ref_arr = np.asarray(reference, dtype=np.float64)
+        try:
+            ref_arr = self._coerce_numeric_f64(reference)
+        except (TypeError, ValueError):
+            return AdmissibilityVerdict(
+                admitted=False,
+                gate1_compilable=True,
+                gate2_stiefel_valid=True,
+                gate3_semantic_aligned=False,
+                stiefel_defect=stiefel_defect,
+                grassmann_distance=float("inf"),
+                basis_cosine=0.0,
+                mode=mode,
+                reason="REJECTED_GATE3_NON_NUMERIC_REFERENCE",
+            )
         if ref_arr.ndim == 1:
             ref_arr = ref_arr[:, None]
         if ref_arr.shape != X_arr.shape:

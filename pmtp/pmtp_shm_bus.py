@@ -388,6 +388,7 @@ class PmtpShmBus:
         self._local_lock = threading.RLock()
         self._slab_locks: Dict[int, threading.RLock] = {}
         self._seen_generations: Dict[Tuple[str, int], int] = {}
+        self._slab_gen_hwm: Dict[int, int] = {}
 
         if auth_key is not None:
             key_raw = bytes(auth_key)
@@ -534,10 +535,12 @@ class PmtpShmBus:
     # ------------------------------------------------------------------
 
     def _watchdog_loop(self) -> None:
-        """Thread daemon: ejecuta _watchdog_gc() periódicamente cada ttl/4 segundos."""
+        """Thread daemon: ejecuta _watchdog_gc() solo si `PMTP_WATCHDOG_AUTO_REAP=1` (opt-in fail-safe)."""
         interval = max(0.5, self.lease_ttl_seconds / 4.0)
+        auto_reap = os.environ.get("PMTP_WATCHDOG_AUTO_REAP", "0") == "1"
         while not self._watchdog_stop.wait(interval):
-            self._watchdog_gc()
+            if auto_reap:
+                self._watchdog_gc()
 
     def _watchdog_gc(self) -> None:
         """
@@ -655,15 +658,21 @@ class PmtpShmBus:
         return "0600_PRIVATE_SESSION"
 
     @staticmethod
-    def _safe_close_shm(shm: shared_memory.SharedMemory) -> None:
+    def _safe_close_shm(shm: shared_memory.SharedMemory) -> bool:
         try:
             shm.close()
+            return True
         except BufferError:
             gc.collect()
             try:
                 shm.close()
+                return True
             except BufferError:
-                pass
+                logger.warning(
+                    "PMTP _safe_close_shm deferred for %r due to active exported memoryview(s)",
+                    getattr(shm, "name", "<unknown>"),
+                )
+                return False
 
     @staticmethod
     def _zeroize_shm(shm: shared_memory.SharedMemory) -> None:
@@ -828,6 +837,14 @@ class PmtpShmBus:
         timestamp_ns = time.time_ns()
         zero_payload = b"\x00" * payload_bytes
 
+        with self._local_lock:
+            init_gen = self._slab_gen_hwm.get(int(slab_id), 0) + 1
+            if init_gen >= 0xFFFFFFFF:
+                raise OverflowError(
+                    f"PMTP uint32 generation exhausted for slab_id {slab_id}; allocate a new slab_id"
+                )
+            self._slab_gen_hwm[int(slab_id)] = init_gen
+
         header_bytes = self._pack_header_with_mac(
             dtype_id=dtype_id,
             active_slot=0,
@@ -835,7 +852,7 @@ class PmtpShmBus:
             num_elements=num_elements,
             timestamp_ns=timestamp_ns,
             scale=scale,
-            generation=1,
+            generation=init_gen,
             retired_slot0=False,
             retired_slot1=True,
             reserved_flags=flags,
@@ -844,7 +861,7 @@ class PmtpShmBus:
         )
         shm.buf[:HEADER_COMPACT_SIZE] = header_bytes
         with self._local_lock:
-            self._seen_generations[(str(name), int(slab_id))] = 1
+            self._seen_generations[(str(name), int(slab_id))] = init_gen
         return shm
 
     def read_header(self, slab_id: int) -> PmtpCompactHeader:
@@ -869,6 +886,11 @@ class PmtpShmBus:
         Publica atómicamente un nuevo tensor autenticado en el buffer inactivo (T-MP15, T-MP20)
         bajo lock cross-process, liberando el lock antes de esperar si el slot destino tiene lectores.
         """
+        raw_data = np.asarray(data)
+        if raw_data.dtype.kind == "b" or raw_data.dtype.hasobject or raw_data.dtype.names is not None or raw_data.dtype.kind not in ("f", "i", "u"):
+            raise TypeError(f"Fail-closed: publish_snapshot_atomic rejects dtype={raw_data.dtype!r}")
+        if raw_data.dtype.kind == "f" and not bool(np.all(np.isfinite(raw_data))):
+            raise ValueError("Fail-closed: publish_snapshot_atomic rejects non-finite float values (NaN/Inf)")
         info = self.slabs[slab_id]
         shm = info["shm"]
 
@@ -920,6 +942,9 @@ class PmtpShmBus:
                         payload_bytes=payload_raw,
                     )
                     shm.buf[:HEADER_COMPACT_SIZE] = new_header_bytes
+                    with self._local_lock:
+                        if new_gen > self._slab_gen_hwm.get(int(slab_id), 0):
+                            self._slab_gen_hwm[int(slab_id)] = int(new_gen)
                     info["last_activity_at"] = time.monotonic()
                     info["last_activity_ns"] = ts_ns
                     self._metrics._record_write(info["payload_bytes"])
@@ -1265,7 +1290,12 @@ class PmtpShmBus:
 
     def publish_tensor(self, vec: np.ndarray, aux_tag: int = 0) -> str:
         """Asigna o reutiliza primero un slab released=True, luego un slot libre, y publica `vec` con MAC devolviendo SLAB_ID."""
-        arr = np.asarray(vec, dtype=np.float64).ravel()
+        raw = np.asarray(vec)
+        if raw.dtype.kind == "b" or raw.dtype.hasobject or raw.dtype.names is not None or raw.dtype.kind not in ("f", "i", "u"):
+            raise TypeError(f"Fail-closed: publish_tensor rejects non-numeric/bool/object dtype={raw.dtype!r}")
+        arr = np.asarray(raw, dtype=np.float64).ravel()
+        if arr.size == 0 or not bool(np.all(np.isfinite(arr))):
+            raise ValueError("Fail-closed: publish_tensor requires non-empty finite numeric tensor (NaN/Inf rejected)")
         max_s = max(1, self.max_slabs)
         chosen_sid = None
         # Pass 1: reutilizar cualquier slab liberado previamente antes de asignar memoria SHM nueva
@@ -1306,6 +1336,10 @@ class PmtpShmBus:
                             raise RuntimeError(
                                 f"Reemplazo de slab {sid} rechazado: lectores activos (r0={r0}, r1={r1})"
                             )
+                        if cur_hdr is not None:
+                            with self._local_lock:
+                                if int(cur_hdr.generation) > self._slab_gen_hwm.get(int(sid), 0):
+                                    self._slab_gen_hwm[int(sid)] = int(cur_hdr.generation)
                         if cur_hdr is not None and not cur_info.get("is_attached", False):
                             try:
                                 destroy_sr = cur_hdr.state_and_readers | (1 << 63)
@@ -1469,6 +1503,10 @@ class PmtpShmBus:
                 return
             if info.get("quarantined", False):
                 raise RuntimeError(f"Fail-closed: slab {hex(sid)} ya se encuentra en QUARANTINED")
+            if info.get("is_attached", False):
+                raise PermissionError(
+                    f"Fail-closed: consumidor adjunto no puede destruir/zeroizar el slab ajeno {hex(sid)}"
+                )
             if info.get("released", False):
                 return
             shm = info.get("shm")
@@ -1585,21 +1623,22 @@ class PmtpShmBus:
                     continue
                 uid_tag = f"_{uid}" if uid is not None else ""
                 lock_p = os.path.join(tempfile.gettempdir(), f"pmtp_shm_locks{uid_tag}", f"{fname}.lock")
-                # Fail-closed liveness check: if another live process holds flock, NEVER reap!
+                # Fail-closed liveness check: if lock file is missing or another live process holds flock, NEVER reap!
+                if not os.path.exists(lock_p):
+                    continue
                 lock_probe_fd = None
-                if os.path.exists(lock_p):
-                    try:
-                        import fcntl as _fcntl
-                        lock_probe_fd = os.open(lock_p, os.O_RDWR)
-                        _fcntl.flock(lock_probe_fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
-                    except BlockingIOError:
-                        if lock_probe_fd is not None:
-                            os.close(lock_probe_fd)
-                        continue
-                    except OSError:
-                        if lock_probe_fd is not None:
-                            os.close(lock_probe_fd)
-                            lock_probe_fd = None
+                try:
+                    import fcntl as _fcntl
+                    lock_probe_fd = os.open(lock_p, os.O_RDWR)
+                    _fcntl.flock(lock_probe_fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+                except BlockingIOError:
+                    if lock_probe_fd is not None:
+                        os.close(lock_probe_fd)
+                    continue
+                except OSError:
+                    if lock_probe_fd is not None:
+                        os.close(lock_probe_fd)
+                    continue
                 try:
                     shm = self._open_shm_readonly_attached(fname)
                     try:

@@ -1,8 +1,8 @@
 {
   "version": "V2026_12_25_UNIFIED_11_PIECES",
-  "timestamp": "2026-12-25T14:43:35-03:00",
+  "timestamp": "2026-12-25T19:17:04-03:00",
   "author": "Ariel H. Garcia Traba (ORCID: 0009-0001-2787-6067)",
-  "note": "Refreshed from live files covering all 11 POLYDIM architectural pieces + sota_dec2026 (A-F) + talos_tap.",
+  "note": "Refreshed from live files covering all 11 POLYDIM architectural pieces + sota_dec2026 (A-F) + talos_tap. | V-04 hardened: all 43 pmtp/*.py + atelier_siphash.rs + README/ENTRY_CONTRACT LF SHA-256 synced.",
   "pieces": {
     "1_einsof": [
       "setup_einsof.py",
@@ -56,12 +56,12 @@
   },
   "files": {
     "README.md": {
-      "sha256_lf": "70f88c2c799d890177af8609289df3f378c407f4a0de45fc81495902d7bc3037",
-      "bytes": 7508
+      "sha256_lf": "50729db48efb8d18723f03f09aa3138d712c0c6d2a310808496066e2d6574952",
+      "bytes": 8127
     },
     "ENTRY_CONTRACT.yaml": {
-      "sha256_lf": "7b00a2363a7693ea505554233b86b822641acd69fb25e26fc7995bb91fe2af0e",
-      "bytes": 2815
+      "sha256_lf": "0e55bbc94cb90ad68b7a3b1cd280e7b46855123685d6c50cbaf0d36fd3072aec",
+      "bytes": 3051
     },
     "hello_polydim.py": {
       "sha256_lf": "3d356ac24abf40ac0c3d814be7f29eb8ae6827dd62c1c3479e498d054c876229",
@@ -69,7 +69,7 @@
     },
     "audit_zero_trust_ast.py": {
       "sha256_lf": "5ba34d8261329fb8bc75484e7d3328ab5b75728df995fdb9167d51288d76ad33",
-      "bytes": 7090
+      "bytes": 6922
     },
     "mthc.py": {
       "sha256_lf": "ceb72e60c1db5fbed0511574cb9b7f1f013a8350b4bb64c012a3a45693e78bdf",
@@ -84,28 +84,28 @@
       "bytes": 650
     },
     "einsof_mvm_lab/mathesis_duck_vm.py": {
-      "sha256_lf": "f2e53df35c1c13d38b8a7f5d35ed42cc12bf1843ea0142256c383977295e2c0b",
-      "bytes": 33538
+      "sha256_lf": "be256905b2bd4566aead89cad5c0c865452a34b4e60748d2cca483e3a1a7f955",
+      "bytes": 37058
     },
     "einsof_mvm_lab/everyday_mvms.py": {
-      "sha256_lf": "e60da5243b17b28b356bb93a19755baaa499433cb08b83c0c77b38d0aca1ad4f",
-      "bytes": 46377
+      "sha256_lf": "1ba68aac2fb8f94b752f2c93115c8d390137f30a5562def0ad1d00f860dcf628",
+      "bytes": 53285
     },
     "pmtp/pmtp_shm_bus.py": {
-      "sha256_lf": "1e961a867770ce7b36016eb8f45bb3c2b519a2ed21494414f3c9bafaa21566be",
-      "bytes": 79003
+      "sha256_lf": "ff0ac37824723b40390344bfa80299bf3530ca8e0660d88515a5abd016a48f78",
+      "bytes": 81426
     },
     "pmtp/pmtp_stiefel.py": {
       "sha256_lf": "d8ad9ee569deb2d2e56069afbf9ec43d471bab46b6a46e4f849f9f9a1ea593dd",
       "bytes": 27037
     },
     "pmtp/pmtp_admissibility.py": {
-      "sha256_lf": "9c4c53d4fea742954691bc4b239f6222cabe6a99617961743f0ec711266239fb",
-      "bytes": 15565
+      "sha256_lf": "5fae1fe428037b6bd8f18f367e20603cc69cfdc5d22517590f7789c83de2f04a",
+      "bytes": 17447
     },
     "pmtp/safe_zip.py": {
-      "sha256_lf": "29452ad1f573e1dd823b6d576dcd4a896376d5aa246e6669d7fb0c267766d1f1",
-      "bytes": 14700
+      "sha256_lf": "dfd1f69f6c2e946186e9bd6087fa9cdd540d211e457a0de1d8b915324efbbda9",
+      "bytes": 18770
     },
     "pmtp/sota_dec2026/test_all_af.py": {
       "sha256_lf": "396eb8b7817289abfd727c379398144db35450b86f35ff92c8e556935d99a973",
@@ -125,7 +125,7 @@
     },
     "talos_tap/gemini_interactions_cache_bridge.py": {
       "sha256_lf": "8cbbbdb3ff71793e9842a7289fe5e11a170f5997549c258bc2ea7427fbe35863",
-      "bytes": 20129
+      "bytes": 19645
     },
     "mcp_servers/polydim_einsof_mcp.py": {
       "sha256_lf": "0d22c00019bbb1c10cb023bb1744f42813ad7e76f6e19b6f89a8ee6e8a74f222",
@@ -133,11 +133,11 @@
     },
     "mcp_servers/mathesis_mcp_server.py": {
       "sha256_lf": "8bd4cfefb1e96648b868329aa26a3847764faea96a8c39f51a4eb59215629375",
-      "bytes": 62237
+      "bytes": 60869
     },
     "mcp_servers/everyday_mvm_mcp.py": {
-      "sha256_lf": "8058063e51a02bace5540a5900c44f26d0b9a4e1345109d4d4b4896c821017ab",
-      "bytes": 42296
+      "sha256_lf": "7f373f090bbc8f9474e1f5cb1a6278c3d891339348ecb7264fb4b5d708a5a923",
+      "bytes": 42541
     },
     "tools/setup_pgvector_graphrag.py": {
       "sha256_lf": "3bf183bb72d96d41d246db64a1a1587a3a8bcf9ec64964b0d8adf392fee544f7",
@@ -153,11 +153,11 @@
     },
     "ui/atelier_co_working_studio.html": {
       "sha256_lf": "3d2cf8d590d9028be8bf19c5f920867967bef1cedd136fb3c0b83ee41ecd4cc6",
-      "bytes": 73502
+      "bytes": 71814
     },
     "ui/suite_cockpit.html": {
       "sha256_lf": "2efde723fd04f250f14ea832a59edc1c56c23972e6f873ec2e7b3ca0ba193faa",
-      "bytes": 87636
+      "bytes": 85799
     },
     "docs/feed.xml": {
       "sha256_lf": "3f699c3db84715cad452cde913273a6f60fad71e649bade621fdf824ab4fe7a2",
@@ -165,7 +165,7 @@
     },
     "docs/TESIS_DOCTORAL_TOMO_COMPLETO.md": {
       "sha256_lf": "3859d143d2cb769758fe3e31413915cfee727afaf7ddb16d045cf34d0fe5d8a4",
-      "bytes": 274039
+      "bytes": 272207
     },
     "docs/POLYDIM_EINSOFOS_ENTERPRISE_WHITEBOOK_V1550.md": {
       "sha256_lf": "c0fbddd2a75e8678c3292f6eb24ce272880016c2cc2f3cd3cce8e66405577719",
@@ -174,6 +174,162 @@
     "docs/Paper_V1550_POLYDIM.md": {
       "sha256_lf": "1f9b04c4b349fd1e22dece1ea2712f475c81e3f1338a8d70dde550fb806f94dd",
       "bytes": 94900
+    },
+    "pmtp/__init__.py": {
+      "sha256_lf": "ab6daf7ea81ba1f4171045235a99270a4f30369103783954f056df7c7a458c74",
+      "bytes": 13512
+    },
+    "pmtp/native_loader.py": {
+      "sha256_lf": "cb570104f4a77bcbc108936700cefa63e7c1bc38a3d393fd0468c30ba9435ff5",
+      "bytes": 9698
+    },
+    "pmtp/pmtp_aladin.py": {
+      "sha256_lf": "e9cbb55ae2ad37d3d0a7cd77df43f7ac0649fbc1aabcfcd067efdb7211d23fa4",
+      "bytes": 16305
+    },
+    "pmtp/pmtp_asymmetric_paging.py": {
+      "sha256_lf": "ceaa50986bc98723dc46f801fa4874b5881b637522b11f62b9b95db75104a172",
+      "bytes": 13208
+    },
+    "pmtp/pmtp_channel.py": {
+      "sha256_lf": "d83afe9097ad502abe5d2d0de66a87c9487365bca33dbd1e9dc9c404649756b0",
+      "bytes": 7894
+    },
+    "pmtp/pmtp_conformal_control.py": {
+      "sha256_lf": "e43a23ece70edbc78c7d0bdfa2254fd1fe5e4162634c34bb84a0670608270fe7",
+      "bytes": 10298
+    },
+    "pmtp/pmtp_decoder.py": {
+      "sha256_lf": "892c0328793a043b6d17f308094a42457729c58dcb47d4d25b3bd29abc2de0a3",
+      "bytes": 8601
+    },
+    "pmtp/pmtp_hardware_dispatch.py": {
+      "sha256_lf": "15ef89b98c607583fe2d8443f8bdc88cfc22b30eb69704f312e4d3493e0ca8cd",
+      "bytes": 6596
+    },
+    "pmtp/pmtp_inspector.py": {
+      "sha256_lf": "7135b6c60c60e9f7f5c8b9a00cce85b23b3087e4016b7ea304ffa8acc7bffd2f",
+      "bytes": 7733
+    },
+    "pmtp/pmtp_kv_cache_bridge.py": {
+      "sha256_lf": "e25c5a65834be6cf3e72651cb0f8f30d0fb059123e1d2b41cd38e481d0687c23",
+      "bytes": 9067
+    },
+    "pmtp/pmtp_kv_watermark_shield.py": {
+      "sha256_lf": "ae831febe684d8922eabf5a0c85c8739f6f1d8d014291f6c17016a6676e7c2c7",
+      "bytes": 12075
+    },
+    "pmtp/pmtp_latent_dynamics.py": {
+      "sha256_lf": "8b08853ed8fb6ca6b8c4ea4440fc45830a1e5d88920017532b93e7c7d7173486",
+      "bytes": 15861
+    },
+    "pmtp/pmtp_latent_moe.py": {
+      "sha256_lf": "b09238d9b7c654e175d97a1c26032d23e7c991f55a18c7fdce5e7a53b136dfb5",
+      "bytes": 5492
+    },
+    "pmtp/pmtp_metrics.py": {
+      "sha256_lf": "e4dcc5ac403d7526a6c94905fc6a2fac1073a668b3abaf8cd28683355dede8f4",
+      "bytes": 9344
+    },
+    "pmtp/pmtp_procrustes.py": {
+      "sha256_lf": "18cbd6d2c6fbcf8dd08bce8a8d1aa4fcc5b0ec54e15d4e0756802bcb3b30bb0e",
+      "bytes": 14681
+    },
+    "pmtp/pmtp_realtime_loop.py": {
+      "sha256_lf": "96835e3a2d5d9ceb057cf256455798697c7bcefa036237aaee27dae0805e2eb4",
+      "bytes": 11957
+    },
+    "pmtp/pmtp_residual_splice.py": {
+      "sha256_lf": "d5e94cb29d07d3f73c3cc7d707a3712c1a8016e7944738d1acf2aab3ff1b8cf1",
+      "bytes": 18473
+    },
+    "pmtp/pmtp_riemannian_stiefel.py": {
+      "sha256_lf": "dd6a4b8a387282672151823e9acd7690926920f31783d1e28d9bff515f7c0d2b",
+      "bytes": 19473
+    },
+    "pmtp/pmtp_security.py": {
+      "sha256_lf": "e99020fe9243bafa43fe770c85f5c71517ca1fecff146cbed9543e7e74134980",
+      "bytes": 17476
+    },
+    "pmtp/pmtp_sheaf_hodge.py": {
+      "sha256_lf": "b718f7c4dc6cb536553f0586e16994e4f45ca784c8463d8b0131dbffaeede410",
+      "bytes": 23584
+    },
+    "pmtp/pmtp_sota_20261222.py": {
+      "sha256_lf": "77789f8baddef1d782f3976e3b57783fc56adb9ded5aee90bb4d83e40341d3f2",
+      "bytes": 22097
+    },
+    "pmtp/pmtp_sota_operators.py": {
+      "sha256_lf": "adf817836efbcedb19af0667b16f3c00e4d336f2141c3a07171da9d646849a3d",
+      "bytes": 22128
+    },
+    "pmtp/pmtp_stiefel_attention.py": {
+      "sha256_lf": "156671ad56e267e826d5a9ee31b663cf427b95563ea5d694344423c64f950df4",
+      "bytes": 8033
+    },
+    "pmtp/pmtp_tangent_stream.py": {
+      "sha256_lf": "262e38ab665b776a4c7961fd4e8d554e218dc40cf4a5d9bc525e445d8f6dc1ba",
+      "bytes": 13460
+    },
+    "pmtp/pmtp_telepathy.py": {
+      "sha256_lf": "886a2b0db3b38ebb9f97120e56094c04e7108b5bced30d2ade859e20bcc3654a",
+      "bytes": 569
+    },
+    "pmtp/pmtp_ternary_stiefel.py": {
+      "sha256_lf": "b037a7426cd403fecd000229bec1d5c41ac0147c57f0ccf842cf3572afed9d64",
+      "bytes": 11106
+    },
+    "pmtp/pmtp_types.py": {
+      "sha256_lf": "d21ccf626a58073aa736f31d79e8148a7723500d221650da519ac4c0807759d2",
+      "bytes": 36526
+    },
+    "pmtp/pmtp_weight_space.py": {
+      "sha256_lf": "538e5ce9a61fb7d8f88a5e1e1c22db37adfe2f6f17292d2651a63799c15bc1e6",
+      "bytes": 23556
+    },
+    "pmtp/polydim_anchors.py": {
+      "sha256_lf": "57db7cfa91cb135739402c6fdad767ce199ac490a316973a49cfda2451d436eb",
+      "bytes": 3622
+    },
+    "pmtp/sota_dec2026/__init__.py": {
+      "sha256_lf": "3471204c83da4b1dcca782464ca2306300f91c5fecaeb8351410e6cf6416a262",
+      "bytes": 272
+    },
+    "pmtp/sota_dec2026/colors_lora_consolidator.py": {
+      "sha256_lf": "519b8d9a4a7a5f22b376ef7d9ea66d19c952cb244805a6b5a7a005889efcbf71",
+      "bytes": 12903
+    },
+    "pmtp/sota_dec2026/kv_quant_gauge_audit.py": {
+      "sha256_lf": "d6b09d2f25dc9ff9d882cc4f3727b58fef13139d7fa9cdab6819e4864dafa562",
+      "bytes": 6874
+    },
+    "pmtp/sota_dec2026/polar_res_sym_fast.py": {
+      "sha256_lf": "56a5bf7733eb30d6ff2faaadad63f0247485f546d0a906157a2b84077c946469",
+      "bytes": 4820
+    },
+    "pmtp/sota_dec2026/quantum_lpdo_cz_audit.py": {
+      "sha256_lf": "9883cb28179d799cbaff9e75524857d8db348c4a8df96f96d82f61965aac10fd",
+      "bytes": 5140
+    },
+    "pmtp/sota_dec2026/quantum_nonmarkov_tenl.py": {
+      "sha256_lf": "d75b1520c7401cde31df2e638b18ab6777cab28790577a18043b834fea03fd3c",
+      "bytes": 7377
+    },
+    "pmtp/sota_dec2026/stiefel_tucker4d_memory.py": {
+      "sha256_lf": "3e9f8ddbbbd83a3c1ba3219cb31f2d7168d228104904eee6ec6c04d7267e32a3",
+      "bytes": 8620
+    },
+    "pmtp/sota_dec2026/test_all_abc.py": {
+      "sha256_lf": "caff73c4882ff6d244841210339059cf0f422c3ec1e6244da95357d90e26ef9c",
+      "bytes": 9666
+    },
+    "pmtp/symplectic_minkowski.py": {
+      "sha256_lf": "72bd5cde77e1f592f897d63e0f2ae36c2eb3865aa549b127fec39197bbcc3496",
+      "bytes": 10488
+    },
+    "pmtp/atelier_siphash.rs": {
+      "sha256_lf": "1239b1d86c888836998cce1ab46c660576369748ae720ccef3fd0bf3339ba90f",
+      "bytes": 2741
     }
   }
 }

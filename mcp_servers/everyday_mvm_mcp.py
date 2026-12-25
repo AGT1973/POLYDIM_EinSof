@@ -727,7 +727,10 @@ def tool_mvm_duck_eval_mth(args: dict) -> dict:
     slabs_arg = args.get("slabs")
     default_d = int(args.get("default_d", 64))
     default_k = int(args.get("default_k", 4))
-    max_steps = int(args.get("max_steps", 128))
+    raw_max_steps = args.get("max_steps", 128)
+    if isinstance(raw_max_steps, bool) or not isinstance(raw_max_steps, int) or raw_max_steps < 1:
+        return {"status": "ERROR", "exit_code": 1, "error": "max_steps must be a positive integer <= 256"}
+    max_steps = min(raw_max_steps, 256)
     req_out = args.get("required_output_reg")
     vm = MathesisDuckVM(max_steps=max_steps)
     _regs, rcpt = vm.eval_mth(

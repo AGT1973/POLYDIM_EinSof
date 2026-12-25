@@ -9,7 +9,7 @@ validado de `mthc`.
 
 Invariantes duras (/redteam ALADIN 2026-12-09):
   - Coerción canónica estricta en frontera: rechaza bool, None, claves no-str,
-    enteros fuera de rango exacto IEEE-754 (|n| > 2^53), NaN/Inf, arrays ragged,
+    enteros fuera de rango exacto seguro (|n| > 2^53 - 1), NaN/Inf, arrays ragged,
     profundidad > MAX_JSON_DEPTH, hojas > MAX_LEAVES, strings > MAX_STR_BYTES.
   - Separación estricta entre `NumericLeaves` (path-salted, proyectadas a St(k, D))
     y `LabelSideband` (strings normalizados NFKC y resumidos fuera del vector numérico;
@@ -50,8 +50,36 @@ MAX_JSON_DEPTH = 16
 MAX_LEAVES = 4096
 MAX_STR_BYTES = 8192
 MAX_SOURCE_BYTES = 128_000
-MAX_EXACT_FP64_INT = 1 << 53
+MAX_EXACT_FP64_INT = (1 << 53) - 1
 MAX_PARAM_ABS = 1e6
+MAX_TOTAL_REG_ELEMENTS = 1 << 22  # 4M FP64 elements (~32 MB global cap across all VM registers)
+
+# Whitelist explícita sincronizada con el despachador real de MathesisDuckVM.eval_mth.
+# Evita aceptar opcodes declarados en mthc.STIEFEL_ADMISSIBLE_OPCODES pero no implementados en RAM.
+_VM_DISPATCH_OPS = frozenset(
+    {
+        "RETRACT_STIEFEL",
+        "RETRACT_STIEFEL_MAT",
+        "SYMPLECTIC_COVARIANT_UK",
+        "COLLAPSE_MMIO",
+        "COLLAPSE_1D_MMIO",
+        "ROT_SYMPLECTIC_UK",
+        "ROT_LIE_SO",
+        "EXP_SE3",
+        "SYMPLECTIC_STEP",
+        "DIALECTIC_LYAPUNOV",
+        "LOGIC_JOIN_SPAN",
+        "LOGIC_ORTHO_NOT",
+        "LOGIC_MEET_PROJ",
+        "TANGENT_PROJECTION",
+        "PROJECT_GRASSMANN",
+        "LOGIC_SASAKI_IMPL",
+        "LOGIC_FALSUM_GATE",
+        "ASSERT_STIEFEL",
+        "NEUMAIER_REDUCE",
+        "HALT_EQUILIBRIUM",
+    }
+)
 
 
 class _StructuredDuckVmErrorMixin:
@@ -130,12 +158,16 @@ def _canon_float(x: Any, ctx: str = "scalar") -> float:
     if isinstance(x, (int, np.integer)):
         iv = int(x)
         if abs(iv) > MAX_EXACT_FP64_INT:
-            raise DuckVmTypeError(f"Integer in {ctx} exceeds exact IEEE-754 FP64 range (|n| > 2^53)")
+            raise DuckVmTypeError(f"Integer in {ctx} exceeds exact safe IEEE-754 FP64 range (|n| > 2^53 - 1)")
         return 0.0 if iv == 0 else float(iv)
     if isinstance(x, (float, np.floating)):
         val = float(x)
         if not math.isfinite(val):
-            raise ValueError(f"Non-finite scalar (NaN/Inf) in {ctx} rejected fail-closed")
+            raise DuckVmTypeError(
+                f"Non-finite scalar (NaN/Inf) in {ctx} rejected fail-closed",
+                code="NON_FINITE_SCALAR",
+                expected_type="finite IEEE-754 float",
+            )
         return 0.0 if val == 0.0 else val
     raise DuckVmTypeError(f"Unsupported scalar type in {ctx}: {type(x).__name__}")
 
@@ -166,7 +198,7 @@ def extract_typed_features(obj: Any) -> ExtractedDuckFeatures:
     """
     Extrae hojas numéricas con su ruta estructural canónica (`$.a.b[0]`) y separa
     cadenas en `label_sideband` (NFKC + límite de bytes) sin mezclarlas con números.
-    Rechaza `None`, `bool`, claves no-`str`, enteros > 2^53 y contenedores profundos.
+    Rechaza `None`, `bool`, claves no-`str`, enteros > 2^53 - 1 y contenedores profundos.
     """
     numeric_out: List[Tuple[str, float]] = []
     sideband_out: List[Tuple[str, str]] = []
@@ -254,7 +286,7 @@ def duck_coerce_to_stiefel(
             raise DuckVmTypeError(f"Unsupported ndarray dtype {operand.dtype}")
         if operand.dtype.kind in ("i", "u") and operand.size > 0:
             if int(np.max(np.abs(operand.astype(np.object_)))) > MAX_EXACT_FP64_INT:
-                raise DuckVmTypeError("Integer ndarray element exceeds exact FP64 range (2^53)")
+                raise DuckVmTypeError("Integer ndarray element exceeds exact safe FP64 range (2^53 - 1)")
         arr = np.asarray(operand, dtype=np.float64).copy()
         if arr.ndim == 1:
             arr = arr[:, None]
@@ -270,10 +302,16 @@ def duck_coerce_to_stiefel(
 
     if isinstance(operand, (int, float, np.integer, np.floating)):
         val = _canon_float(operand, ctx="scalar_operand")
+        if abs(val) > MAX_PARAM_ABS:
+            raise DuckVmTypeError(
+                f"Scalar operand magnitude {abs(val):.3e} exceeds MAX_PARAM_ABS={MAX_PARAM_ABS:.1e}",
+                code="SCALAR_OUT_OF_RANGE",
+                expected_type=f"finite float with |x| <= {MAX_PARAM_ABS:.1e}",
+            )
         seed = _length_prefixed_seed("duck_scalar_v2", seed_salt, f"{val:.17g}", dim_d, rank_k)
         rng = np.random.default_rng(seed)
         raw = rng.standard_normal((dim_d, rank_k))
-        raw[0, 0] += val if abs(val) <= MAX_PARAM_ABS else math.copysign(MAX_PARAM_ABS, val)
+        raw[0, 0] += val
         return safe_polar_project_fp64(raw)
 
     if isinstance(operand, list) and operand and any(isinstance(row, (list, tuple)) for row in operand):
@@ -306,8 +344,15 @@ def duck_coerce_to_stiefel(
         row = p_seed % dim_d
         col = (p_seed >> 16) % rank_k
         sign = 1.0 if ((p_seed >> 32) & 1) == 0 else -1.0
-        scaled = math.tanh(val / 100.0) if abs(val) > 100.0 else val * 0.1
-        base[row, col] += sign * (scaled if scaled != 0.0 else 0.05)
+        # Monotonic, unsaturated bijection on nonzero floats (prevents 0.0/0.5, 101/7.6576, 2000/1e9 collisions)
+        if val == 0.0:
+            scaled = 0.0
+        elif abs(val) < 1e-12:
+            # Preserve distinction for IEEE-754 subnormals / ultra-tiny magnitudes without underflowing into 0.0
+            scaled = math.copysign(0.05 + 1e-3 * ((_length_prefixed_seed("tiny_fp64", path_str, f"{val:.17e}") % 1000) + 1), val)
+        else:
+            scaled = math.asinh(val) * 0.5
+        base[row, col] += sign * scaled
     return safe_polar_project_fp64(base)
 
 
@@ -339,6 +384,8 @@ class MathesisDuckVM:
                 return hex(int(s, 16))
             except ValueError as exc:
                 raise DuckVmTypeError(f"Malformed hex register key: {val!r}") from exc
+        if s.isascii() and s.isdigit():
+            return hex(int(s, 10))
         return s
 
     def _deterministic_mat(self, key: str, d: int, k: int) -> np.ndarray:
@@ -397,7 +444,7 @@ class MathesisDuckVM:
         # preservando flexibilidad copy-on-write y D impar en RAM (bambú).
         for idx_op, stmt in enumerate(ast.children):
             op_chk = str(stmt.attrs.get("opcode", stmt.value)).upper()
-            if op_chk not in mthc.STIEFEL_ADMISSIBLE_OPCODES:
+            if op_chk not in mthc.STIEFEL_ADMISSIBLE_OPCODES or op_chk not in _VM_DISPATCH_OPS:
                 raise DuckVmRuntimeError(
                     f"Unsupported Mathesis opcode in DuckVM: {op_chk}",
                     code="UNSUPPORTED_OPCODE",
@@ -425,8 +472,25 @@ class MathesisDuckVM:
         ]
 
         regs: Dict[str, np.ndarray] = {}
+        written_regs: set[str] = set()
+        total_elements = 0
         max_defect = 0.0
         sideband_count = 0
+
+        def _check_budget_and_store(rkey: str, mat_in: np.ndarray, *, mark_written: bool) -> None:
+            nonlocal total_elements
+            prev_elems = regs[rkey].size if rkey in regs else 0
+            new_total = total_elements - prev_elems + mat_in.size
+            if new_total > MAX_TOTAL_REG_ELEMENTS:
+                raise DuckVmRuntimeError(
+                    f"Global register memory budget exceeded: {new_total} > {MAX_TOTAL_REG_ELEMENTS} FP64 elements",
+                    code="MEMORY_BUDGET_EXCEEDED",
+                )
+            regs[rkey] = mat_in.copy()
+            total_elements = new_total
+            if mark_written:
+                written_regs.add(rkey)
+
         if initial_slabs:
             if not isinstance(initial_slabs, dict) or len(initial_slabs) > 64:
                 raise DuckVmTypeError("initial_slabs must be a dict with <= 64 entries")
@@ -435,14 +499,11 @@ class MathesisDuckVM:
                 if key in regs:
                     raise DuckVmTypeError(f"Duplicate canonical register key in initial_slabs: {rk!r} -> {key}")
                 if isinstance(rv, (dict, list, tuple)):
-                    try:
-                        sideband_count += len(extract_typed_features(rv).label_sideband)
-                    except Exception:
-                        pass
+                    sideband_count += len(extract_typed_features(rv).label_sideband)
                 mat, defect = duck_coerce_to_stiefel(
                     rv, dim_d=default_d, rank_k=default_k, seed_salt=f"{self.session_salt}:init:{key}"
                 )
-                regs[key] = mat.copy()
+                _check_budget_and_store(key, mat, mark_written=False)
                 max_defect = max(max_defect, defect)
 
         ops = list(ast.children)
@@ -457,7 +518,7 @@ class MathesisDuckVM:
                             line=tok.line,
                         )
                     )
-            ops.sort(key=lambda n: n.line)
+            ops.sort(key=lambda n: (n.line, getattr(n, "col", 0)))
         if len(ops) == 0:
             raise DuckVmRuntimeError("Mathesis AST contains zero executable instructions")
         if len(ops) > self.max_steps:
@@ -499,7 +560,7 @@ class MathesisDuckVM:
                                         line=node.line,
                                         opcode="STEER_DELTA",
                                     )
-                                regs[s_key] = s_mat.copy()
+                                _check_budget_and_store(s_key, s_mat, mark_written=True)
                                 max_defect = max(max_defect, s_def)
                                 if len(trace) < MAX_TRACE_ENTRIES:
                                     trace.append({"step": executed, "op": "STEER_DELTA", "dest": s_key, "d": target_d, "k": target_k, "defect": s_def})
@@ -521,7 +582,7 @@ class MathesisDuckVM:
             if op in ("RETRACT_STIEFEL", "RETRACT_STIEFEL_MAT"):
                 mat = self._get_or_init_reg(regs, dest, d, k, init_flag=1 if dest not in regs else init_flag)
                 res, defect = safe_polar_project_fp64(mat)
-                regs[dest] = res.copy()
+                _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
             elif op == "SYMPLECTIC_COVARIANT_UK":
@@ -551,7 +612,7 @@ class MathesisDuckVM:
                         line=node.line,
                         opcode=op,
                     )
-                regs[dest] = res.copy()
+                _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
             elif op in ("COLLAPSE_MMIO", "COLLAPSE_1D_MMIO"):
@@ -565,7 +626,7 @@ class MathesisDuckVM:
                         line=node.line,
                         opcode=op,
                     )
-                regs[dest] = res.copy()
+                _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
             elif op in ("ROT_SYMPLECTIC_UK", "ROT_LIE_SO", "EXP_SE3", "SYMPLECTIC_STEP"):
@@ -579,7 +640,7 @@ class MathesisDuckVM:
                     rot[r0, :] = c * top - s * bot
                     rot[r0 + 1, :] = s * top + c * bot
                 res, defect = safe_polar_project_fp64(rot)
-                regs[dest] = res.copy()
+                _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
             elif op in ("DIALECTIC_LYAPUNOV", "LOGIC_JOIN_SPAN"):
@@ -589,9 +650,14 @@ class MathesisDuckVM:
                 gamma = _validate_opcode_float(attrs.get("GAMMA", 0.5), "GAMMA")
                 comb = alpha * a + gamma * b
                 if np.max(np.abs(comb)) < 1e-12:
-                    comb = a + 1e-3 * self._deterministic_mat(f"join_{dest}", d, k)
+                    raise DuckVmRuntimeError(
+                        f"{op} produced an empty/zero combination",
+                        code="EMPTY_RESULT",
+                        line=node.line,
+                        opcode=op,
+                    )
                 res, defect = safe_polar_project_fp64(comb)
-                regs[dest] = res.copy()
+                _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
             elif op == "LOGIC_ORTHO_NOT":
@@ -599,9 +665,14 @@ class MathesisDuckVM:
                 b = self._get_or_init_reg(regs, src_b, d, k, init_flag=init_flag)
                 comp = b - a @ (a.T @ b)
                 if np.linalg.norm(comp, ord="fro") < 1e-10:
-                    comp = comp + 1e-2 * self._deterministic_mat(f"ortho_{dest}", d, k)
+                    raise DuckVmRuntimeError(
+                        "LOGIC_ORTHO_NOT produced an empty orthogonal complement",
+                        code="EMPTY_RESULT",
+                        line=node.line,
+                        opcode=op,
+                    )
                 res, defect = safe_polar_project_fp64(comp)
-                regs[dest] = res.copy()
+                _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
             elif op in ("LOGIC_MEET_PROJ", "TANGENT_PROJECTION", "PROJECT_GRASSMANN"):
@@ -609,9 +680,14 @@ class MathesisDuckVM:
                 b = self._get_or_init_reg(regs, src_b, d, k, init_flag=init_flag)
                 proj = a @ (a.T @ b)
                 if np.linalg.norm(proj, ord="fro") < 1e-10:
-                    proj = 0.5 * a + 0.5 * b
+                    raise DuckVmRuntimeError(
+                        f"{op} produced an empty intersection/projection",
+                        code="EMPTY_RESULT",
+                        line=node.line,
+                        opcode=op,
+                    )
                 res, defect = safe_polar_project_fp64(proj)
-                regs[dest] = res.copy()
+                _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
             elif op == "LOGIC_SASAKI_IMPL":
@@ -621,7 +697,7 @@ class MathesisDuckVM:
                 perp = b - meet
                 hook = perp + 0.5 * meet
                 res, defect = safe_polar_project_fp64(hook if retract_flag else (hook + 1e-6 * a))
-                regs[dest] = res.copy()
+                _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
             elif op == "LOGIC_FALSUM_GATE":
@@ -652,7 +728,7 @@ class MathesisDuckVM:
             elif op == "NEUMAIER_REDUCE":
                 a = self._get_or_init_reg(regs, src_a, d, k, init_flag=0)
                 res, defect = safe_polar_project_fp64(a)
-                regs[dest] = res.copy()
+                _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
             elif op == "HALT_EQUILIBRIUM":
@@ -683,8 +759,11 @@ class MathesisDuckVM:
 
         if required_output_reg is not None:
             req_key = self._reg_key(required_output_reg)
-            if req_key not in regs:
-                raise DuckVmRuntimeError(f"Required output register {req_key} was never written by program")
+            if req_key not in written_regs:
+                raise DuckVmRuntimeError(
+                    f"Required output register {req_key} was never written by any program opcode",
+                    code="OUTPUT_REG_NOT_WRITTEN",
+                )
             if not halt_reached:
                 raise DuckVmRuntimeError("Program terminated without executing HALT_EQUILIBRIUM")
 
@@ -699,7 +778,7 @@ class MathesisDuckVM:
 
         out_regs = {k_name: mat.copy() for k_name in ordered_keys for mat in (regs[k_name],)}
         receipt = DuckVmReceipt(
-            status="PASS",
+            status="PASS" if halt_reached else "PASS_NO_HALT",
             mode="DUCK_REALTIME_NO_COMPILE",
             opcodes_executed=executed,
             halt_reached=halt_reached,

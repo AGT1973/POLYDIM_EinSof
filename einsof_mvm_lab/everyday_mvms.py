@@ -12,9 +12,11 @@ are strictly confined to the outer I/O edge (`encode_edge_signal` / `decode_edge
 from __future__ import annotations
 
 import hashlib
+import hmac
 import math
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -357,6 +359,7 @@ class EverydayMvmSwarm:
         self._bus_lock = threading.RLock()
         self._compile_lock = threading.RLock()
         self._compiled_cache: Dict[str, Path] = {}
+        self._compiled_hashes: Dict[str, str] = {}
         self._work_dir = Path(tempfile.mkdtemp(prefix="everyday_mvm_mth_"))
 
     def encode_edge_signal(self, mvm_id: str, edge_features: np.ndarray) -> np.ndarray:
@@ -385,15 +388,36 @@ class EverydayMvmSwarm:
         Q, _ = safe_polar_project_fp64(perturbed)
         return Q
 
+    @staticmethod
+    def _sha256_file_nofollow(path: Path) -> str:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(os.fspath(path), flags)
+        try:
+            st = os.fstat(fd)
+            if (getattr(st, "st_file_attributes", 0) & 0x0400) or not stat.S_ISREG(st.st_mode):
+                raise RuntimeError(f"COMPILED_BINARY_NOT_REGULAR: {path}")
+            h = hashlib.sha256()
+            with os.fdopen(fd, "rb", closefd=False) as fp:
+                while True:
+                    chunk = fp.read(65536)
+                    if not chunk:
+                        break
+                    h.update(chunk)
+            return h.hexdigest()
+        finally:
+            os.close(fd)
+
     def _compile_and_exec_mth(self, spec: MvmSpec) -> Tuple[bool, int]:
         is_win = sys.platform == "win32"
         target = "win64" if is_win else "elf64"
         ext = ".exe" if is_win else ".elf"
         bin_path = self._compiled_cache.get(spec.mvm_id)
-        if bin_path is None or not bin_path.exists():
+        expected_hash = self._compiled_hashes.get(spec.mvm_id)
+        if bin_path is None or expected_hash is None or not bin_path.exists():
             with self._compile_lock:
                 bin_path = self._compiled_cache.get(spec.mvm_id)
-                if bin_path is None or not bin_path.exists():
+                expected_hash = self._compiled_hashes.get(spec.mvm_id)
+                if bin_path is None or expected_hash is None or not bin_path.exists():
                     final_path = self._work_dir / f"{spec.mvm_id.lower()}{ext}"
                     tmp_path = self._work_dir / f"{spec.mvm_id.lower()}_{threading.get_ident()}.tmp{ext}"
                     mthc.compile_mathesis(
@@ -402,13 +426,23 @@ class EverydayMvmSwarm:
                         target=target,
                         compile_only=False,
                     )
+                    bin_hash = self._sha256_file_nofollow(tmp_path)
                     os.replace(str(tmp_path), str(final_path))
                     self._compiled_cache[spec.mvm_id] = final_path
+                    self._compiled_hashes[spec.mvm_id] = bin_hash
                     bin_path = final_path
+                    expected_hash = bin_hash
         if not (is_win or sys.platform.startswith("linux")):
-            return True, 0
+            return False, -1
+        current_hash = self._sha256_file_nofollow(bin_path)
+        if not hmac.compare_digest(current_hash, expected_hash):
+            raise RuntimeError(
+                f"COMPILED_BINARY_SHA256_MISMATCH for {spec.mvm_id}: "
+                f"expected={expected_hash}, got={current_hash}"
+            )
         proc = subprocess.run([str(bin_path)], capture_output=True, text=True, timeout=15)
-        return True, int(proc.returncode)
+        rc = int(proc.returncode)
+        return (rc == 0), rc
 
     def relay_vector_slab(
         self,
@@ -473,10 +507,13 @@ class EverydayMvmSwarm:
                 self.bus.allocate_tensor_slab(slab_id=slab_id, num_elements=flat.size, dtype=np.float64)
             elif existing.get("num_elements") != flat.size:
                 try:
-                    existing["shm"].close()
-                    existing["shm"].unlink()
+                    self.bus.release_slab(f"SLAB_ID_{slab_id}_{int(existing.get('generation', 1))}")
                 except Exception:
-                    pass
+                    try:
+                        existing["shm"].close()
+                        existing["shm"].unlink()
+                    except Exception:
+                        pass
                 self.bus.slabs.pop(slab_id, None)
                 self.bus.allocate_tensor_slab(slab_id=slab_id, num_elements=flat.size, dtype=np.float64)
 
@@ -554,6 +591,12 @@ class EverydayMvmSwarm:
             except Exception:
                 pass
         self.bus.slabs.clear()
+        try:
+            import shutil as _shutil
+            if getattr(self, "_work_dir", None) and self._work_dir.exists():
+                _shutil.rmtree(self._work_dir, ignore_errors=True)
+        except Exception:
+            pass
 
 
 _EXCLUSION_CLAUSE_RE = re.compile(
@@ -664,15 +707,52 @@ def verify_post_nfkc_spans(raw_document: str, spans: List[Dict[str, Any]]) -> Di
 
 
 def scan_negative_exclusion_clauses(canonical_text: str, verified_spans: Optional[List[Dict[str, Any]]] = None) -> List[str]:
-    """Defense 2: Deterministic scanner for overriding negative/exclusion clauses ('unless/except/salvo...')."""
+    """Defense 2: Deterministic scanner for overriding negative/exclusion clauses ('unless/except/salvo...').
+    Also flags invisible Unicode format chars (category 'Cf', e.g. U+200B) and Latin+Cyrillic/Greek homoglyph mixing.
+    """
     hits = set()
     sources = [canonical_text] + [s.get("context_window", "") for s in (verified_spans or []) if isinstance(s, dict)]
     for src in sources:
         if not isinstance(src, str):
             continue
+        if any(unicodedata.category(ch) == "Cf" for ch in src):
+            hits.add("__unicode_cf_obfuscation__")
+        has_latin = any("\u0041" <= ch <= "\u007a" or "\u00c0" <= ch <= "\u024f" for ch in src)
+        has_confusable = any("\u0400" <= ch <= "\u04ff" or "\u0370" <= ch <= "\u03ff" for ch in src)
+        if has_latin and has_confusable:
+            hits.add("__mixed_script_homoglyph__")
         for m in _EXCLUSION_CLAUSE_RE.finditer(src):
             hits.add(" ".join(m.group(0).lower().split()))
     return sorted(hits)
+
+
+_SPAN_AMOUNT_RE = re.compile(r"\d[\d,\s]*(?:\.\d{1,2})?")
+_SERVER_MAX_SLA_MS = 30000.0
+_SERVER_MAX_QUEUE_DEPTH = 100
+_SERVER_MAX_SENDER_PENDING = 3
+
+
+def _span_matches_cents(verified_spans: List[Dict[str, Any]], total_cents: int) -> bool:
+    """Verify at least one post-NFKC span backs the claimed monetary total (exact cents or whole-unit*100)."""
+    for sp in verified_spans:
+        quote = sp.get("quote", "")
+        if not isinstance(quote, str) or len(quote.strip()) < 1:
+            continue
+        for m in _SPAN_AMOUNT_RE.finditer(quote):
+            tok = m.group(0).replace(",", "").replace(" ", "")
+            try:
+                if "." in tok:
+                    whole_s, frac_s = tok.split(".", 1)
+                    cents = int(whole_s) * 100 + int(frac_s.ljust(2, "0")[:2])
+                    if cents == total_cents:
+                        return True
+                else:
+                    n = int(tok)
+                    if n == total_cents or n * 100 == total_cents:
+                        return True
+            except ValueError:
+                continue
+    return False
 
 
 def _assert_safe_cents(val: Any, name: str) -> int:
@@ -694,11 +774,47 @@ def evaluate_civicguard_intake(payload: Dict[str, Any]) -> Dict[str, Any]:
 
     t0 = time.perf_counter()
     policy_version = str(payload.get("policyVersion", "civicguard-option-e/1.0"))
-    sla_ms = float(payload.get("slaMs", 3000.0))
-    max_queue_depth = int(payload.get("maxQueueDepth", 100))
-    max_sender_pending = int(payload.get("maxSenderPending", 3))
-    queue_depth = int(payload.get("queueDepth", 0))
-    sender_pending = int(payload.get("senderPendingCount", 0))
+
+    def _safe_nonneg_float(raw: Any, default: float, ceiling: float) -> Optional[float]:
+        if raw is None:
+            return default
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            return None
+        f = float(raw)
+        if not math.isfinite(f) or f < 0.0:
+            return None
+        return min(f, ceiling)
+
+    def _safe_nonneg_int(raw: Any, default: int, ceiling: Optional[int] = None) -> Optional[int]:
+        if raw is None:
+            return default
+        if isinstance(raw, bool) or not isinstance(raw, int):
+            return None
+        if raw < 0:
+            return None
+        return min(raw, ceiling) if ceiling is not None else raw
+
+    sla_ms = _safe_nonneg_float(payload.get("slaMs"), 3000.0, _SERVER_MAX_SLA_MS)
+    max_queue_depth = _safe_nonneg_int(payload.get("maxQueueDepth"), _SERVER_MAX_QUEUE_DEPTH, _SERVER_MAX_QUEUE_DEPTH)
+    max_sender_pending = _safe_nonneg_int(payload.get("maxSenderPending"), _SERVER_MAX_SENDER_PENDING, _SERVER_MAX_SENDER_PENDING)
+    queue_depth = _safe_nonneg_int(payload.get("queueDepth"), 0)
+    sender_pending = _safe_nonneg_int(payload.get("senderPendingCount"), 0)
+    sim_elapsed_raw = payload.get("simulatedElapsedMs")
+    sim_elapsed_opt = None if sim_elapsed_raw is None else _safe_nonneg_float(sim_elapsed_raw, 0.0, 1e9)
+    telemetry_invalid = (
+        sla_ms is None
+        or sla_ms == 0.0
+        or max_queue_depth is None
+        or max_sender_pending is None
+        or queue_depth is None
+        or sender_pending is None
+        or (sim_elapsed_raw is not None and sim_elapsed_opt is None)
+    )
+    sla_ms = 3000.0 if sla_ms is None else sla_ms
+    max_queue_depth = _SERVER_MAX_QUEUE_DEPTH if max_queue_depth is None else max_queue_depth
+    max_sender_pending = _SERVER_MAX_SENDER_PENDING if max_sender_pending is None else max_sender_pending
+    queue_depth = 0 if queue_depth is None else queue_depth
+    sender_pending = 0 if sender_pending is None else sender_pending
 
     if payload.get("mode") == "grassmann_quotient":
         raise ValueError("FORBIDDEN_QUOTIENT_MODE: Grassmann Gr(k,D) is sign/permutation-blind and forbidden")
@@ -707,8 +823,7 @@ def evaluate_civicguard_intake(payload: Dict[str, Any]) -> Dict[str, Any]:
     gate = PmtpAdmissibilityGate()
 
     def _finalize(verdict: str, reason: str, **extra: Any) -> Dict[str, Any]:
-        sim_ms = payload.get("simulatedElapsedMs")
-        elapsed_ms = float(sim_ms) if isinstance(sim_ms, (int, float)) and not isinstance(sim_ms, bool) else round((time.perf_counter() - t0) * 1000.0, 3)
+        elapsed_ms = sim_elapsed_opt if sim_elapsed_opt is not None else round((time.perf_counter() - t0) * 1000.0, 3)
         queue_status = extra.get("queue_status") or ("QUEUED_HUMAN_REVIEW" if verdict == "ABSTAIN_HUMAN_REVIEW" else "FINAL_DETERMINISTIC")
         vm_trace_hash = hashlib.sha256(_json.dumps(vm_trace, separators=(",", ":")).encode("utf-8")).hexdigest()
         core = {
@@ -731,6 +846,15 @@ def evaluate_civicguard_intake(payload: Dict[str, Any]) -> Dict[str, Any]:
     span_check = verify_post_nfkc_spans(payload.get("rawDocument", ""), payload.get("spans", []))
     vm_trace.append({"step": "POST_NFKC_SPAN_CHECK", "ok": span_check["ok"], "reason": span_check["failed_reason"]})
 
+    if telemetry_invalid:
+        vm_trace.append({"step": "POLICY_TELEMETRY_SANITY", "ok": False})
+        return _finalize(
+            "ABSTAIN_HUMAN_REVIEW",
+            "INVALID_POLICY_TELEMETRY_FAIL_CLOSED",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+        )
+
     if queue_depth >= max_queue_depth or sender_pending >= max_sender_pending:
         vm_trace.append({"step": "BACKPRESSURE_GATE", "ok": False, "queueDepth": queue_depth, "senderPendingCount": sender_pending})
         return _finalize(
@@ -741,8 +865,8 @@ def evaluate_civicguard_intake(payload: Dict[str, Any]) -> Dict[str, Any]:
             queue_status="PENDING_BACKPRESSURE",
         )
 
-    sim_elapsed = payload.get("simulatedElapsedMs", 0.0)
-    if payload.get("agentTimedOut") is True or (isinstance(sim_elapsed, (int, float)) and float(sim_elapsed) > sla_ms):
+    sim_elapsed = 0.0 if sim_elapsed_opt is None else sim_elapsed_opt
+    if payload.get("agentTimedOut") is True or sim_elapsed > sla_ms:
         vm_trace.append({"step": "SLA_TIMEOUT_GATE", "ok": False, "slaMs": sla_ms, "simulatedElapsed": sim_elapsed})
         return _finalize(
             "ABSTAIN_HUMAN_REVIEW",
@@ -835,6 +959,19 @@ def evaluate_civicguard_intake(payload: Dict[str, Any]) -> Dict[str, Any]:
         )
     vm_trace.append({"step": "FISCAL_CAP_INTEGER_CENTS", "ok": True, "totalCents": total_cents, "capCents": cap_cents})
 
+    if not _span_matches_cents(span_check["verified_spans"], total_cents):
+        vm_trace.append({"step": "SPAN_AMOUNT_BINDING", "ok": False, "totalCents": total_cents})
+        return _finalize(
+            "ABSTAIN_HUMAN_REVIEW",
+            "UNVERIFIED_TOTAL_SPAN_AMOUNT",
+            raw_sha=span_check["raw_input_sha256"],
+            nfkc_sha=span_check["nfkc_input_sha256"],
+            total_cents=total_cents,
+            cap_cents=cap_cents,
+            verified_span_count=len(span_check["verified_spans"]),
+        )
+    vm_trace.append({"step": "SPAN_AMOUNT_BINDING", "ok": True, "totalCents": total_cents})
+
     lex_excl = scan_negative_exclusion_clauses(span_check["canonical_text"], span_check["verified_spans"])
     ag_excl_raw = agents["exception"].get("exclusionClauses") or []
     ag_excl = [unicodedata.normalize("NFKC", str(x)).lower() for x in ag_excl_raw]
@@ -856,9 +993,25 @@ def evaluate_civicguard_intake(payload: Dict[str, Any]) -> Dict[str, Any]:
     stiefel_ok = True
     agent_frames = payload.get("agentFrames")
     if isinstance(agent_frames, list) and len(agent_frames) >= 2:
-        anchor = np.asarray(agent_frames[0], dtype=np.float64)
-        for idx in range(1, len(agent_frames)):
-            cand = np.asarray(agent_frames[idx], dtype=np.float64)
+        raw_frames = []
+        for idx, fr in enumerate(agent_frames):
+            rf = np.asarray(fr)
+            if rf.dtype.kind == "b" or rf.dtype.hasobject or rf.dtype.kind not in ("f", "i", "u"):
+                vm_trace.append({"step": "STIEFEL_FRAME_DTYPE_CHECK", "ok": False, "agentIndex": idx})
+                return _finalize(
+                    "ABSTAIN_HUMAN_REVIEW",
+                    f"INVALID_AGENT_FRAME_DTYPE({rf.dtype})",
+                    raw_sha=span_check["raw_input_sha256"],
+                    nfkc_sha=span_check["nfkc_input_sha256"],
+                    total_cents=total_cents,
+                    cap_cents=cap_cents,
+                    verified_span_count=len(span_check["verified_spans"]),
+                    stiefel_sidecar_ok=False,
+                )
+            raw_frames.append(np.asarray(rf, dtype=np.float64))
+        anchor = raw_frames[0]
+        for idx in range(1, len(raw_frames)):
+            cand = raw_frames[idx]
             verd = gate.evaluate(cand, reference=anchor, mode="basis_fixed", mth_compilable=True)
             if not verd.admitted:
                 stiefel_ok = False

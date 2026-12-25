@@ -172,37 +172,91 @@ class ColorsLoRAConsolidator:
         }
 
     def save_npz(self, path: str) -> None:
+        import json
+
+        for tid in self.order:
+            if not isinstance(tid, str):
+                raise TypeError(f"Fail-closed: task_id must be str, got {type(tid).__name__}")
+        q_basis = np.asarray(self.Q_basis, dtype=np.float64)
+        v_basis = np.asarray(self.V_basis, dtype=np.float64)
+        if not (np.all(np.isfinite(q_basis)) and np.all(np.isfinite(v_basis))):
+            raise ValueError("Fail-closed: Q_basis/V_basis contain non-finite values")
+        order_bytes = json.dumps(self.order, ensure_ascii=False).encode("utf-8")
         payload = {
-            "meta": np.array([self.d_out, self.d_in, self.max_rank_per_task]),
-            "energy_tol": np.array([self.energy_tol]),
-            "Q_basis": self.Q_basis,
-            "V_basis": self.V_basis,
-            "task_order": np.array(self.order, dtype=object),
+            "meta": np.array([self.d_out, self.d_in, self.max_rank_per_task], dtype=np.int64),
+            "energy_tol": np.array([self.energy_tol], dtype=np.float64),
+            "Q_basis": q_basis,
+            "V_basis": v_basis,
+            "task_order_json": np.frombuffer(order_bytes, dtype=np.uint8).copy(),
         }
         for i, tid in enumerate(self.order):
             rec = self.records[tid]
-            payload[f"core_{i}"] = rec.core
+            core = np.asarray(rec.core, dtype=np.float64)
+            if not np.all(np.isfinite(core)):
+                raise ValueError(f"Fail-closed: core_{i} contains non-finite values")
+            payload[f"core_{i}"] = core
             payload[f"dims_{i}"] = np.array([rec.q_rank, rec.v_rank, rec.added_rank], dtype=np.int64)
             payload[f"incoh_{i}"] = np.array([rec.incoherence_score], dtype=np.float64)
         np.savez_compressed(path, **payload)
 
     @classmethod
     def load_npz(cls, path: str) -> "ColorsLoRAConsolidator":
-        data = np.load(path, allow_pickle=True)
-        d_out, d_in, max_r = [int(x) for x in data["meta"]]
-        obj = cls(d_out, d_in, max_rank_per_task=max_r, energy_tol=float(data["energy_tol"][0]))
-        obj.Q_basis = data["Q_basis"].astype(np.float64)
-        obj.V_basis = data["V_basis"].astype(np.float64)
-        order = [str(x) for x in data["task_order"].tolist()]
-        obj.order = order
-        for i, tid in enumerate(order):
-            q_r, v_r, add_r = [int(x) for x in data[f"dims_{i}"]]
-            obj.records[tid] = TaskRecord(
-                task_id=tid,
-                q_rank=q_r,
-                v_rank=v_r,
-                core=data[f"core_{i}"].astype(np.float64),
-                incoherence_score=float(data[f"incoh_{i}"][0]),
-                added_rank=add_r,
-            )
+        import json
+
+        with np.load(path, allow_pickle=False) as data:
+            meta = data["meta"]
+            if meta.dtype.kind not in ("i", "u") or meta.shape != (3,):
+                raise ValueError(f"Fail-closed: invalid meta array dtype={meta.dtype} shape={meta.shape}")
+            d_out, d_in, max_r = [int(x) for x in meta]
+            etol_arr = data["energy_tol"]
+            if etol_arr.dtype.kind not in ("f", "i", "u") or etol_arr.size != 1 or not np.isfinite(float(etol_arr[0])):
+                raise ValueError("Fail-closed: invalid energy_tol")
+            obj = cls(d_out, d_in, max_rank_per_task=max_r, energy_tol=float(etol_arr[0]))
+            q_raw = data["Q_basis"]
+            v_raw = data["V_basis"]
+            for name, arr in (("Q_basis", q_raw), ("V_basis", v_raw)):
+                if arr.dtype.kind not in ("f", "i", "u") or arr.ndim != 2 or not np.all(np.isfinite(arr)):
+                    raise ValueError(f"Fail-closed: invalid {name} array")
+            obj.Q_basis = q_raw.astype(np.float64)
+            obj.V_basis = v_raw.astype(np.float64)
+            if "task_order_json" in data.files:
+                raw_order = data["task_order_json"]
+                if raw_order.dtype != np.uint8 or raw_order.ndim != 1:
+                    raise ValueError("Fail-closed: invalid task_order_json payload")
+                parsed_order = json.loads(bytes(raw_order).decode("utf-8"))
+                if not isinstance(parsed_order, list) or not all(isinstance(x, str) for x in parsed_order):
+                    raise ValueError("Fail-closed: task_order_json must decode to list[str]")
+                order = parsed_order
+            elif "task_order" in data.files:
+                legacy_order = data["task_order"]
+                if legacy_order.dtype.hasobject or legacy_order.dtype.kind not in ("U", "S"):
+                    raise ValueError(f"Fail-closed: unsafe legacy task_order dtype={legacy_order.dtype!r}")
+                order = [
+                    x.decode("utf-8") if isinstance(x, (bytes, np.bytes_)) else str(x)
+                    for x in legacy_order.tolist()
+                ]
+            else:
+                raise ValueError("Fail-closed: missing task_order_json in .npz")
+            if len(order) != len(set(order)):
+                raise ValueError("Fail-closed: duplicate task_id in task_order")
+            obj.order = order
+            for i, tid in enumerate(order):
+                dims_arr = data[f"dims_{i}"]
+                if dims_arr.dtype.kind not in ("i", "u") or dims_arr.shape != (3,):
+                    raise ValueError(f"Fail-closed: invalid dims_{i}")
+                q_r, v_r, add_r = [int(x) for x in dims_arr]
+                core_raw = data[f"core_{i}"]
+                if core_raw.dtype.kind not in ("f", "i", "u") or core_raw.ndim != 2 or not np.all(np.isfinite(core_raw)):
+                    raise ValueError(f"Fail-closed: invalid core_{i}")
+                incoh_arr = data[f"incoh_{i}"]
+                if incoh_arr.dtype.kind not in ("f", "i", "u") or incoh_arr.size != 1 or not np.isfinite(float(incoh_arr[0])):
+                    raise ValueError(f"Fail-closed: invalid incoh_{i}")
+                obj.records[tid] = TaskRecord(
+                    task_id=tid,
+                    q_rank=q_r,
+                    v_rank=v_r,
+                    core=core_raw.astype(np.float64),
+                    incoherence_score=float(incoh_arr[0]),
+                    added_rank=add_r,
+                )
         return obj

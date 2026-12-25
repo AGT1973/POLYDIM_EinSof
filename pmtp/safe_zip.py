@@ -12,12 +12,14 @@ reparse points / junctions.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import hmac
 import math
 import os
 import posixpath
 import re
+import secrets
 import stat
 import unicodedata
 import zipfile
@@ -32,6 +34,7 @@ _S_IFDIR = 0o040000
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _O_BINARY = getattr(os, "O_BINARY", 0)
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_ALLOWED_COMPRESS_TYPES = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
 _DRIVE_OR_UNC_RE = re.compile(r"^([A-Za-z]:|\\\\|//)")
 _WINDOWS_RESERVED_STEMS = frozenset(
     {"CON", "PRN", "AUX", "NUL"}
@@ -109,6 +112,11 @@ def validate_zip_member(info: zipfile.ZipInfo) -> List[str]:
         raise UnsafeArchiveError(f"Invalid empty, NUL, or control-char member name: {raw_name!r}")
     if info.flag_bits & 0x1:
         raise UnsafeArchiveError(f"Encrypted ZIP member forbidden: {raw_name!r}")
+    if info.compress_type not in _ALLOWED_COMPRESS_TYPES:
+        raise UnsafeArchiveError(
+            f"Unsupported compression method {info.compress_type} forbidden in ZIP member: {raw_name!r} "
+            "(only ZIP_STORED and ZIP_DEFLATED allowed)"
+        )
     if _DRIVE_OR_UNC_RE.match(raw_name):
         raise UnsafeArchiveError(f"Drive or UNC prefix forbidden in ZIP member: {raw_name!r}")
     if raw_name.startswith("/") or raw_name.startswith("\\"):
@@ -154,7 +162,7 @@ def validate_zip_member(info: zipfile.ZipInfo) -> List[str]:
     return parts
 
 
-def _ensure_safe_dir(dest_root: Path, rel_parts: List[str]) -> Path:
+def _ensure_safe_dir(dest_root: Path, rel_parts: List[str], created_dirs: List[Path] | None = None) -> Path:
     cur = dest_root
     for part in rel_parts:
         cur = cur / part
@@ -162,6 +170,8 @@ def _ensure_safe_dir(dest_root: Path, rel_parts: List[str]) -> Path:
             st = os.lstat(cur)
         except FileNotFoundError:
             cur.mkdir(mode=0o755, exist_ok=False)
+            if created_dirs is not None:
+                created_dirs.append(cur)
             st = os.lstat(cur)
         if _stat_is_reparse_or_symlink(st):
             raise UnsafeArchiveError(f"Target path component is symlink/reparse point: {cur}")
@@ -239,7 +249,7 @@ def safe_extract_zip(
             compressed_total = 0
             for info, parts in validated:
                 is_dir_entry = info.is_dir() or info.filename.endswith(("/", "\\"))
-                key = tuple(unicodedata.normalize("NFC", p).casefold() for p in parts)
+                key = tuple(unicodedata.normalize("NFKC", p).casefold() for p in parts)
                 if key in seen_paths:
                     raise UnsafeArchiveError(
                         f"Duplicate or case-colliding ZIP member forbidden: {info.filename!r}"
@@ -277,19 +287,25 @@ def safe_extract_zip(
                 )
             if (
                 compressed_total > 0
-                and planned_total > 1024 * 1024
+                and planned_total > 0
                 and (planned_total / compressed_total) > max_compression_ratio
+                and (planned_total > 65536 or max_compression_ratio < 100.0)
             ):
                 raise UnsafeArchiveError("Archive aggregate compression ratio exceeded (zip bomb)")
 
             created_files: List[Path] = []
+            created_dirs: List[Path] = []
+            staged: List[tuple[Path, Path]] = []
+            stage_token = f"{os.getpid()}_{secrets.token_hex(8)}"
             try:
-                for info, parts in validated:
+                # Phase 1: extract every member to a private staging file (0o600) in its parent directory.
+                # Final destination names are never exposed until ALL members pass byte/ratio/CRC checks.
+                for idx_member, (info, parts) in enumerate(validated):
                     if info.is_dir() or info.filename.endswith(("/", "\\")):
-                        _ensure_safe_dir(droot_resolved, parts)
+                        _ensure_safe_dir(droot_resolved, parts, created_dirs)
                         continue
 
-                    parent_dir = _ensure_safe_dir(droot_resolved, parts[:-1])
+                    parent_dir = _ensure_safe_dir(droot_resolved, parts[:-1], created_dirs)
                     target = parent_dir / parts[-1]
                     target_resolved_parent = parent_dir.resolve(strict=True)
                     try:
@@ -297,15 +313,24 @@ def safe_extract_zip(
                     except ValueError as exc:
                         raise UnsafeArchiveError(f"Path escape detected for {target}") from exc
 
-                    # Exclusive atomic creation prevents symlink-following and destructive overwrites
-                    out_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW | _O_BINARY
+                    # Fail closed if destination already exists before staging
                     try:
-                        fd_out = os.open(os.fspath(target), out_flags, 0o644)
-                    except FileExistsError as exc:
+                        os.lstat(target)
                         raise UnsafeArchiveError(
                             f"Refusing to overwrite existing destination file: {target}"
+                        )
+                    except FileNotFoundError:
+                        pass
+
+                    stage_path = parent_dir / f".safezip_{stage_token}_{idx_member}.tmp"
+                    stage_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW | _O_BINARY
+                    try:
+                        fd_out = os.open(os.fspath(stage_path), stage_flags, 0o600)
+                    except FileExistsError as exc:
+                        raise UnsafeArchiveError(
+                            f"Refusing to reuse existing staging file: {stage_path}"
                         ) from exc
-                    created_files.append(target)
+                    staged.append((stage_path, target))
                     member_written = 0
                     with zf.open(info, "r") as src, os.fdopen(fd_out, "wb") as dst:
                         while True:
@@ -319,19 +344,70 @@ def safe_extract_zip(
                                 raise UnsafeArchiveError("Decompressed byte limit exceeded (zip bomb)")
                             if (
                                 info.compress_size > 0
-                                and member_written > 1024 * 1024
+                                and member_written > 65536
                                 and (member_written / info.compress_size) > max_compression_ratio
                             ):
                                 raise UnsafeArchiveError(
                                     f"Streaming compression ratio exceeded for {info.filename!r}"
                                 )
+                            if (
+                                compressed_total > 0
+                                and total_written > 65536
+                                and (total_written / compressed_total) > max_compression_ratio
+                            ):
+                                raise UnsafeArchiveError(
+                                    "Streaming aggregate compression ratio exceeded (zip bomb)"
+                                )
                             dst.write(buf)
+                        dst.flush()
                     extracted_files += 1
+
+                # Phase 2: atomic no-overwrite commit from staged temp files to final paths.
+                for stage_path, target in staged:
+                    if _is_reparse_or_symlink(target.parent):
+                        raise UnsafeArchiveError(f"Target parent became symlink/reparse point: {target.parent}")
+                    target.parent.resolve(strict=True).relative_to(droot_resolved)
+                    if os.name != "nt":
+                        try:
+                            os.chmod(stage_path, 0o644)
+                        except OSError:
+                            pass
+                    try:
+                        # Atomic no-overwrite publish on POSIX and Windows NTFS.
+                        os.link(os.fspath(stage_path), os.fspath(target))
+                        os.unlink(os.fspath(stage_path))
+                    except FileExistsError as exc:
+                        raise UnsafeArchiveError(
+                            f"Refusing to overwrite existing destination file: {target}"
+                        ) from exc
+                    except OSError as exc:
+                        if os.name == "nt" and exc.errno in (errno.EPERM, errno.EINVAL, errno.ENOTSUP, errno.EXDEV):
+                            try:
+                                os.rename(os.fspath(stage_path), os.fspath(target))
+                            except FileExistsError as ren_exc:
+                                raise UnsafeArchiveError(
+                                    f"Refusing to overwrite existing destination file: {target}"
+                                ) from ren_exc
+                        else:
+                            raise
+                    created_files.append(target)
             except Exception:
+                for sp, _ in staged:
+                    try:
+                        if sp.exists() and not _is_reparse_or_symlink(sp):
+                            sp.unlink(missing_ok=True)
+                    except OSError:
+                        pass
                 for cf in created_files:
                     try:
                         if not _is_reparse_or_symlink(cf):
                             cf.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                for cd in reversed(created_dirs):
+                    try:
+                        if not _is_reparse_or_symlink(cd):
+                            cd.rmdir()
                     except OSError:
                         pass
                 raise
