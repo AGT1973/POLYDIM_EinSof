@@ -56,3 +56,11 @@ forbidden_stale_markers:
   - "test_mthc_suite.py"
   - "EJECUTA INMEDIATAMENTE EN TU TERMINAL"
   - "polydim.einsof/tests/polydim_einsof_colab_ii_alumnos.ipynb"
+
+architecture_modules:
+  talos_in: "talos_tap/talos_ir.py"
+  talos_tap: "talos_tap/talos_tap_mcp.py"
+  sota_dec2026: "pmtp/sota_dec2026/test_all_af.py"
+  pgvector_setup: "tools/setup_pgvector_graphrag.py"
+  graphrag_enricher: "tools/kag_graphrag_latent_enricher.py"
+  manifest: "MANIFEST.json"

@@ -27,6 +27,9 @@ POLYDIM solves this for **students/users (zero CLI)** and **AI assistants/develo
 | **Fail-Closed Math VM** | `einsof_mvm_lab/mathesis_duck_vm.py` & `everyday_mvms.py` | Rejects `bool`, `None`, `NaN`, `Inf`, `\|n\| > 2^53`, ragged lists, and categorical-only payloads; isolates text in `label_sideband` across 10 Everyday MVMs. |
 | **`.mth` Compiler (Optional)** | `mthc.py` | Pure-Python emitter producing standalone x86_64 `PE32+` / `ELF64` binaries for constrained linear-algebra loops (no GCC/Rust/LLVM needed). |
 | **Safe Archive Extractor** | `pmtp/safe_zip.py` | Verifies SHA-256 on the open file handle before unpacking and rejects traversal (`..`, `\`), drive/UNC prefixes, symlinks, Windows reparse points, and ADS (`:`). |
+| **Talos In / Talos Tap** | `talos_tap/` (`talos_ir.py`, `talos_isa_v2_gate.py`, `talos_tap_mcp.py`) | Entry gate, ISA v2 verification, and cached private-API bridge (`gemini_interactions_cache_bridge.py`). |
+| **SOTA Dec 2026 Modules (`A–F`)** | `pmtp/sota_dec2026/` | Symmetrized residual polar retraction (`polar_sym_res`), `COLORS` LoRA consolidator, KV gauge audit, Tucker-4D, and quantum LPDO/non-Markov checks. |
+| **pgvector & GraphRAG Memory** | `tools/setup_pgvector_graphrag.py`, `tools/kag_graphrag_latent_enricher.py` | Hybrid PostgreSQL 16 HNSW vector store + causal cross-session GraphRAG indexing. |
 
 ---
 
