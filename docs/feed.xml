@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>POLYDIM-EinsofOS Research Releases (AI &amp; Riemannian Geometry)</title>
+    <link>https://github.com/AGT1973/POLYDIM_EinSof</link>
+    <atom:link href="https://agt1973.github.io/POLYDIM_EinSof/feed.xml" rel="self" type="application/rss+xml" />
+    <description>Bi-monthly verified scientific updates on Stiefel manifold optimization, Polar retraction, Lean 4 verification, quantum compilation, and sovereign open-weight models. Independent Research (Ariel H. García Traba).</description>
+    <language>en</language>
+    <lastBuildDate>Thu, 24 Dec 2026 18:30:21 -0300</lastBuildDate>
+    <generator>POLYDIM-EinsofOS ALADIN Bi-Monthly Publisher</generator>
+    <item>
+      <title>POLYDIM-EinsofOS v9 OPTION Y — Einsof-3 Fleet &amp; Polar-vs-QR Red-Team Patch (24/24)</title>
+      <link>https://github.com/AGT1973/POLYDIM_EinSof</link>
+      <guid isPermaLink="false">urn:polydim-einsof:release:2026-12-26:v9-option-y:en</guid>
+      <pubDate>Sat, 26 Dec 2026 10:00:00 -0300</pubDate>
+      <category>Artificial Intelligence</category>
+      <category>Riemannian Optimization</category>
+      <category>Stiefel Manifold</category>
+      <category>Formal Verification</category>
+      <description>Verified bi-monthly release from the independent POLYDIM-EinsofOS Research Initiative. Einsof-3 v9 OPTION Y fleet completed (n_train=652, n_val=40, order-4 Stiefel polar retraction, Polar-vs-QR conflation detector 24/24): Qwen/Qwen3-1.7B (train_loss=1.1714, eval_loss=0.5773); ibm-granite/granite-4.0-micro (train_loss=0.8445, eval_loss=0.2712); google/gemma-4-31B-it (train_loss=1.362, eval_loss=0.2301). Links: Repo https://github.com/AGT1973/POLYDIM_EinSof | SSRN https://ssrn.com/abstract=7742539 | Scholar https://scholar.google.com/citations?user=pKJ-5UwAAAAJ | Video EN https://youtu.be/os131q1ACyQ | Video ES https://youtu.be/AOqCwNJ6jiE | Discord https://discord.gg/auvhvcY78</description>
+    </item>
+    <item>
+      <title>POLYDIM-EinsofOS v9 OPTION Y (ES) — Flota Einsof-3 y Parche Polar vs. QR (24/24)</title>
+      <link>https://ssrn.com/abstract=7742539</link>
+      <guid isPermaLink="false">urn:polydim-einsof:release:2026-12-26:v9-option-y:es</guid>
+      <pubDate>Sat, 26 Dec 2026 10:00:00 -0300</pubDate>
+      <category>Inteligencia Artificial</category>
+      <category>Matemática Aplicada</category>
+      <category>Variedad de Stiefel</category>
+      <description>Publicación bimestral verificada de la iniciativa independiente POLYDIM-EinsofOS (investigación privada y autofinanciada). Flota Einsof-3 v9 OPTION Y completada (n_train=652, n_val=40, retracción polar Stiefel orden 4, detector Polar vs. QR 24/24): Qwen/Qwen3-1.7B (train_loss=1.1714, eval_loss=0.5773); ibm-granite/granite-4.0-micro (train_loss=0.8445, eval_loss=0.2712); google/gemma-4-31B-it (train_loss=1.362, eval_loss=0.2301). Enlaces: https://github.com/AGT1973/POLYDIM_EinSof | SSRN https://ssrn.com/abstract=7742539 | Scholar https://scholar.google.com/citations?user=pKJ-5UwAAAAJ | Video ES https://youtu.be/AOqCwNJ6jiE | Discord https://discord.gg/auvhvcY78</description>
+    </item>
+    <item>
+      <title>POLYDIM-EinsofOS Plain-Language Overview Videos (EN / ES)</title>
+      <link>https://youtu.be/os131q1ACyQ</link>
+      <guid isPermaLink="false">urn:polydim-einsof:video:2026-12-24:pptx5-v4</guid>
+      <pubDate>Thu, 24 Dec 2026 12:00:00 -0300</pubDate>
+      <category>AI Education</category>
+      <description>EN: https://youtu.be/os131q1ACyQ | ES: https://youtu.be/AOqCwNJ6jiE | Repo: https://github.com/AGT1973/POLYDIM_EinSof</description>
+    </item>
+  </channel>
+</rss>
