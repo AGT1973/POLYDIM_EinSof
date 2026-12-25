@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 320" width="100%" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E3A8A"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="920" height="320" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="460" y="28" text-anchor="middle" font-size="15" font-weight="bold" fill="#0F172A">Geometría de Retracción Polar en V_k(ℝ^D) y Compensación Numérica de Neumaier</text>
+
+  <rect x="24" y="48" width="430" height="252" rx="8" fill="#FFFFFF" stroke="#94A3B8"/>
+  <text x="239" y="70" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1E3A8A">A. Retracción Polar de Orden 4 sobre V_k(ℝ^D)</text>
+  <path d="M 60 245 Q 235 130 415 245" fill="none" stroke="#0F766E" stroke-width="3.5"/>
+  <path d="M 60 245 Q 235 130 415 245 L 415 275 L 60 275 Z" fill="#CCFBF1" opacity="0.45"/>
+  <text x="239" y="268" text-anchor="middle" font-size="11" font-weight="bold" fill="#134E4A">Variedad de Stiefel V_k(ℝ^D) = { W ∈ ℝ^(D×k) : WᵀW = I_k }</text>
+
+  <circle cx="170" cy="197" r="6" fill="#0F766E"/>
+  <text x="155" y="218" font-size="11" font-weight="bold" fill="#0F766E">W_t</text>
+
+  <line x1="170" y1="197" x2="295" y2="120" stroke="#1E3A8A" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr2)"/>
+  <circle cx="298" cy="118" r="5" fill="#B45309"/>
+  <text x="308" y="118" font-size="11" font-weight="bold" fill="#B45309">Z_0 = W_t - η∇_R f</text>
+
+  <path d="M 298 118 Q 310 165 292 195" fill="none" stroke="#DC2626" stroke-width="2.2" marker-end="url(#arr2)"/>
+  <circle cx="292" cy="197" r="6" fill="#0F766E"/>
+  <text x="304" y="214" font-size="11" font-weight="bold" fill="#0F766E">W_{t+1} = R_W(Z_0)</text>
+  <text x="320" y="158" font-size="10" fill="#DC2626">Newton-Schulz</text>
+  <text x="320" y="171" font-size="10" fill="#DC2626">(Orden 4)</text>
+
+  <rect x="470" y="48" width="426" height="252" rx="8" fill="#FFFFFF" stroke="#94A3B8"/>
+  <text x="683" y="70" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#0F766E">B. Sumación Compensada de Neumaier (Teorema 1)</text>
+
+  <rect x="492" y="90" width="382" height="52" rx="6" fill="#FEF2F2" stroke="#FCA5A5"/>
+  <text x="506" y="110" font-size="11" font-weight="bold" fill="#991B1B">Suma Estándar IEEE-754 (Sin Compensación)</text>
+  <text x="506" y="128" font-size="10" fill="#7F1D1D">Error crece como O(D·ε_mach) → Cancelación catastrófica en D ≥ 10⁶</text>
+
+  <rect x="492" y="156" width="382" height="68" rx="6" fill="#EFF6FF" stroke="#3B82F6"/>
+  <text x="506" y="176" font-size="11" font-weight="bold" fill="#1E40AF">Algoritmo Fast2Sum / Neumaier</text>
+  <text x="506" y="194" font-size="10.5" fill="#0F172A">t = s + x_i ;  c += (|s| ≥ |x_i|) ? (s - t) + x_i : (x_i - t) + s</text>
+  <text x="506" y="212" font-size="10" fill="#1E3A8A">Preserva los bits bajos perdidos en el término de compensación c</text>
+
+  <rect x="492" y="236" width="382" height="50" rx="6" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="506" y="256" font-size="11" font-weight="bold" fill="#134E4A">Cota Garantizada en Productos Internos (WᵀW)</text>
+  <text x="506" y="274" font-size="10.5" fill="#0F766E">Defecto de isometría ||WᵀW - I_k||_F ≤ 10⁻¹⁵ (precisión de máquina)</text>
+</svg>

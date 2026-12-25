@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 310" width="100%" font-family="Segoe UI, Arial, sans-serif">
+  <rect x="0" y="0" width="920" height="310" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="460" y="28" text-anchor="middle" font-size="15" font-weight="bold" fill="#0F172A">Taxonomía de Retracciones en la Variedad de Stiefel V_k(ℝ^D) y Transporte IPC</text>
+
+  <rect x="24" y="48" width="424" height="240" rx="8" fill="#FFFFFF" stroke="#94A3B8"/>
+  <text x="236" y="72" text-anchor="middle" font-size="13" font-weight="bold" fill="#1E3A8A">1. Métodos de Retracción en V_k(ℝ^D)</text>
+  <rect x="42" y="88" width="388" height="42" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+  <text x="54" y="106" font-size="11" font-weight="bold" fill="#1E40AF">QR / MGS2 (Gram-Schmidt Modificado Doble)</text>
+  <text x="54" y="122" font-size="10" fill="#334155">Dependiente del orden de columnas • No equivariante bajo O(k)</text>
+
+  <rect x="42" y="138" width="388" height="42" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+  <text x="54" y="156" font-size="11" font-weight="bold" fill="#1E40AF">Transformada de Cayley</text>
+  <text x="54" y="172" font-size="10" fill="#334155">Requiere inversión matricial O(D³) • Singularidad en autovalores -1</text>
+
+  <rect x="42" y="188" width="388" height="42" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+  <text x="54" y="206" font-size="11" font-weight="bold" fill="#1E40AF">Polar Exacta vía SVD</text>
+  <text x="54" y="222" font-size="10" fill="#334155">Óptima en Frobenius • Costosa en tiempo real (cuello en GPU/CPU)</text>
+
+  <rect x="42" y="238" width="388" height="42" rx="5" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="54" y="256" font-size="11" font-weight="bold" fill="#134E4A">Newton-Schulz Orden 4 + Pre-acond. Frobenius (POLYDIM)</text>
+  <text x="54" y="272" font-size="10" fill="#0F766E">Solo GEMM • Convergencia cuártica • ||WᵀW - I_k||_F ≤ 10⁻¹⁵</text>
+
+  <rect x="472" y="48" width="424" height="240" rx="8" fill="#FFFFFF" stroke="#94A3B8"/>
+  <text x="684" y="72" text-anchor="middle" font-size="13" font-weight="bold" fill="#0F766E">2. Taxonomía de Transporte IPC (D = 4096)</text>
+
+  <rect x="490" y="88" width="388" height="42" rx="5" fill="#FEF2F2" stroke="#FECACA"/>
+  <text x="502" y="106" font-size="11" font-weight="bold" fill="#991B1B">JSON / Texto UTF-8</text>
+  <text x="502" y="122" font-size="10" fill="#7F1D1D">Serialización 1D destructiva • ~5,421 µs • Pérdida de precisión</text>
+
+  <rect x="490" y="138" width="388" height="42" rx="5" fill="#FFFBEB" stroke="#FDE68A"/>
+  <text x="502" y="156" font-size="11" font-weight="bold" fill="#92400E">Sockets TCP Loopback / gRPC</text>
+  <text x="502" y="172" font-size="10" fill="#78350F">Copia kernel-space + pila de red • ~2,925 µs</text>
+
+  <rect x="490" y="188" width="388" height="42" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+  <text x="502" y="206" font-size="11" font-weight="bold" fill="#1E40AF">C-Pickle / Demonios SHM (Plasma / Ray)</text>
+  <text x="502" y="222" font-size="10" fill="#334155">Requiere broker/GC externo • C-Pickle ~13.9 µs sin Seqlock ni MAC</text>
+
+  <rect x="490" y="238" width="388" height="42" rx="5" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="502" y="256" font-size="11" font-weight="bold" fill="#134E4A">PmtpShmBus v2.1 (Zero-Copy + BLAKE2s-64)</text>
+  <text x="502" y="272" font-size="10" fill="#0F766E">Sin daemon • ~2.77 µs (Inmutable) • Libre de lecturas desgarradas</text>
+</svg>

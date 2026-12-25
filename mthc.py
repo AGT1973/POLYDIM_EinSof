@@ -71,7 +71,8 @@ KEYWORDS = {
     'LYAPUNOV_DREAM', 'TANGENT_PROJECTION', 'ASSERT_STIEFEL',
     'SYMPLECTIC_COVARIANT_UK', 'ROT_SYMPLECTIC_UK', 'NEUMAIER_REDUCE', 'EXP_SE3', 'LOG_SE3', 'SYMPLECTIC_STEP',
     'LOGIC_ORTHO_NOT', 'LOGIC_MEET_PROJ', 'LOGIC_JOIN_SPAN', 'LOGIC_SASAKI_IMPL', 'LOGIC_FALSUM_GATE',
-    'MANIFOLD', 'SLAB', 'KERNEL', 'FN', 'LET', 'CONST', 'RETURN', 'EMIT', 'PRINT', 'EXIT'
+    'MANIFOLD', 'SLAB', 'KERNEL', 'FN', 'LET', 'CONST', 'RETURN', 'EMIT', 'PRINT', 'EXIT',
+    'REQUIRES', 'ENSURES',
 }
 
 IDEOGRAM_ALIASES = {
@@ -304,7 +305,8 @@ class Parser:
             'CLIFFORD_MULT', 'DIALECTIC_LYAPUNOV', 'PMTP_TELEPATHY', 'COLLAPSE_MMIO', 'COLLAPSE_1D_MMIO',
             'HALT_EQUILIBRIUM', 'LYAPUNOV_DREAM', 'TANGENT_PROJECTION', 'ASSERT_STIEFEL',
             'SYMPLECTIC_COVARIANT_UK', 'ROT_SYMPLECTIC_UK', 'NEUMAIER_REDUCE', 'EXP_SE3', 'LOG_SE3', 'SYMPLECTIC_STEP',
-            'LOGIC_ORTHO_NOT', 'LOGIC_MEET_PROJ', 'LOGIC_JOIN_SPAN', 'LOGIC_SASAKI_IMPL', 'LOGIC_FALSUM_GATE'
+            'LOGIC_ORTHO_NOT', 'LOGIC_MEET_PROJ', 'LOGIC_JOIN_SPAN', 'LOGIC_SASAKI_IMPL', 'LOGIC_FALSUM_GATE',
+            'REQUIRES', 'ENSURES',
         }
         if val not in opcodes:
             return False
@@ -1884,6 +1886,8 @@ def validate_program_static_bounds(ast: ASTNode) -> Dict[str, Any]:
     """
     distinct_slabs: List[int] = []
     op_records: List[Dict[str, Any]] = []
+    requires_contracts: List[Dict[str, Any]] = []
+    ensures_contracts: List[Dict[str, Any]] = []
     max_payload_end = 0
 
     def _reg_slab(sid: int) -> int:
@@ -1909,6 +1913,48 @@ def validate_program_static_bounds(ast: ASTNode) -> Dict[str, Any]:
         if stmt.type != ASTNodeType.OPCODE_STMT:
             continue
         op = stmt.attrs.get('opcode', 'OPCODE')
+        if op in ('REQUIRES', 'ENSURES'):
+            import math
+            c_slab = int(stmt.attrs.get('SLAB', stmt.attrs.get('DEST', 0)))
+            if c_slab < 0 or c_slab > 0xFFFF:
+                raise ValueError(f"ContractError en inst {idx} ({op}): SLAB 0x{c_slab:X} fuera de [0x0, 0xFFFF]")
+            if op == 'REQUIRES':
+                finite_flag = int(stmt.attrs.get('FINITE', 1))
+                max_bytes = int(stmt.attrs.get('MAX_BYTES', MAX_SLAB_PAYLOAD_BYTES))
+                min_rank = int(stmt.attrs.get('MIN_RANK', 1))
+                if finite_flag != 1:
+                    raise ValueError(f"ContractViolationError en inst {idx} (REQUIRES): FINITE={finite_flag} debe ser 1 (fail-closed)")
+                if max_bytes <= 0 or max_bytes > MAX_SLAB_PAYLOAD_BYTES:
+                    raise ValueError(f"ContractViolationError en inst {idx} (REQUIRES): MAX_BYTES={max_bytes} fuera de (0, {MAX_SLAB_PAYLOAD_BYTES}]")
+                if min_rank < 1:
+                    raise ValueError(f"ContractViolationError en inst {idx} (REQUIRES): MIN_RANK={min_rank} debe ser >= 1")
+                requires_contracts.append({
+                    "inst": idx,
+                    "slab_id": c_slab,
+                    "finite": finite_flag,
+                    "max_bytes": max_bytes,
+                    "min_rank": min_rank,
+                })
+            else:
+                tol_raw = float(stmt.attrs.get('STIEFEL_TOL', 1e-12))
+                disjoint_flag = int(stmt.attrs.get('DISJOINT', 1))
+                max_slabs_c = int(stmt.attrs.get('MAX_SLABS', MAX_BSS_SLABS))
+                if not math.isfinite(tol_raw) or tol_raw <= 0.0 or tol_raw > 1e-6:
+                    raise ValueError(f"ContractViolationError en inst {idx} (ENSURES): STIEFEL_TOL={tol_raw} inválido (requiere 0 < tol <= 1e-6)")
+                if disjoint_flag not in (0, 1):
+                    raise ValueError(f"ContractViolationError en inst {idx} (ENSURES): DISJOINT={disjoint_flag} debe ser 0 o 1")
+                if max_slabs_c < 1 or max_slabs_c > (MAX_BSS_TOTAL_BYTES // SLAB_STRIDE_BYTES):
+                    raise ValueError(f"ContractViolationError en inst {idx} (ENSURES): MAX_SLABS={max_slabs_c} fuera de cota")
+                ensures_contracts.append({
+                    "inst": idx,
+                    "slab_id": c_slab,
+                    "stiefel_tol": tol_raw,
+                    "tol_scaled_inv": int(round(1.0 / tol_raw)) if tol_raw > 0 else 0,
+                    "disjoint": disjoint_flag,
+                    "max_slabs": max_slabs_c,
+                })
+            continue
+
         if op not in STIEFEL_ADMISSIBLE_OPCODES:
             raise ValueError(f"StaticAdmissibilityError: opcode no admitido '{op}'")
 
@@ -1972,6 +2018,37 @@ def validate_program_static_bounds(ast: ASTNode) -> Dict[str, Any]:
     bss_size_bytes = max(BSS_SIZE, ((raw_bss_needed + SEC_ALIGN - 1) // SEC_ALIGN) * SEC_ALIGN)
     max_bss_slabs = bss_size_bytes // slab_stride_bytes
 
+    # Cross-check REQUIRES/ENSURES contracts against actual program op_records and slab layout
+    for req in requires_contracts:
+        sid = req["slab_id"]
+        if sid not in distinct_slabs:
+            raise ValueError(f"ContractViolationError (REQUIRES): SLAB 0x{sid:X} no referenciado por ningún opcode")
+        slot = distinct_slabs.index(sid)
+        req["slot"] = slot
+        for r in op_records:
+            if r["dest_id"] == sid:
+                if r["bytes"] > req["max_bytes"]:
+                    raise ValueError(
+                        f"ContractViolationError (REQUIRES): inst {r['inst']} ({r['op']}) usa {r['bytes']} B > MAX_BYTES={req['max_bytes']}"
+                    )
+                if r["k"] < req["min_rank"]:
+                    raise ValueError(
+                        f"ContractViolationError (REQUIRES): inst {r['inst']} ({r['op']}) tiene K={r['k']} < MIN_RANK={req['min_rank']}"
+                    )
+    for ens in ensures_contracts:
+        sid = ens["slab_id"]
+        if sid not in distinct_slabs:
+            raise ValueError(f"ContractViolationError (ENSURES): SLAB 0x{sid:X} no referenciado por ningún opcode")
+        ens["slot"] = distinct_slabs.index(sid)
+        if len(distinct_slabs) > ens["max_slabs"]:
+            raise ValueError(
+                f"ContractViolationError (ENSURES): num_slabs={len(distinct_slabs)} excede MAX_SLABS={ens['max_slabs']}"
+            )
+        if ens["max_slabs"] > max_bss_slabs:
+            raise ValueError(
+                f"ContractViolationError (ENSURES): MAX_SLABS={ens['max_slabs']} excede max_bss_slabs={max_bss_slabs}"
+            )
+
     return {
         "distinct_slabs": distinct_slabs,
         "num_slabs": len(distinct_slabs),
@@ -1979,6 +2056,10 @@ def validate_program_static_bounds(ast: ASTNode) -> Dict[str, Any]:
         "bss_size_bytes": bss_size_bytes,
         "max_bss_slabs": max_bss_slabs,
         "op_records": op_records,
+        "contracts": {
+            "requires": requires_contracts,
+            "ensures": ensures_contracts,
+        },
     }
 
 
@@ -2017,11 +2098,58 @@ def emit_lean_proof_and_verify(
         f"payloadBytes := {_require_nonneg_int('bytes', r['bytes'])} }}"
         for r in ops
     )
+    contracts = static_info.get("contracts") or {}
+    req_list = contracts.get("requires") or []
+    ens_list = contracts.get("ensures") or []
+    req_lean = ", ".join(
+        f"{{ slot := {c['slot']}, finiteReq := {c['finite']}, maxBytes := {c['max_bytes']}, minRank := {c['min_rank']} }}"
+        for c in req_list
+    )
+    ens_lean = ", ".join(
+        f"{{ slot := {c['slot']}, tolInv := {c['tol_scaled_inv']}, disjointReq := {c['disjoint']}, maxSlabs := {c['max_slabs']} }}"
+        for c in ens_list
+    )
+    contract_lean_block = f"""
+structure ContractReq where
+  slot : Nat
+  finiteReq : Nat
+  maxBytes : Nat
+  minRank : Nat
+  deriving Repr
+
+structure ContractEns where
+  slot : Nat
+  tolInv : Nat
+  disjointReq : Nat
+  maxSlabs : Nat
+  deriving Repr
+
+def reqContracts : List ContractReq := [{req_lean}]
+def ensContracts : List ContractEns := [{ens_lean}]
+
+def reqSafe (c : ContractReq) : Bool :=
+  (c.slot < numSlabs) && (c.finiteReq == 1) && (c.maxBytes > 0) && (c.maxBytes <= slabStride) && (c.minRank >= 1)
+
+def ensSafe (c : ContractEns) : Bool :=
+  (c.slot < numSlabs) && (c.tolInv >= 1000000) && (numSlabs <= c.maxSlabs) && (c.maxSlabs <= maxSlabs)
+
+def opSatisfiesReq (c : ContractReq) (i : InstBound) : Bool :=
+  (i.destSlot != c.slot) || (i.payloadBytes <= c.maxBytes)
+
+def allOpsSatisfyReqs : Bool :=
+  reqContracts.all (fun c => programOps.all (opSatisfiesReq c))
+
+theorem all_requires_valid : reqContracts.all reqSafe = true := by decide
+
+theorem all_ensures_valid : ensContracts.all ensSafe = true := by decide
+
+theorem all_ops_satisfy_requires : allOpsSatisfyReqs = true := by decide
+"""
     lean_src = f"""/-
-  MATHESIS PCC CERTIFICATE (Auto-generated by mthc.py v1.5)
+  MATHESIS PCC CERTIFICATE (Auto-generated by mthc.py v1.6 — OPTION Y Contracts)
   Source SHA256: {src_sha256}
   TCB Boundary: Lean 4 certifies IR slab memory bounds, disjoint slot intervals,
-  and opcode admissibility. Hardware runtime ASSERT_STIEFEL verifies IEEE-754 FP64
+  opcode admissibility, and formal REQUIRES/ENSURES contract obligations. Hardware runtime ASSERT_STIEFEL verifies IEEE-754 FP64
   orthonormality ||X^T X - I_k||_F <= 1e-13.
 -/
 namespace Mathesis.PCC
@@ -2055,7 +2183,7 @@ theorem disjoint_distinct_slots (a b : Nat) (h : a < b) :
   exact h2
 
 theorem all_insts_memory_safe : programOps.all instSafe = true := by decide
-
+{contract_lean_block}
 end Mathesis.PCC
 """
     # Fail-closed guard against covert sorry/admit/axiom/native_decide (RT-07/RT-33/RT-34)
@@ -2086,9 +2214,11 @@ end Mathesis.PCC
         "lean_verified": bool(verify_lean and lean_exit == 0),
         "lean_exit_code": lean_exit,
         "lean_verify_ms": lean_ms,
+        "contracts_requires_count": len(req_list),
+        "contracts_ensures_count": len(ens_list),
         "tcb_note": (
-            "Lean 4 certifies IR slab bounds, slot disjointness (no-aliasing), and opcode admissibility; "
-            "runtime ASSERT_STIEFEL validates IEEE-754 FP64 orthonormality."
+            "Lean 4 certifies IR slab bounds, slot disjointness (no-aliasing), opcode admissibility, "
+            "and formal REQUIRES/ENSURES contract obligations; runtime ASSERT_STIEFEL validates IEEE-754 FP64 orthonormality."
         ),
     }
 

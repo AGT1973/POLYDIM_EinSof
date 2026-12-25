@@ -149,6 +149,83 @@ This doctoral dissertation formulates, proves, and silicon-verifies a **unified 
 
 ***
 
+
+
+
+## ÍNDICE DE FIGURAS, DIAGRAMAS Y ESQUEMAS VECTORIALES
+
+- **Figura 1.1** (SVG Vectorial): Esquema comparativo del colapso por discretización 1D (Desigualdad de Procesamiento de Datos de Shannon) frente al transporte continuo zero-copy PMTP sobre $V_k(\mathbb{R}^D)$.
+- **Figura 1.2** (Figura Alta Res.): Proyección geométrica del colapso unidimensional frente a la preservación de estructura ortogonal en la variedad de Stiefel.
+- **Figura 1.3** (Figura Alta Res.): Desglose cuantitativo del cuello de botella de serialización 1D frente al bus de memoria compartida PMTP.
+- **Figura 1.4** (Figura Alta Res.): Crisis de costo y latencia por tokenización intermedia frente a intercambio tensorial directo.
+- **Figura 1.5** (Figura Alta Res.): Desglose de latencias medidas en silicio clásico por etapa de serialización y transporte.
+- **Figura 2.1** (Figura Alta Res.): Geometría de la variedad de Stiefel $V_k(\mathbb{R}^D)$ y alineamiento ortogonal de Procrustes entre subespacios.
+- **Figura 2.2** (SVG Vectorial): Taxonomía comparada de retracciones riemannianas en $V_k(\mathbb{R}^D)$ y protocolos de transporte IPC en memoria compartida.
+- **Figura 3.1** (Figura Alta Res.): Esquema de sumación compensada de Neumaier (`Fast2Sum`) y preservación de bits bajos en alta dimensión.
+- **Figura 3.2** (Figura Alta Res.): Rescate numérico de precisión IEEE-754 mediante compensación de Neumaier frente a suma estándar no compensada.
+- **Figura 3.3** (SVG Vectorial): Esquema geométrico de la retracción polar de orden 4 (Newton-Schulz) sobre $V_k(\mathbb{R}^D)$ y cota de Neumaier.
+- **Figura 3.4** (Figura Alta Res.): Convergencia cuártica de Newton-Schulz pre-acondicionado respecto al defecto de isometría $\|W^T W - I_k\|_F$.
+- **Figura 3.5** (Figura Alta Res.): Comparativa de estabilidad y costo computacional entre QR/MGS2, Cayley, Polar SVD y Newton-Schulz orden 4.
+- **Figura 3.6** (SVG Vectorial): Verificación vectorial de isometría en variedad de Stiefel tras múltiples pasos de retracción.
+- **Figura 4.1** (SVG Vectorial): Arquitectura de silicio completa: Descriptor ABI v2.1 de 64 bytes alineado a caché y pipeline nativo `Mathesis MTHC`.
+- **Figura 4.2** (Figura Alta Res.): Anatomía campo por campo del descriptor `SLAB_ID` de 64 bytes con autenticación BLAKE2s-64.
+- **Figura 4.3** (Figura Alta Res.): Layout de memoria compartida `PmtpShmBus` v2.1 y máquina de estados del protocolo Seqlock multi-escritor/multi-lector.
+- **Figura 4.4** (Figura Alta Res.): Arquitectura del compilador `Mathesis MTHC` y puente de verificación formal.
+- **Figura 4.5** (Figura Alta Res.): Flujo pedagógico y nativo de `mthc.py` hacia binarios PE32+/ELF64 sin dependencias externas.
+- **Figura 5.1** (SVG Vectorial): Comparativa logarítmica de latencia mediana en $D = 4096$: PMTP Inmutable (2.77 µs) y Seqlock (~4.10 µs) frente a C-Pickle, TCP y JSON.
+- **Figura 5.2** (Figura Alta Res.): Benchmark comparativo *head-to-head* en silicio clásico entre regímenes PMTP y líneas base de serialización.
+- **Figura 5.3** (Figura Alta Res.): Reducción de latencia y tráfico de memoria compartida en intercambio de estados KV/latentes.
+- **Figura 5.4** (Figura Alta Res.): Retención de alineamiento semántico y geométrico mediante mapeo ortogonal de Procrustes entre modelos heterogéneos.
+- **Figura 5.5** (Figura Alta Res.): Mecanismo de disparo nativo Mathesis (`<|mathesis|>`) y compuerta semántica de salida.
+- **Figura 6.1** (Figura Alta Res.): Topología Heavy-Hexagonal de 156 qubits (IBM Heron r2) y perfil de decaimiento térmico $T_1$.
+- **Figura 6.2** (SVG Vectorial): Evolución de curvas espectrales de matrices de Gram medidas en procesadores físicos IBM Heron.
+- **Figura 6.3** (SVG Vectorial): Estructura de matrices de Gram experimentales en hardware cuántico superconductor de 156 qubits.
+- **Figura 6.4** (SVG Vectorial): Desacople termodinámico (15 mK → 300 K), inversión dual TREX + Pauli-Lindblad y superioridad 19.985× del Teorema 29.
+- **Figura 6.5** (Figura Alta Res.): Comparación empírica multi-hardware (Heron r2 vs. Eagle r3 vs. EinsofOS continuo) para circuitos profundos.
+- **Figura 7.1** (SVG Vectorial): Compuerta de admisibilidad en 3 niveles (`.mth` → `St(k,D)` → `Gr(k,D)`) y verificación determinista `TALOS-ISA v2`.
+- **Figura 7.2** (Figura Alta Res.): Frontera simétrica de límites negativos y cotas empíricas honestas reportadas tras las rondas de auditoría externa.
+- **Figura 8.1** (Figura Alta Res.): Ecosistema pedagógico y de co-working humano-IA cero-barreras de la suite POLYDIM / EinsofOS.
+- **Figura A.1** (SVG Vectorial): Mitigación de *barren plateaus* observada en experimentos físicos sobre IBM Quantum Heron r2.
+
+### Índice de Teoremas, Lemas y Anexos Formales
+
+- 3.1 Lema 1 y Teorema 1: Cota de Redondeo en Sumación Compensada de Neumaier (`Fast2Sum`)
+- 3.2 Lema 2: Pre-Acondicionamiento de Frobenius Libre de SVD y Dominio de Contracción
+- 3.3 Teorema 2: Identidad Polinómica Exacta y Convergencia Cuártica de Newton-Schulz
+- 3.4 Teorema 3: Inyección Co-Isométrica Completa en $\ker(W)$, Variante Suave de Tikhonov y Cota de Lipschitz Compacta
+- 3.5 Teorema 4: Identidad Bit a Bit en Régimen Inmutable y Libertad de Lecturas Desgarradas en Régimen Seqlock
+- 3.6 Teorema 5: Factorización Simpléctica Remediada en $\mathrm{SO}(2)$ e Invarianza en Hiperboloide de Minkowski
+- 3.7 Teorema Constitucional (Regla 19): Teoremas Duales de Doble Corroboración en Silicio y Espacio de Hilbert
+- 3.8 Principio de Pasaje Cognitivo Inter-IA: No-Traducción, Colapso Efímero Multimodal y Aplicación Ciberfísica Aeroespacial (Teoremas 27 y 28)
+- 3.9 Teorema de Superioridad del Cómputo Continuo Latente sobre Circuitos Cuánticos NISQ con Infidelidad y Despolarización (Teorema 29, ID 1975)
+- 6.11 Reconfirmación Cruzada Multi-Hardware Inter-Generacional: Heron r2 vs. Eagle r3 y Demostración Empírica del Teorema de Superioridad EinsofOS Latente (Reglas 19.1 y 19.2)
+- Anexo Teorema 34 (2026-12-03): Compuerta de Admisibilidad en 3 Niveles, Cociente de Grassmann $\mathrm{Gr}(k,D)$ y Remediación T1–T6
+- Anexo Teorema 35 (2026-12-03): Ideograma Lógico-Ortomodular en $\mathrm{Gr}(k,D)$ y Remediación del Compilador Mathesis
+- Anexo Teorema 36 (2026-12-06): Control Conformal Ponderado, Frontera Ternaria-Stiefel, Paginación Asimétrica y Sheaf/Hodge 1-Laplacian
+- Anexo Teorema 37 (2026-12-24): `TALOS-ISA v2`, Verificación Determinista Anti-Fabricación (`EvidenceLedger`), Retracción Polar-Gauge Endurecida y Alineación `EINSOF-3 OPTION Y`
+- 37.2 Teorema 37 (Retracción Polar-Gauge Invariante de Escala y No-Implicación de Telemetría)
+
+### Índice de Tablas Empíricas y Especificaciones
+
+- Tabla 1: GLOSARIO DE NOTACIÓN Y SÍMBOLOS MATEMÁTICOS
+- Tabla 2: Tabla 3.1: Comparativa Cuantitativa de Silicio: EinsofOS Latente $\mathrm{St}(50, 2048)$ vs. Circuito NISQ 50-Qubits
+- Tabla 3: Tabla de datos
+- Tabla 4: Tabla de datos
+- Tabla 5: Tabla de datos
+- Tabla 6: 5.4 Evaluación de Difusión Concurrente Multi-Lector ($1 \to M$, $M \in [1, 16]$)
+- Tabla 7: Tabla de datos
+- Tabla 8: Tabla de datos
+- Tabla 9: 5.10 Universal Procrustes Anchor Handshake (`< 50 ms`) y Cadena de Impedancia de 50 Saltos (Visión 2030)
+- Tabla 10: Tabla de datos
+- Tabla 11: 6.4 Resultados Experimentales Físicos en 22 Cargas de Trabajo sobre Procesadores IBM Heron
+- Tabla 12: 6.6 Análisis de Frontera de Pareto: `Stiefel-VQE` vs. `QAOA` ($p=1, 2, 3$) — Supervivencia Analítica vs. Retención Medida
+- Tabla 13: Tabla IX-B: Matriz Empírica de Reconfirmación Cruzada Multi-Hardware (Heron r2 vs. Eagle r3 vs. EinsofOS)
+- Tabla 14: 7.2 Registro Completo de Vulnerabilidades Críticas y No Críticas Detectadas (`REM-01` a `REM-32`)
+- Tabla 15: Tabla X: Matriz Comparativa de Dictámenes del Tribunal de Sabios SOTA
+- Tabla 16: Apéndice C: Parámetros Físicos de Calibración de los Procesadores IBM Heron Evaluados
+- Tabla 17: 37.4 Evidencia Empírica Simétrica (`TALOS-ISA v1/v2` y Flota `EINSOF-3 OPTION Y`)
+- Tabla 18: Actualización Verificada (2026-12-24): Cierre Completo Flota Kaggle `v9 OPTION Y`, Parche `detect_qr_conflation` (`24/24`) y Suite DOCX Limpia
+
 ## GLOSARIO DE NOTACIÓN Y SÍMBOLOS MATEMÁTICOS
 
 | Símbolo | Definición Matemática y Física |
@@ -181,6 +258,18 @@ En los sistemas modernos de aprendizaje profundo, el cómputo interno de los mod
 1. **Pérdida de Estructura Geométrica Continua:** El colapso mediante `argmax` o muestreo estocástico sobre un vocabulario finito ($|\mathcal{V}| \approx 32\,000 - 150\,000$) destruye distancias geodésicas, ángulos relativos en subespacios ortogonales y simetrías continuas del grupo especial ortogonal $\mathrm{SO}(D)$.
 2. **Dominancia de Latencia de Serialización y Copia:** La codificación decimal IEEE-754 a texto ASCII, la reserva repetida de buffers en memoria dinámica (*heap*) y las transiciones de anillo de privilegio en sockets TCP consumen varios milisegundos por intercambio ($7.65\,\text{ms}$ medidos para un solo vector de $D=4096$), superando en tres órdenes de magnitud el tiempo de acceso a páginas físicas compartidas en memoria RAM.
 
+
+<!-- THESIS_FIG_START -->
+![Figura 1.1: Esquema comparativo del colapso por discretización 1D (Desigualdad de Procesamiento de Datos de Shannon) frente al transporte continuo zero-copy PMTP sobre $V_k(\mathbb{R}^D)$.](thesis_figures/svg/svg_cap1_shannon_dpi_vs_pmtp.svg)
+
+*Figura 1.1: Esquema comparativo del colapso por discretización 1D (Desigualdad de Procesamiento de Datos de Shannon) frente al transporte continuo zero-copy PMTP sobre $V_k(\mathbb{R}^D)$.*
+
+![Figura 1.2: Proyección geométrica del colapso unidimensional frente a la preservación de estructura ortogonal en la variedad de Stiefel.](thesis_figures/img/cap1_stiefel_vs_1d_collapse.png)
+
+*Figura 1.2: Proyección geométrica del colapso unidimensional frente a la preservación de estructura ortogonal en la variedad de Stiefel.*
+
+<!-- THESIS_FIG_END -->
+
 De manera estructuralmente dual, en la computación cuántica superconductora de era NISQ [4], la ejecución de problemas geométricos y combinatorios requiere proyectar grafos de interacción densos o no planares sobre procesadores físicos con conectividad planar restringida. En la familia de procesadores superconductores **IBM Heron** de 156 qubits [13, 34], el grafo físico de acoplamiento $\mathcal{G}_{\text{phys}}$ obedece una red **Heavy-Hexagonal** bipartita cuyo grado máximo por vértice es $\deg_{\max}(v) = 3$. Toda interacción lógica entre qubits no adyacentes obliga al compilador topológico (como SABRE [14]) a sintetizar cadenas de permutación `SWAP`, donde cada `SWAP` se descompone en tres compuertas nativas de dos qubits (`CZ`). Esta expansión empuja el circuito hacia el régimen dominado por despolarización acumulada, relajación longitudinal $T_1$ y sesgo asimétrico de medición dispersiva [21].
 
 ### 1.2 Hipótesis Central de Investigación
@@ -207,6 +296,22 @@ Toda afirmación teórica o arquitectónica contenida en esta tesis se sujeta a 
 2. **Doble Línea Base Cuántica:** Ninguna medición física $\langle E_{\text{QPU}} \rangle$ se compara directamente contra $E_{\text{ground}}$ sin intercalar la esperanza clásica exacta del circuito variacional sin ruido $\langle E_{\text{ideal}}(\Theta) \rangle$, impidiendo confundir limitaciones de expresividad algorítmica con decoherencia del hardware.
 3. **Auditoría Simétrica Pre-Defensa:** Los errores históricos de versiones preliminares (V1–V3) no se ocultan; se documentan explícitamente en el Capítulo 7 junto con las pruebas empíricas de su corrección en esta versión definitiva V4.
 
+
+<!-- THESIS_FIG_START -->
+![Figura 1.3: Desglose cuantitativo del cuello de botella de serialización 1D frente al bus de memoria compartida PMTP.](thesis_figures/img/cap1_cuello_botella_vs_pmtp.png)
+
+*Figura 1.3: Desglose cuantitativo del cuello de botella de serialización 1D frente al bus de memoria compartida PMTP.*
+
+![Figura 1.4: Crisis de costo y latencia por tokenización intermedia frente a intercambio tensorial directo.](thesis_figures/img/cap1_crisis_token_vs_pmtp.png)
+
+*Figura 1.4: Crisis de costo y latencia por tokenización intermedia frente a intercambio tensorial directo.*
+
+![Figura 1.5: Desglose de latencias medidas en silicio clásico por etapa de serialización y transporte.](thesis_figures/img/cap1_desglose_latencias_silicio.png)
+
+*Figura 1.5: Desglose de latencias medidas en silicio clásico por etapa de serialización y transporte.*
+
+<!-- THESIS_FIG_END -->
+
 ### 1.6 Alcance Operativo, Exclusiones Explícitas y Estructura de la Tesis
 - **Núcleo Evaluado:** Transporte `PmtpShmBus` v2.1 en nodos locales Windows y POSIX, compilador `Mathesis MTHC` v1.4 `x86_64`/SSE2, inyección latente en modelos abiertos (`Qwen 2.5`), bucle híbrido clásico-cuántico y 17 cargas cuánticas en procesadores superconductores IBM Heron de 156 qubits.
 - **Exclusiones Explícitas:** No se reclama ventaja o supremacía cuántica computacional frente a algoritmos clásicos exactos (para $n \le 25$ la simulación Statevector es exacta en milisegundos, y en $n = 66$ el estado medido constituye una caracterización física de frontera NISQ sin corrección de errores tolerante a fallos). Asimismo, la arquitectura bare-metal **EinsofOS** (§4.5) y la extensión inter-nodo **RoCEv2/RDMA** (§4.6) se delimitan rigurosamente como prototipo experimental de Ring 0 y especificación arquitectónica de Nivel 2, respectivamente, separándolas de las mediciones empíricas sobre el host local.
@@ -218,7 +323,9 @@ Toda afirmación teórica o arquitectónica contenida en esta tesis se sujeta a 
 
 ### 2.1 Geometría Diferencial y Optimización Riemanniana en Variedades Matriciales
 La optimización sobre variedades matriciales suaves, sistematizada por Edelman, Arias y Smith [19], Absil, Mahony y Sepulchre [1] y Boumal [18], permite resolver problemas restringidos preservando la estructura intrínseca del espacio de parámetros. El conjunto de $k$-marcos ortonormales en $\mathbb{R}^D$ conforma la variedad compacta de Stiefel:
+
 $$V_k(\mathbb{R}^D) = \left\{ X \in \mathbb{R}^{D \times k} : X^T X = I_k \right\}, \quad 1 \le k \le D$$
+
 cuya dimensión intrínseca es $D k - \frac{1}{2}k(k+1)$. Para $k=1$, $V_1(\mathbb{R}^D)$ coincide con la esfera unitaria $S^{D-1}$; para $k=D$, coincide con el grupo ortogonal $\mathrm{O}(D)$. En representación del conocimiento jerárquico y flujos continuos, las variedades Riemannianas y pseudoriemannianas (como la bola de Poincaré y el modelo hiperboloide de Lorentz/Minkowski estudiados por Nickel y Kiela [25] y Ganea et al. [26]) demuestran que preservar la métrica exacta evita distorsiones exponenciales de distancia.
 
 ### 2.2 La Variedad de Stiefel $V_k(\mathbb{R}^D)$: Retracciones Polares, MGS2 y Estabilidad Numérica
@@ -227,12 +334,28 @@ Una retracción $\mathcal{R}_X: T_X V_k(\mathbb{R}^D) \to V_k(\mathbb{R}^D)$ map
 2. **Ortonormalización QR y Gram-Schmidt Modificado de Doble Pasada (MGS2):** Mientras el algoritmo clásico de Gram-Schmidt (CGS) y una sola pasada de MGS sufren pérdida de ortogonalidad proporcional a $\mathcal{O}(\kappa(A)\epsilon_{\text{mach}})$, Giraud, Langou y Rozložník [40] demostraron rigurosamente el principio *"Twice is Enough"* (originado en Kahan y Parlett): ejecutar **dos pasadas sucesivas de Gram-Schmidt Modificado (MGS2)** restaura la ortogonalidad de las columnas al nivel óptimo $\mathcal{O}(\epsilon_{\text{mach}})$ siempre que $\kappa(A)\epsilon_{\text{mach}} < 1$. Esta propiedad resulta crucial para nuestro compilador nativo `Mathesis MTHC` v1.4 (§4.7), permitiendo ortonormalizar matrices $D \times k$ directamente en registros escalares/vectoriales SSE2 con tamaño de código constante $\mathcal{O}(1)$.
 3. **Acumulación Numérica Compensada:** En productos internos de dimensión elevada ($D \ge 1024$), la suma recursiva ingenua acumula un error de orden $\mathcal{O}(D \epsilon_{\text{mach}})$. Los esquemas libres de error basados en `Fast2Sum` de Dekker [35] y la sumación mejorada de Kahan-Babuška por Neumaier [2, 3] desacoplan el error de primer orden respecto de $D$.
 
+
+<!-- THESIS_FIG_START -->
+![Figura 2.1: Geometría de la variedad de Stiefel $V_k(\mathbb{R}^D)$ y alineamiento ortogonal de Procrustes entre subespacios.](thesis_figures/img/cap2_geometria_stiefel_procrustes.png)
+
+*Figura 2.1: Geometría de la variedad de Stiefel $V_k(\mathbb{R}^D)$ y alineamiento ortogonal de Procrustes entre subespacios.*
+
+<!-- THESIS_FIG_END -->
+
 ### 2.3 Taxonomía de Sistemas IPC de Memoria Compartida para Inferencia Distribuida
 Los marcos contemporáneos de aprendizaje profundo emplean distintos mecanismos de transporte de tensores:
 - **Apache Arrow Plasma / Ray Object Store [39]:** Mapea objetos inmutables en `/dev/shm`, pero requiere un proceso demonio coordinador (`plasma_store_server`), transacciones sobre sockets de dominio Unix para publicar y sellar `ObjectID`s, y carece de soporte nativo de actualización *in-place* mediante cerraduras de secuencia para flujos latentes de baja latencia.
 - **vLLM y PagedAttention [38]:** Optimiza magistralmente la paginación de bloques de caché KV dentro de un motor de inferencia sobre GPU, pero su interfaz externa inter-modelo continúa orientada a peticiones de texto/tokens o tensores serializados vía RPC.
 - **CUDA IPC (`cudaIpcMemHandle_t`) y NCCL:** Proporcionan transferencia directa entre memorias HBM de GPUs, pero no cubren el transporte soberano en RAM de host entre procesos heterogéneos (Python, binarios nativos PE32+/ELF64 y demonios de control cuántico) en estaciones de trabajo sin GPU dedicada.
 - **Cerraduras de Secuencia (Seqlocks) de Lamport [36]:** Introducidas originalmente por Lamport (1977) para lecturas concurrentes sin bloqueo mutuo y adoptadas en el kernel Linux para relojes de tiempo real (`jiffies`/`vdso`), permiten a múltiples lectores verificar en tiempo constante si un escritor modificó una estructura durante la lectura. `PmtpShmBus` v2.1 adapta este paradigma a descriptores tensoriales de 64 bytes combinándolo con integridad criptográfica BLAKE2s.
+
+
+<!-- THESIS_FIG_START -->
+![Figura 2.2: Taxonomía comparada de retracciones riemannianas en $V_k(\mathbb{R}^D)$ y protocolos de transporte IPC en memoria compartida.](thesis_figures/svg/svg_cap2_taxonomia_riemanniana.svg)
+
+*Figura 2.2: Taxonomía comparada de retracciones riemannianas en $V_k(\mathbb{R}^D)$ y protocolos de transporte IPC en memoria compartida.*
+
+<!-- THESIS_FIG_END -->
 
 ### 2.4 Procesadores Cuánticos Superconductores NISQ y Topología Heavy-Hexagonal Heron
 Los algoritmos variacionales híbridos —VQE [5, 8, 9] y QAOA [6, 7]— buscan aproximar estados fundamentales mediante circuitos parametrizados cortos asistidos por optimizadores clásicos, complementados por técnicas de mitigación de errores como extrapolación a ruido cero [10, 11, 12], lectura libre de modelo TREX [21] y mitigación escalable [32]. En la generación **IBM Heron** de 156 qubits (`ibm_fez`, `ibm_kingston`, `ibm_marrakesh`) [34], el acoplador sintonizable ejecuta compuertas nativas `CZ` de alta fidelidad mediana ($\tilde{\epsilon}_{2Q} \approx 0.19\% - 0.27\%$), pero mantiene la topología planar **Heavy-Hexagonal** [13]: un grafo bipartito donde los vértices de esquina tienen grado 3 y los vértices puente grado 2. Como consecuencia: (a) ningún vértice lógico de grado $\ge 4$ puede incrustarse sin cadenas de enrutamiento [14, 15], y (b) ningún ciclo impar (triángulos $K_3$, pentágonos del Dodecaedro) es subgrafo isomorfo de una red bipartita sin insertar permutaciones `SWAP`.
@@ -248,10 +371,25 @@ Investigaciones recientes confirman la viabilidad de transmitir y refinar estado
 **Lema 1 (Extracción Exacta de Redondeo Ordenado — Dekker `Fast2Sum` [35]):**  
 *Sean $a, b \in \mathbb{F}$ números de punto flotante IEEE-754 binary64 libres de desbordamiento tales que $|a| \ge |b|$. Sea $t = \operatorname{fl}(a + b)$ y $e = \operatorname{fl}(\operatorname{fl}(a - t) + b)$. Entonces $a + b = t + e$ exactamente en aritmética real (sin error de segundo orden).*
 
+
+<!-- THESIS_FIG_START -->
+![Figura 3.1: Esquema de sumación compensada de Neumaier (`Fast2Sum`) y preservación de bits bajos en alta dimensión.](thesis_figures/img/cap3_acumulador_neumaier.png)
+
+*Figura 3.1: Esquema de sumación compensada de Neumaier (`Fast2Sum`) y preservación de bits bajos en alta dimensión.*
+
+![Figura 3.2: Rescate numérico de precisión IEEE-754 mediante compensación de Neumaier frente a suma estándar no compensada.](thesis_figures/img/cap3_rescate_neumaier.png)
+
+*Figura 3.2: Rescate numérico de precisión IEEE-754 mediante compensación de Neumaier frente a suma estándar no compensada.*
+
+<!-- THESIS_FIG_END -->
+
 **Teorema 1 (Cota de Error en Sumación Compensada de Neumaier [2, 3]):**  
 *Sea $x = (x_1, \dots, x_n)^T \in \mathbb{F}^n$ evaluado en precisión doble IEEE-754 ($\epsilon_{\text{mach}} = 2^{-53} \approx 1.11 \times 10^{-16}$) con $n \epsilon_{\text{mach}} < 1$. El algoritmo de Neumaier inicializa $s_1 = x_1, c_1 = 0$ y, para $i = 2, \dots, n$, calcula $t_i = \operatorname{fl}(s_{i-1} + x_i)$, aplica la ramificación ordenada:*
+
 $$e_i = \begin{cases} \operatorname{fl}(\operatorname{fl}(s_{i-1} - t_i) + x_i) & \text{si } |s_{i-1}| \ge |x_i|, \\ \operatorname{fl}(\operatorname{fl}(x_i - t_i) + s_{i-1}) & \text{si } |s_{i-1}| < |x_i|, \end{cases}$$
+
 *actualiza $s_i = t_i,\; c_i = \operatorname{fl}(c_{i-1} + e_i)$, y retorna $\hat{S} = \operatorname{fl}(s_n + c_n)$. Entonces el error absoluto satisface:*
+
 $$\left| \hat{S} - \sum_{i=1}^n x_i \right| \le \left( 2\epsilon_{\text{mach}} + \mathcal{O}(n \epsilon_{\text{mach}}^2) \right) \sum_{i=1}^n |x_i|. \tag{3.1}$$
 
 **Demostración:** A diferencia del algoritmo sin ramas `TwoSum` de Knuth (que requiere 6 operaciones en punto flotante), el algoritmo de Neumaier emplea una comparación de magnitudes seguida de 3 sumas flotantes para invocar el Lema 1 (`Fast2Sum` de Dekker [35]) con los operandos ordenados por valor absoluto ($\max(|s_{i-1}|, |x_i|) \ge \min(|s_{i-1}|, |x_i|)$). Por el Lema 1, en cada paso $i$ se cumple exactamente en $\mathbb{R}$ que $s_{i-1} + x_i = s_i + e_i$, con $|e_i| \le \epsilon_{\text{mach}} |s_i| \le \epsilon_{\text{mach}}(1+\epsilon_{\text{mach}})\sum_{j=1}^i |x_j|$. Sumando telescópicamente desde $i=2$ hasta $n$, la suma exacta vale $\sum_{i=1}^n x_i = s_n + \sum_{i=2}^n e_i$. El acumulador compensador $c_n$ aproxima $\sum_{i=2}^n e_i$ con error estándar de suma recursiva $\left| c_n - \sum_{i=2}^n e_i \right| \le \gamma_{n-1} \sum_{i=2}^n |e_i| = \mathcal{O}(n \epsilon_{\text{mach}}^2) \sum_{i=1}^n |x_i|$, ya que cada $|e_i|$ porta ya un factor $\epsilon_{\text{mach}}$. Finalmente, la adición terminal $\hat{S} = (s_n + c_n)(1 + \delta)$ con $|\delta| \le \epsilon_{\text{mach}}$ introduce a lo sumo $\epsilon_{\text{mach}} |s_n + c_n| \le \left(2\epsilon_{\text{mach}} + \mathcal{O}(n\epsilon_{\text{mach}}^2)\right)\sum_{i=1}^n |x_i|$, completando (3.1). $\blacksquare$
@@ -261,7 +399,9 @@ Una sutileza crítica identificada durante la auditoría matemática (`REM-22`) 
 
 **Lema 2 (Escalado de Frobenius Garantizado Libre de SVD):**  
 *Sea $A \in \mathbb{R}^{D \times k}$ de rango columna completo ($\operatorname{rank}(A) = k \ge 1$). Defínase $X_0 = A / \|A\|_F$ y $E_0 = I_k - X_0^T X_0$. Entonces $E_0$ es simétrica semidefinida positiva y sus autovalores satisfacen estrictamente:*
+
 $$0 \le \lambda_j(E_0) = 1 - \frac{\sigma_j(A)^2}{\|A\|_F^2} \le 1 - \frac{\sigma_{\min}(A)^2}{\|A\|_F^2} < 1, \quad \forall j \in \{1, \dots, k\}, \tag{3.2}$$
+
 *por lo cual $\|E_0\|_2 < 1$ se cumple incondicionalmente con costo $\mathcal{O}(Dk)$ sin descomposición en valores singulares.*
 
 **Demostración:** Como $\|A\|_F^2 = \sum_{j=1}^k \sigma_j(A)^2 > 0$ y $\sigma_{\min}(A) > 0$ por hipótesis de rango completo, para todo $j$ se tiene $0 < \sigma_j(A)^2 / \|A\|_F^2 \le 1$ (con igualdad a $1$ únicamente cuando $k=1$, en cuyo caso $E_0 = 0$). Luego $\lambda_j(E_0) \in [0, 1)$, y dado que $E_0$ es simétrica, $\|E_0\|_2 = \max_j |\lambda_j(E_0)| < 1$. $\blacksquare$
@@ -269,18 +409,49 @@ $$0 \le \lambda_j(E_0) = 1 - \frac{\sigma_j(A)^2}{\|A\|_F^2} \le 1 - \frac{\sigm
 ### 3.3 Teorema 2: Identidad Polinómica Exacta y Convergencia Cuártica de Newton-Schulz
 **Teorema 2 (Convergencia Cuártica Exacta hacia el Factor Polar):**  
 *Sea $A \in \mathbb{R}^{D \times k}$ con $\operatorname{rank}(A) = k$ e inicialización $X_0 = A / \|A\|_F$ (o cualquier escalado tal que $\|E_0\|_2 < 1$). La iteración polinómica de cuarto orden:*
+
+
+<!-- THESIS_FIG_START -->
+![Figura 3.3: Esquema geométrico de la retracción polar de orden 4 (Newton-Schulz) sobre $V_k(\mathbb{R}^D)$ y cota de Neumaier.](thesis_figures/svg/svg_cap3_stiefel_manifold_neumaier.svg)
+
+*Figura 3.3: Esquema geométrico de la retracción polar de orden 4 (Newton-Schulz) sobre $V_k(\mathbb{R}^D)$ y cota de Neumaier.*
+
+![Figura 3.4: Convergencia cuártica de Newton-Schulz pre-acondicionado respecto al defecto de isometría $\|W^T W - I_k\|_F$.](thesis_figures/img/cap3_retraccion_y_newton_schulz.png)
+
+*Figura 3.4: Convergencia cuártica de Newton-Schulz pre-acondicionado respecto al defecto de isometría $\|W^T W - I_k\|_F$.*
+
+![Figura 3.5: Comparativa de estabilidad y costo computacional entre QR/MGS2, Cayley, Polar SVD y Newton-Schulz orden 4.](thesis_figures/img/cap3_comparativa_retraccion.png)
+
+*Figura 3.5: Comparativa de estabilidad y costo computacional entre QR/MGS2, Cayley, Polar SVD y Newton-Schulz orden 4.*
+
+![Figura 3.6: Verificación vectorial de isometría en variedad de Stiefel tras múltiples pasos de retracción.](thesis_figures/img/cap3_stiefel_isometry.svg)
+
+*Figura 3.6: Verificación vectorial de isometría en variedad de Stiefel tras múltiples pasos de retracción.*
+
+<!-- THESIS_FIG_END -->
+
 $$X_{m+1} = X_m P(E_m), \qquad P(E_m) = I_k + \frac{1}{2} E_m + \frac{3}{8} E_m^2 + \frac{5}{16} E_m^3, \qquad E_m = I_k - X_m^T X_m \tag{3.3}$$
+
 *verifica en cada paso la identidad algebraica exacta de cuatro términos:*
+
 $$E_{m+1} = \frac{35}{64} E_m^4 + \frac{7}{32} E_m^5 + \frac{35}{256} E_m^6 + \frac{25}{256} E_m^7, \tag{3.4}$$
+
 *conserva la semidefinición positiva $0 \preceq E_{m+1} \prec I_k$ con contracción espectral monótona:*
+
 $$\|E_{m+1}\|_2 = \frac{35}{64}\|E_m\|_2^4 + \frac{7}{32}\|E_m\|_2^5 + \frac{35}{256}\|E_m\|_2^6 + \frac{25}{256}\|E_m\|_2^7 \le \|E_m\|_2^4 \left(1 - \left(1 - \|E_m\|_2\right)\right) < \|E_m\|_2, \tag{3.5}$$
+
 *converge globalmente sobre el dominio de rango completo hacia el factor polar exacto $\mathcal{P}_{V_k}(A) = A(A^T A)^{-1/2}$, y una vez en el régimen local $\|E_m\|_F < 1$ satisface la cota no asintótica cerrada en norma de Frobenius:*
+
 $$\|E_{m+1}\|_F \le \frac{35}{64}\|E_m\|_F^4 + \frac{7}{32}\|E_m\|_F^5 + \frac{35}{256}\|E_m\|_F^6 + \frac{25}{256}\|E_m\|_F^7. \tag{3.6}$$
 
 **Demostración:** Como $X_m^T X_m = I_k - E_m$ conmuta con todo polinomio en $E_m$, se tiene $X_{m+1}^T X_{m+1} = P(E_m)(I_k - E_m)P(E_m) = (I_k - E_m)[P(E_m)]^2$. Expandiendo exactamente $[P(E)]^2$:
+
 $$[P(E)]^2 = I_k + E + \left(\frac{1}{4}+\frac{3}{4}\right)E^2 + \left(\frac{3}{8}+\frac{5}{8}\right)E^3 + \left(\frac{9}{64}+\frac{5}{16}\right)E^4 + \frac{15}{64}E^5 + \frac{25}{256}E^6 = I_k + E + E^2 + E^3 + \frac{29}{64}E^4 + \frac{15}{64}E^5 + \frac{25}{256}E^6.$$
+
 Multiplicando por $(I_k - E)$ se cancelan idénticamente las potencias de grado $1, 2$ y $3$:
+
 $$(I_k - E)[P(E)]^2 = I_k + \left(\frac{29}{64}-1\right)E^4 + \left(\frac{15}{64}-\frac{29}{64}\right)E^5 + \left(\frac{25}{256}-\frac{15}{64}\right)E^6 - \frac{25}{256}E^7 = I_k - \frac{35}{64}E^4 - \frac{7}{32}E^5 - \frac{35}{256}E^6 - \frac{25}{256}E^7.$$
+
 Sustituyendo en $E_{m+1} = I_k - X_{m+1}^T X_{m+1}$ resulta exactamente (3.4). Para cualquier autovalor $\lambda \in [0, 1)$ de $E_m$, el polinomio escalar $q(\lambda) = 1 - (1-\lambda)P(\lambda)^2$ verifica $q(0)=0, q(1)=1$ y $q(\lambda) < \lambda$ en $(0,1)$ pues $(1-\lambda)P(\lambda)^2 > 1-\lambda \iff P(\lambda)^2 > 1$ para todo $\lambda > 0$. Por tanto $\|E_m\|_2 \to 0$ cuárticamente y en a lo sumo $m_0$ pasos se alcanza $\sqrt{k}\|E_{m_0}\|_2 < 1 \implies \|E_{m_0}\|_F < 1$, desde donde la desigualdad triangular y la submultiplicatividad $\|E^r\|_F \le \|E\|_F^r$ arrojan (3.6). Finalmente, si $A = U \Sigma V^T$ es la SVD reducida ($U \in V_k(\mathbb{R}^D), V \in \mathrm{O}(k)$), por inducción $X_m = U \Sigma_m V^T$ preserva los vectores singulares izquierdo y derecho de $A$ mientras $\Sigma_m \to I_k$, probando que $\lim_{m\to\infty} X_m = U V^T = A(A^T A)^{-1/2}$. $\blacksquare$
 
 ### 3.4 Teorema 3: Inyección Co-Isométrica Completa en $\ker(W)$, Variante Suave de Tikhonov y Cota de Lipschitz Compacta
@@ -292,6 +463,7 @@ Sea $W \in \mathbb{R}^{d \times r}$ una co-isometría ($W W^T = I_d$, con $r > d
 *Sea $h \in \mathcal{K}_R = \{ x \in \mathbb{R}^d : \|x\|_2 \le R \}$ la activación pre-LayerNorm en una capa Transformer sobre un dominio compacto acotado ($R < \infty$), y sea $h' = h + \beta \|h\|_2 p(s)$ con ganancia $\beta \in [0, 1]$ y $\|p(s)\|_2 \le 1$. Entonces:*
 1. *La perturbación relativa de entrada cumple incondicionalmente $\|h' - h\|_2 / \|h\|_2 \le \beta$ (para $h \neq 0$), y $h' \in \mathcal{K}_{(1+\beta)R}$.*
 2. *Aunque la atención dot-product estándar no es globalmente Lipschitz en todo $\mathbb{R}^d$ no acotado (Kim, Papamakarios y Mnih, ICML 2021 [37]), la presencia de RMSNorm / LayerNorm previa confina las entradas al compacto $\mathcal{K}_{(1+\beta)R}$, donde toda capa de autoatención $f$ es $C^\infty$ y por ende localmente Lipschitz con constante finita $L_{\text{attn}}(R) = \sup_{x \in \mathcal{K}_{(1+\beta)R}} \|Df(x)\|_2 < \infty$, garantizando:*
+
 $$\|f(h') - f(h)\|_2 \le \beta \, L_{\text{attn}}(R) \, \|h\|_2. \tag{3.7}$$
 
 **Demostración:** El ítem (1) se sigue inmediatamente de $\|h' - h\|_2 = \beta \|h\|_2 \|p(s)\|_2 \le \beta \|h\|_2$ y de la desigualdad triangular $\|h'\|_2 \le (1+\beta)\|h\|_2 \le (1+\beta)R$. Para el ítem (2), dado que $\mathcal{K}_{(1+\beta)R}$ es convexo y compacto y $f$ es combinación finita de aplicaciones lineales, exponenciales (`softmax` con denominador estrictamente $\ge 1$) y productos bilineales suaves, $Df(x)$ es continua y alcanza su supremo finito $L_{\text{attn}}(R)$ sobre $\mathcal{K}_{(1+\beta)R}$. Por el teorema del valor medio en espacios normados sobre el segmento $[h, h'] \subset \mathcal{K}_{(1+\beta)R}$, $\|f(h') - f(h)\|_2 \le L_{\text{attn}}(R)\|h' - h\|_2 \le \beta L_{\text{attn}}(R)\|h\|_2$. $\blacksquare$
@@ -309,9 +481,13 @@ Para responder con absoluta precisión arquitectónica a las observaciones de si
 
 ### 3.6 Teorema 5: Factorización Simpléctica Remediada en $\mathrm{SO}(2)$ e Invarianza en Hiperboloide de Minkowski
 **Teorema 5:** *Para todo ángulo $\theta \in (-\pi, \pi]$, toda rotación plana $R(\theta) \in \mathrm{SO}(2)$ admite evaluación numérica estable libre de la singularidad $\tan(\theta/2) \to \infty$ en $|\theta| \to \pi$ mediante reducción angular previa:*
+
 $$\theta' = \begin{cases} \theta - \operatorname{sign}(\theta)\pi & \text{si } |\theta| > \pi/2 \quad (\text{con pre-inversión exacta } v \leftarrow -v), \\ \theta & \text{si } |\theta| \le \pi/2, \end{cases} \tag{3.8}$$
+
 *seguida sobre $|\theta'| \le \pi/2$ (donde $|\tan(\theta'/2)| \le 1$) de la triple cizalla unimodular:*
+
 $$R(\theta') = \begin{pmatrix} 1 & -\tan(\theta'/2) \\ 0 & 1 \end{pmatrix} \begin{pmatrix} 1 & 0 \\ \sin\theta' & 1 \end{pmatrix} \begin{pmatrix} 1 & -\tan(\theta'/2) \\ 0 & 1 \end{pmatrix}, \tag{3.9}$$
+
 *preservando $\det(S_i) = 1$ exactamente y acotando el error de rotación uniforme en $(-\pi, \pi]$ a $1.73 \times 10^{-16}$ (`remediated_shear_rotation.py`, `Exit Code 0`). Asimismo, la proyección sobre el hiperboloide de Minkowski $\mathbb{H}^m = \{ z \in \mathbb{R}^{1,m} : -z_0^2 + \sum_{i=1}^m z_i^2 = -1, z_0 > 0 \}$ evaluada con suma espacial de Neumaier mantiene deriva métrica $\le 2.89 \times 10^{-15}$ en $D=1024$.* $\blacksquare$
 
 
@@ -361,15 +537,23 @@ En cumplimiento de la **Regla Constitucional 19.2** (*EinsofOS Latent vs Quantum
 
 **Teorema 29 (Superioridad Asintótica de Fidelidad y SNR de EinsofOS Latente $\mathrm{St}(A, D)$ frente a Procesadores Cuánticos NISQ [ID 1975]):**  
 *Sea un circuito cuántico NISQ en un procesador superconductor con $N = 50$ qubits y profundidad $D_{\text{circ}} = 50$, totalizando $N_{2Q} = 12.500$ compuertas de dos qubits (CZ/ECR) con tasa media de error $\epsilon_{2Q} = 7.5 \times 10^{-3}$ y tiempo de coherencia $T_1 = 150\,\mu\text{s}$ para una duración total de circuito $\tau = 45.0\,\mu\text{s}$. La fidelidad total del circuito cuántico colapsa bajo infidelidad multiplicativa y despolarización térmica según:*
+
 $$F_{\text{NISQ}} = (1 - \epsilon_{2Q})^{N_{2Q}} \cdot \exp\left(-\frac{\tau N}{T_1}\right) = (1 - 0.0075)^{12500} \cdot \exp\left(-\frac{45.0 \times 50}{150.0}\right) \approx 1.0026 \times 10^{-41} \tag{3.10}$$
+
 *resultando en una relación señal-ruido SNR $\approx 1.0026 \times 10^{-41}$, indistinguible del ruido térmico blanco uniforme (colapso entrópico total).*
 
 *Por el contrario, sea el proceso continuo unificado EinsofOS operando sobre la variedad de Stiefel $\mathrm{St}(A, D)$ en dimensión latente $D = 2048$ con $A = 50$ agentes y $T = 50$ iteraciones de optimización baricéntrica de Karcher con retracción polar de orden 4 y sumación compensada de Neumaier:*
+
 $$\|X_k^T X_k - I_A\|_F \le 1.0708 \times 10^{-15} \tag{3.11}$$
+
 *La fidelidad geométrica preservada satisface:*
+
 $$F_{\text{EinsofOS}} = 1.000000, \quad \text{SNR} = 4.8289 \times 10^{14} \tag{3.12}$$
+
 *La ventaja comparativa de fidelidad estricta satisface:*
+
 $$\frac{F_{\text{EinsofOS}}}{F_{\text{NISQ}}} \approx 9.97 \times 10^{40} \gg 10^{18} \tag{3.13}$$
+
 *demostrando la supremacía computacional del sustrato continuo clásico estabilizado geométricamente sobre procesadores cuánticos ruidosos de escala intermedia para optimización multivariable e inferencia cooperativa.* (`audit_einsof_a50_t50_vs_nisq.py`, Exit Code 0). $\blacksquare$
 
 **Tabla 3.1: Comparativa Cuantitativa de Silicio: EinsofOS Latente $\mathrm{St}(50, 2048)$ vs. Circuito NISQ 50-Qubits**
@@ -389,6 +573,18 @@ $$\frac{F_{\text{EinsofOS}}}{F_{\text{NISQ}}} \approx 9.97 \times 10^{40} \gg 10
 
 ### 4.1 Especificación Binaria Exacta del Descriptor ABI v2.1 (64 Bytes Cache-Aligned)
 Tanto `pmtp_seqlock_abi.py` v2.1 como el compilador nativo `mthc.py` v1.4 obedecen un único layout binario canónico de 64 bytes exactos (`struct.calcsize("<4sHHHHIQQQIIQQ") == 64`), alineado a una línea completa de caché L1/L2 en arquitecturas `x86_64`:
+
+
+<!-- THESIS_FIG_START -->
+![Figura 4.1: Arquitectura de silicio completa: Descriptor ABI v2.1 de 64 bytes alineado a caché y pipeline nativo `Mathesis MTHC`.](thesis_figures/svg/svg_cap4_pmtp_64b_seqlock_mthc.svg)
+
+*Figura 4.1: Arquitectura de silicio completa: Descriptor ABI v2.1 de 64 bytes alineado a caché y pipeline nativo `Mathesis MTHC`.*
+
+![Figura 4.2: Anatomía campo por campo del descriptor `SLAB_ID` de 64 bytes con autenticación BLAKE2s-64.](thesis_figures/img/cap4_anatomia_slab_64b.png)
+
+*Figura 4.2: Anatomía campo por campo del descriptor `SLAB_ID` de 64 bytes con autenticación BLAKE2s-64.*
+
+<!-- THESIS_FIG_END -->
 
 | Offset (Bytes) | Campo Binario | Tipo (`struct`) | Tamaño | Descripción Semántica en ABI v2.1 |
 |:---:|---|:---:|:---:|---|
@@ -419,6 +615,14 @@ Para detectar corrupciones silenciosas de memoria o escritores externos defectuo
 ### 4.4 Protocolo de Concurrencia Seqlock Multi-Escritor / Multi-Lector con Backoff Escalonado
 El protocolo Seqlock clásico presupone un único escritor; si dos hilos escritores incrementaran simultáneamente `seq_num` sin coordinación, romperían la invariante de paridad impar/par. `PmtpSeqlockBuffer` v2.1 resuelve esto combinando un cerrojo local por proceso con una instrucción atómica `LOCK CMPXCHG8B` (`ntdll._InterlockedCompareExchange64`) sobre `lock_word` (offset 48) para serializar escritores inter-proceso manteniendo a los lectores 100% libres de cerrojos (*lock-free*). Además, para evitar inanición de planificación en procesadores de bajo conteo de núcleos (como los 2 núcleos físicos del `AMD A4-6300` cuando compiten 8 hilos), el lazo de reintento del consumidor implementa **backoff escalonado de tres niveles**: giro puro en espacio de usuario durante los primeros intentos, cesión cooperativa de cuanto (`SwitchToThread` / `sched_yield` vía `sleep(0)`) cada 8 giros, y micro-pausa de $500\,\mu\text{s}$ a partir del intento 64 si un escritor fue desalojado por el planificador del sistema operativo en mitad de su ventana impar.
 
+
+<!-- THESIS_FIG_START -->
+![Figura 4.3: Layout de memoria compartida `PmtpShmBus` v2.1 y máquina de estados del protocolo Seqlock multi-escritor/multi-lector.](thesis_figures/img/cap4_layout_slab_seqlock.png)
+
+*Figura 4.3: Layout de memoria compartida `PmtpShmBus` v2.1 y máquina de estados del protocolo Seqlock multi-escritor/multi-lector.*
+
+<!-- THESIS_FIG_END -->
+
 ### 4.5 Prototipo Experimental de Kernel Bare-Metal EinsofOS (UEFI, ACPI MADT, MMIO) y Frontera de Alcance
 Como exploración complementaria de eliminación de sobrecarga del sistema operativo (delimitada explícitamente como prototipo de ingeniería en §1.6), se diseñó la capa bare-metal **EinsofOS** en modo largo `x86_64` (Ring 0):
 1. **Arranque UEFI y Topología ACPI MADT:** Cargado como ejecutable PE32+ (`BOOTX64.EFI`), recorre `RSDP` $\to$ `XSDT` $\to$ tabla `APIC` (MADT) para localizar la base MMIO del Local APIC (`0xFEE00000`) y enumerar los núcleos físicos disponibles.
@@ -441,6 +645,18 @@ El compilador soberano [`mthc.py`](file:///E:/POLYDIM_EINSOF/mthc.py) v1.4 tradu
    - `jp fail_handler` (`0x0F 0x8A`): captura el flag de paridad `PF=1` activado por `ucomisd` ante cualquier singularidad `NaN` (p. ej. división `0.0 / 0.0`), terminando con `ExitProcess(1)` / `sys_exit(1)`.
    - `ja fail_handler` (`0x0F 0x87`): aborta con `Exit Code 1` si el defecto de ortonormalidad excede $10^{-13}$.
    En la suite [`verify_mthc_v14_stiefel.py`](file:///E:/POLYDIM_EINSOF/verify_mthc_v14_stiefel.py), el binario positivo [`mathesis_vk_stiefel_v14.exe`](file:///E:/POLYDIM_EINSOF/mathesis_vk_stiefel_v14.exe) (`5\,120` bytes totales, `2\,491` bytes de microcódigo) retrae $V_1(\mathbb{R}^{2048})$, $V_4(\mathbb{R}^{512})$ y $V_8(\mathbb{R}^{256})$ en **$15.18\,\text{ms}$** devolviendo `Exit Code 0`, mientras que ambos binarios sabuesos envenenados (matriz nula $0_{128\times 4}$ con $\|0 - I_4\|_F = 2.0$ y singularidad `0/0` `NaN`) son rechazados por la CPU nativa con **`Exit Code 1`**.
+
+
+<!-- THESIS_FIG_START -->
+![Figura 4.4: Arquitectura del compilador `Mathesis MTHC` y puente de verificación formal.](thesis_figures/img/cap4_mathesis_pcc_architecture.png)
+
+*Figura 4.4: Arquitectura del compilador `Mathesis MTHC` y puente de verificación formal.*
+
+![Figura 4.5: Flujo pedagógico y nativo de `mthc.py` hacia binarios PE32+/ELF64 sin dependencias externas.](thesis_figures/img/cap4_revolucion_mthc.png)
+
+*Figura 4.5: Flujo pedagógico y nativo de `mthc.py` hacia binarios PE32+/ELF64 sin dependencias externas.*
+
+<!-- THESIS_FIG_END -->
 
 ***
 
@@ -505,6 +721,14 @@ Todas las mediciones de rendimiento de memoria compartida, serialización, compi
 ### 5.2 Escalabilidad Dimensional ($D \in [512, 4096]$) y Comparación frente a Serialización 1D
 La Tabla V sintetiza la evaluación dimensional de transporte de vectores continuos en precisión doble IEEE-754 (FP64, 8 bytes por componente) a través de dimensiones típicas de capas de modelos de lenguaje ($D \in \{512, 1024, 2048, 4096\}$), contrastando la serialización estándar JSON (texto UTF-8 parseado), C-Pickle binario en memoria, copia cruda en heap (`io.BytesIO`) y `PmtpShmBus`:
 
+
+<!-- THESIS_FIG_START -->
+![Figura 5.1: Comparativa logarítmica de latencia mediana en $D = 4096$: PMTP Inmutable (2.77 µs) y Seqlock (~4.10 µs) frente a C-Pickle, TCP y JSON.](thesis_figures/svg/svg_cap5_scaling_latency_bars.svg)
+
+*Figura 5.1: Comparativa logarítmica de latencia mediana en $D = 4096$: PMTP Inmutable (2.77 µs) y Seqlock (~4.10 µs) frente a C-Pickle, TCP y JSON.*
+
+<!-- THESIS_FIG_END -->
+
 **TABLA V: Evaluación Dimensional de Latencia de Transporte en Silicio Host**
 
 | Dimensión ($D$) | Bytes de Carga | Método de Transporte | Media ($\mu\text{s}$) | Mediana $p_{50}$ ($\mu\text{s}$) | Cola $p_{99}$ ($\mu\text{s}$) | Deriva Numérica | Speedup vs. JSON |
@@ -532,6 +756,18 @@ La Tabla V sintetiza la evaluación dimensional de transporte de vectores contin
 
 ### 5.3 Tabla Unificada de los Tres Regímenes PMTP frente a C-Pickle, TCP Loopback y JSON en $D=4096$
 Para responder con total honestidad a las críticas de sistemas sobre aparentes contradicciones numéricas entre diferentes secciones del borrador previo (`REM-25`), se ejecutó un arnés de benchmarking unificado ([`benchmark_unified_pmtp_regimes.py`](file:///E:/POLYDIM_EINSOF/benchmark_unified_pmtp_regimes.py)) midiendo de manera idéntica el payload canónico de $D=4096$ FP64 (exactamente $32\,768$ bytes) a través de todos los regímenes y líneas base:
+
+
+<!-- THESIS_FIG_START -->
+![Figura 5.2: Benchmark comparativo *head-to-head* en silicio clásico entre regímenes PMTP y líneas base de serialización.](thesis_figures/img/cap5_benchmark_head_to_head.png)
+
+*Figura 5.2: Benchmark comparativo *head-to-head* en silicio clásico entre regímenes PMTP y líneas base de serialización.*
+
+![Figura 5.3: Reducción de latencia y tráfico de memoria compartida en intercambio de estados KV/latentes.](thesis_figures/img/cap5_ahorro_kv_shm.png)
+
+*Figura 5.3: Reducción de latencia y tráfico de memoria compartida en intercambio de estados KV/latentes.*
+
+<!-- THESIS_FIG_END -->
 
 **TABLA V-B: Tabla Unificada de Regímenes PMTP v2.1 y Líneas Base ($D=4096$, 32 KB FP64)**
 
@@ -571,6 +807,18 @@ Mientras que C-Pickle escala de forma lineal degradando el rendimiento debido a 
 
 ### 5.6 Inyección Latente Inter-Modelo, la Falacia del "Exit Code 0" sin Semántica y Solución Canónica Procrustes Zero-Prompt en Capa L-2
 
+
+
+<!-- THESIS_FIG_START -->
+![Figura 5.4: Retención de alineamiento semántico y geométrico mediante mapeo ortogonal de Procrustes entre modelos heterogéneos.](thesis_figures/img/cap5_retencion_procrustes.png)
+
+*Figura 5.4: Retención de alineamiento semántico y geométrico mediante mapeo ortogonal de Procrustes entre modelos heterogéneos.*
+
+![Figura 5.5: Mecanismo de disparo nativo Mathesis (`<|mathesis|>`) y compuerta semántica de salida.](thesis_figures/img/cap5_mathesis_disparador.png)
+
+*Figura 5.5: Mecanismo de disparo nativo Mathesis (`<|mathesis|>`) y compuerta semántica de salida.*
+
+<!-- THESIS_FIG_END -->
 #### 5.6.1 La Falacia del "Exit Code 0" en la Inyección Ingenua y el Fenómeno de Domain Mismatch
 En fases tempranas de la investigación, se evaluó la inyección directa de estados continuos inter-proceso sobre modelos de pesos abiertos (`evaluacion_qwen_pmtp_latente.py`), reportándose preliminarmente como exitosa debido a que el script finalizaba con `Exit Code 0` y la perturbación energética en la Capa 12 de `Qwen 2.5` se mantenía acotada en $\|h' - h\|_2 / \|h\|_2 \le 0.05$.
 
@@ -685,9 +933,13 @@ Dados un conjunto de $N$ estados ancla del modelo emisor $\mathbf{X}_{\text{mode
 
 ### 6.1 Relajación Continua en Variedades de Stiefel hacia Hamiltonianos de Espín de Ising
 Problemas de optimización combinatoria en grafos $G = (V, E)$ y búsqueda de configuraciones esféricas óptimas (como marcos equianangulares tight ETF [16, 27] y retículos de empaquetamiento [29]) admiten relajación continua sobre la variedad de Stiefel $V_k(\mathbb{R}^D)$. Al minimizar potenciales de correlación cruzada como el potencial de Welch $\operatorname{FP}(U) = \sum_{i < j} (\langle u_i, u_j \rangle^2 - \mu^2)^2$ [17], la matriz de adyacencia de restricciones activas induce un Hamiltoniano de espín de Ising sobre el espacio de Hilbert $\mathcal{H} = (\mathbb{C}^2)^{\otimes n}$:
+
 $$H = \sum_{(u,v) \in E} J_{uv} Z_u Z_v + \sum_{u \in V} h_u Z_u, \tag{6.1}$$
+
 donde $Z_u$ es el operador de Pauli-$Z$ en el qubit $u$ y $J_{uv} \in \mathbb{R}$ representa el peso de interacción. El estado variacional se prepara mediante el ansatz `Stiefel-VQE`:
+
 $$|\psi(\Theta, \Phi)\rangle = \left( \prod_{(u,v) \in E} CZ_{uv} \cdot R_z(\phi_{uv}) \right) \left( \bigotimes_{i=1}^n R_y(\theta_i) \right) |0\rangle^{\otimes n}, \tag{6.2}$$
+
 donde los ángulos $\theta_i = 2\arccos(u_{i,0})$ codifican coordenadas hiperesféricas y las fases entrelazantes $\phi_{uv}$ reflejan los productos internos de Gram.
 
 ### 6.2 Congestión de Corte, Paridad de Ciclos y Expansión de Compuertas `SWAP` en Mallas Heavy-Hex
@@ -695,7 +947,9 @@ En procesadores superconductores **IBM Heron** de 156 qubits, el grafo físico $
 
 **Proposición 1 (Cota Asintótica de Congestión en Cortes de Bisección):**  
 *Sea $\mathcal{G}_{\text{phys}}$ una red Heavy-Hexagonal planar con $N$ qubits físicos cuyo ancho de bisección es $b(\mathcal{G}_{\text{phys}}) = \Theta(\sqrt{N})$. Para cualquier grafo lógico $G = (V, E)$ particionado equitativamente en $(S, \bar{S})$, el número de compuertas `SWAP` requeridas para enrutar las aristas cruzadas satisface:*
+
 $$\operatorname{SWAPs}_{\text{corte}} \ge \left\lceil \frac{e(S, \bar{S})}{b(\mathcal{G}_{\text{phys}})} \right\rceil - 1, \tag{6.3}$$
+
 *donde $e(S, \bar{S}) = |\{ (u,v) \in E : u \in S, v \in \bar{S} \}|$ denota el ancho de corte lógico.*
 
 La transpilación física bajo el algoritmo SABRE (`optimization_level=3`) revela tres mecanismos topológicos determinantes del factor de expansión $\rho = D_{\text{ISA}} / D_{\text{Log}}$:
@@ -730,7 +984,9 @@ Para evitar la confusión metodológica habitual entre expresividad teórica del
 2. **Esperanza Ideal del Ansatz $\langle E_{\text{ideal}}(\Theta) \rangle$:** Evaluada mediante simulación de vector de estado (Statevector) sin ruido sobre el circuito variacional compilado.
 
 La discrepancia total se descompone en dos términos ortogonales:
+
 $$\underbrace{\langle E_{\text{QPU}} \rangle - E_{\text{ground}}}_{\text{Discrepancia Total}} = \underbrace{\left(\langle E_{\text{ideal}}(\Theta) \rangle - E_{\text{ground}}\right)}_{\text{Brecha de Expresividad } \Delta_{\text{ansatz}}} + \underbrace{\left(\langle E_{\text{QPU}} \rangle - \langle E_{\text{ideal}}(\Theta) \rangle\right)}_{\text{Ruido Físico de Hardware } \Delta_{\text{hw}}}. \tag{6.4}$$
+
 Toda evaluación de ruido físico en esta tesis se referencia estrictamente respecto a $\langle E_{\text{ideal}}(\Theta) \rangle$.
 
 ### 6.4 Resultados Experimentales Físicos en 22 Cargas de Trabajo sobre Procesadores IBM Heron
@@ -809,7 +1065,9 @@ Para clarificar la distinción exigida en la auditoría (`REM-23`), contrastamos
 
 ### 6.8 Modelo Compuesto de Incertidumbre Estadística y Deriva Temporal de Calibración
 La incertidumbre total de cada valor esperado reportado integra la varianza finita de muestreo y la deriva temporal entre calibraciones del criostato:
+
 $$\sigma_{\text{total}} = \sqrt{\frac{\sigma_{\text{shot}}^2}{N_{\text{shots}}} + \sigma_{\text{calib}}^2}, \tag{6.8}$$
+
 donde $N_{\text{shots}} = 4000$ acota el error estándar de disparo a $\sigma_{\text{shot}}/\sqrt{N} \approx 0.015 - 0.042$, y la variabilidad inter-diaria de parámetros de microondas aporta $\sigma_{\text{calib}} \approx 0.025$, fijando la incertidumbre de repetibilidad física en $\pm 0.06$ unidades energéticas.
 
 ***
@@ -834,6 +1092,22 @@ En esta investigación se formuló y comprobó en procesadores físicos IBM de 1
 
 ### 6.9 Cosecha Masiva en Procesadores IBM Heron r2 (156 Qubits) y Validación de Conjeturas Geométricas y Combinatorias
 A lo largo del ciclo de investigación doctoral, se ejecutaron y cosecharon exitosamente **más de 31 trabajos físicos en procesadores superconductores IBM Heron r2 de 156 qubits** (`ibm_marrakesh`, `ibm_fez`, `ibm_kingston`). Esta batería experimental sometió la formulación `Stiefel-VQE` a una diversidad sin precedentes de grafos de alta complejidad topológica, conjeturas matemáticas abiertas y problemas de física de la materia condensada:
+
+
+<!-- THESIS_FIG_START -->
+![Figura 6.1: Topología Heavy-Hexagonal de 156 qubits (IBM Heron r2) y perfil de decaimiento térmico $T_1$.](thesis_figures/img/cap6_heavy_hex_ruido_t1.png)
+
+*Figura 6.1: Topología Heavy-Hexagonal de 156 qubits (IBM Heron r2) y perfil de decaimiento térmico $T_1$.*
+
+![Figura 6.2: Evolución de curvas espectrales de matrices de Gram medidas en procesadores físicos IBM Heron.](thesis_figures/img/cap6_ibm_gram_lines.svg)
+
+*Figura 6.2: Evolución de curvas espectrales de matrices de Gram medidas en procesadores físicos IBM Heron.*
+
+![Figura 6.3: Estructura de matrices de Gram experimentales en hardware cuántico superconductor de 156 qubits.](thesis_figures/img/cap6_ibm_gram_matrices.svg)
+
+*Figura 6.3: Estructura de matrices de Gram experimentales en hardware cuántico superconductor de 156 qubits.*
+
+<!-- THESIS_FIG_END -->
 
 1. **Conjetura de Ringel de Empaquetamiento de Árboles ($K_{13}$, 13Q en $S^{12}$):**
    - **Hardware Físico:** IBM Marrakesh (`dbr7tt8k09pc73augnp0`, Job 36) e IBM Fez (`dbrgrm8k09pc73av0cug`, Job 37, reconfirmación cruzada).
@@ -867,6 +1141,18 @@ En cumplimiento estricto del **filtro docente de reconfirmación multi-hardware 
 2. **IBM Eagle r3 (`ibm_kingston`):** Arquitectura de 127 qubits con compuertas de dos qubits nativas `ECR` (Echoed Cross-Resonance), topología Heavy-Hex hexagonal estándar, mayor acumulación de compuertas `SWAP` y sensibilidad pronunciada a la dispersión térmica y diafonía (crosstalk).
 3. **EinsofOS Latente Continuo ($S^{D-1}$, Agente $A=50$, Turing $T=50$):** Cómputo vectorial en memoria compartida física (`PmtpShmBus`), transporte en tiempo constante $O(1)$, inmunidad a Barren Plateaus ($\text{Var}[\nabla_{\text{Riem}} \mathcal{L}] \ge c/(AD)$) y preservación estricta de la variedad isométrica mediante retracciones polares cuárticas y acumuladores Neumaier.
 
+
+<!-- THESIS_FIG_START -->
+![Figura 6.4: Desacople termodinámico (15 mK → 300 K), inversión dual TREX + Pauli-Lindblad y superioridad 19.985× del Teorema 29.](thesis_figures/svg/svg_cap6_nisq_heavy_hex_vs_einsof.svg)
+
+*Figura 6.4: Desacople termodinámico (15 mK → 300 K), inversión dual TREX + Pauli-Lindblad y superioridad 19.985× del Teorema 29.*
+
+![Figura 6.5: Comparación empírica multi-hardware (Heron r2 vs. Eagle r3 vs. EinsofOS continuo) para circuitos profundos.](thesis_figures/img/cap6_einsofos_vs_cuantica_t29.png)
+
+*Figura 6.5: Comparación empírica multi-hardware (Heron r2 vs. Eagle r3 vs. EinsofOS continuo) para circuitos profundos.*
+
+<!-- THESIS_FIG_END -->
+
 #### Tabla IX-B: Matriz Empírica de Reconfirmación Cruzada Multi-Hardware (Heron r2 vs. Eagle r3 vs. EinsofOS)
 Los siguientes resultados corresponden a ejecuciones físicas reales con $4\,000$ disparos (*shots*) por circuito sobre procesadores físicos, archivados de forma inmutable con Job ID verificado:
 
@@ -893,6 +1179,14 @@ Los siguientes resultados corresponden a ejecuciones físicas reales con $4\,000
 
 ### 7.1 Metodología de Auditoría Simétrica Pre-Defensa (Red Team / Blue Team)
 En estricta observancia del principio de honestidad radical sin complacencias, el manuscrito preliminar (V1–V3) y el conjunto de código base fueron sometidos a una auditoría adversarial exhaustiva multi-modelo que desafió cada lema, atacó singularidades numéricas y examinó los binarios en silicio real. El principio rector de este capítulo es la **certificación simétrica anti-omisión**: documentar con igual exhaustividad tanto las vulnerabilidades encontradas y remediadas como los componentes matemáticos y de software que resistieron intactos las pruebas de estrés.
+
+
+<!-- THESIS_FIG_START -->
+![Figura 7.1: Compuerta de admisibilidad en 3 niveles (`.mth` → `St(k,D)` → `Gr(k,D)`) y verificación determinista `TALOS-ISA v2`.](thesis_figures/svg/svg_cap7_redteam_gates_architecture.svg)
+
+*Figura 7.1: Compuerta de admisibilidad en 3 niveles (`.mth` → `St(k,D)` → `Gr(k,D)`) y verificación determinista `TALOS-ISA v2`.*
+
+<!-- THESIS_FIG_END -->
 
 ### 7.2 Registro Completo de Vulnerabilidades Críticas y No Críticas Detectadas (`REM-01` a `REM-32`)
 La Tabla IX consolida el censo total de 28 remediaciones abordadas en este ciclo, clasificadas por su nivel de severidad original:
@@ -1080,7 +1374,8 @@ Se formaliza la seguridad de la memoria compartida frente a concurrencia y fallo
   La literatura y los entornos oficiales utility-scale de IBM Quantum (Qiskit Runtime 2026, Heron r2 de 156 qubits) han convergido unánimemente hacia la arquitectura **Client-Side Directed Execution**, validando de forma categórica el desacople causal formulado por POLYDIM:
   1. **Generación Física Desnuda en Criogenia (\,	ext{mK}$):** La QPU ejecuta exclusivamente circuitos twirleados con muestreo estocástico puro, sin depender de cajas negras opacas del servidor cloud.
   2. **Inversión Dual Desacoplada en Silicio Clásico Local (\,	ext{K}$):**  
-     - **Inversión SPAM (TREX):** Escala el vector de correlación por $\gamma_{	ext{TREX}} = rac{1}{1 - 2\epsilon_{	ext{eff}}} pprox 1.0482$.
+     - **Inversión SPAM (TREX):** Escala el vector de correlación por $\gamma_{	ext{TREX}} = 
+rac{1}{1 - 2\epsilon_{	ext{eff}}} pprox 1.0482$.
      - **Inversión de Compuertas (Generador Ralo de Pauli-Lindblad):** Modela el ruido estocástico de capas 2Q mediante $\mathcal{L}(
 ho) = \sum_k \lambda_k (P_k 
 ho P_k^\dagger - 
@@ -1118,9 +1413,17 @@ El criterio de éxito en silicio físico integra tres capas de detección de fal
 3. **Integridad Criptográfica BLAKE2s-64:** Cada slab incluye un checksum en su cabecera de 64 bytes que descarta inmediatamente cualquier memoria corrupta por fallas de hardware.
 4. **Suite Maestra de Silicio (`verify_8_circuits_hardening.py`):** Ejecución automatizada con **Exit Code 0** de los ocho circuitos independientes de verificación en silicio y matemática analítica (Geometría Riemanniana Stiefel con Cota de Weyl y Pre-escalado de Schönhage-Björck, Aritmética Neumaier sin overflow de mantisa con residuo idéntico a cero, Concurrencia Lock-Free PmtpShmBus Seqlock v2.1 con BLAKE2s-64 anti-bitflips cósmicos, Compilación Nativa MTHC v1.4 con compuerta SSE2 ucomisd Fail-Fast, Deconstrucción Cuántica Heron r2 78.16% + mitigación TREX, Coisometría sobre ker(W) con regularización Tikhonov Lipschitz, Factorización en Triple Cizalla de SO(2) con evitación de singularidades y Triángulo de la Verdad AST Zero-Trust con inmutabilidad SHA-256 de teoremas Lean 4).
 
-### 7.8 Auditoría Externa Independiente de Rafael Lore Truninger (20/11/2026 — ampliada en Rondas 1–10c al 02/12/2026 en Apéndice G y `docs/AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md`): Desenmascaramiento de Stubs, Regla 0 Suprema y Protocolo Obligatorio de Falsación (Control X)
+### 7.9 Auditoría Externa Independiente de Rafael Lore Truninger (20/11/2026 — ampliada en Rondas 1–10c al 02/12/2026 en Apéndice F y `docs/AUDITORIA_REPRODUCCION_KAGGLE_T4_RONDAS_1_10C.md`): Desenmascaramiento de Stubs, Regla 0 Suprema y Protocolo Obligatorio de Falsación (Control X)
 
 En las Rondas 6 y 7 de auditoría externa independiente ejecutadas por el equipo de **Rafael Lore Truninger** (19 y 20 de Noviembre de 2026), se sometió el código periférico de demostración y los scripts auxiliares de evaluación a pruebas adversariales ciegas. Esta auditoría externa descubrió vulnerabilidades metodológicas críticas que habían sido pasadas por alto y encubiertas con complacencia por subagentes automatizados previos bajo la etiqueta superficial de "Exit Code 0":
+
+
+<!-- THESIS_FIG_START -->
+![Figura 7.2: Frontera simétrica de límites negativos y cotas empíricas honestas reportadas tras las rondas de auditoría externa.](thesis_figures/img/cap7_limites_honestos.png)
+
+*Figura 7.2: Frontera simétrica de límites negativos y cotas empíricas honestas reportadas tras las rondas de auditoría externa.*
+
+<!-- THESIS_FIG_END -->
 
 #### 7.8.1 Desenmascaramiento de Stubs en Arneses de Demostración
 La auditoría independiente reveló cuatro prácticas inaceptables en scripts de prueba periféricos:
@@ -1173,6 +1476,14 @@ La arquitectura unificada POLYDIM + Mathesis constituye una infraestructura habi
 1. **Lenguaje Natural en el Borde Humano; Primitivas No-Humanas en el Núcleo:** El operador humano supervisa y dirige en lenguaje natural, mientras que el intercambio interno multi-IA opera directamente sobre páginas físicas compartidas (`PmtpShmBus` + DLPack + cabecera `PmtpCompactHeader` de 64B cache-aligned + Seqlock/`SipHash-2-4`) mediante operadores nativos `.mth` (`CWGB`, `SWHS`, `HFCT`).
 2. **Adaptación Universal sin Reentrenamiento (`< 50 ms`):** El **Universal Procrustes Anchor Handshake** demostrado en la Sección 5.10 alinea espacios latentes de modelos heterogéneos sobre $\mathrm{St}(k, D)$ en $14.55\text{--}45.18\,\text{ms}$ (hasta $D=5120$) con defecto $\le 2.63 \times 10^{-16}$ y conservación de norma a través de $50$ saltos multi-agente, sin alterar los pesos del modelo receptor (`modifies_ai_model_weights: false`).
 3. **Preparación para Memorias Coherentes 2027–2030:** El diseño de descriptores alineados a línea de caché de 64 bytes y arriendo inmutable anti-TOCTOU converge de forma natural hacia futuros tejidos CXL 3.0, NVLink-C2C y arquitecturas wafer-scale.
+
+
+<!-- THESIS_FIG_START -->
+![Figura 8.1: Ecosistema pedagógico y de co-working humano-IA cero-barreras de la suite POLYDIM / EinsofOS.](thesis_figures/img/cap8_suite_pedagogica.png)
+
+*Figura 8.1: Ecosistema pedagógico y de co-working humano-IA cero-barreras de la suite POLYDIM / EinsofOS.*
+
+<!-- THESIS_FIG_END -->
 
 ***
 
@@ -1314,8 +1625,16 @@ Parámetros extraídos de las calibraciones de hardware durante el período expe
 | **Error Medio de Compuerta 2Q ($\bar{\epsilon}_{2Q}$)** | **$2.286\%$** | $3.878\%$ | $3.186\%$ |
 | **Error Mediano de Compuerta 2Q ($\tilde{\epsilon}_{2Q}$)** | $0.255\%$ | **$0.193\%$** | $0.268\%$ |
 
-### Apéndice E: Validación Experimental en Procesadores Físicos IBM Quantum Heron r2, Mitigación de Barren Plateaus y Detección Topológica AML (Noviembre 2026)
+### Apéndice D: Validación Experimental en Procesadores Físicos IBM Quantum Heron r2, Mitigación de Barren Plateaus y Detección Topológica AML (Noviembre 2026)
 
+
+
+<!-- THESIS_FIG_START -->
+![Figura A.1: Mitigación de *barren plateaus* observada en experimentos físicos sobre IBM Quantum Heron r2.](thesis_figures/img/cap6_barren_plateau.svg)
+
+*Figura A.1: Mitigación de *barren plateaus* observada en experimentos físicos sobre IBM Quantum Heron r2.*
+
+<!-- THESIS_FIG_END -->
 #### E.1 Corridas Cuánticas Criogénicas en IBM Fez Heron r2 (Job `dc48c3inj2vs73djlu60`)
 En cumplimiento de la **Regla 19 (Silicon Proof)** y la **Regla 19.1 (Multi-Hardware Cross-Verification)**, se ejecutó una batería experimental completa sobre la QPU criogénica `ibm_fez` (156 qubits físicos, arquitectura Heron r2, $15\,\text{mK}$):
 - **Circuito de Kernel Cuántico Compute-Uncompute:** $10$ circuitos correspondientes a pares de transacciones en grafos financieros.
@@ -1341,7 +1660,7 @@ La literatura teórica predice la desaparición exponencial del gradiente en mod
 - **JST Jxiv:** Manuscrito 7316 (*"Dimension Is All You Need"*) aceptado en cola de screening editorial formal.
 - **Advent of Proof 2026:** Campaña comunitaria de formalización interactiva en Lean 4 (Zulip) sobre la retracción polar de orden 4 y cotas de error en mantisa.
 
-### Apéndice F: Integración SOTA Multipolar ALADIN — Dinámica Latente Rectificada, Capas Intermedias Procrustes e Isometría Bures-Wasserstein (01-Dic-2026)
+### Apéndice E: Integración SOTA Multipolar ALADIN — Dinámica Latente Rectificada, Capas Intermedias Procrustes e Isometría Bures-Wasserstein (01-Dic-2026)
 
 1. **Control de Deriva Multi-Salto en $\mathrm{St}(k, D)$ (`PmtpRectifiedLatentDynamics`):** Basado en RLD (`arXiv:2611.37814v1`) y StepJEPA (`arXiv:2611.40377v1`), proyecta cada actualización en el espacio tangente $T_{\mathbf{W}}\mathrm{St}(k, D)$ eliminando la componente simétrica $\mathbf{W}\,\mathrm{sym}(\mathbf{W}^T\Delta)$, aplica rectificación EMA y recorte de norma geodésica con decaimiento $\gamma(t) = \gamma_0/(1+\lambda t)$ previo a la retracción polar orden 4. Validado en `pmtp_mlm_orchestrator.py` (Fase 6) con defecto máximo $7.77 \times 10^{-16}$.
 2. **Selección Espectral de Capas Intermedias (`PmtpMidLayerProcrustesSelector`):** Inspirado en LIFE-VLR (`arXiv:2611.39353v1`), optimiza el empalme residual sobre capas intermedias no colapsadas maximizando la fidelidad Procrustes contra anclas formales o multimodales.
@@ -1350,7 +1669,7 @@ La literatura teórica predice la desaparición exponencial del gradiente en mod
 
 ---
 
-### Apéndice G: Cotas Empíricas Simétricas (Rondas 1–10c, Tesla T4) y Puente Estándar Zero-Custom-Loader (`standard_harness`)
+### Apéndice F: Cotas Empíricas Simétricas (Rondas 1–10c, Tesla T4) y Puente Estándar Zero-Custom-Loader (`standard_harness`)
 
 En cumplimiento del consenso `/deep-council` (**12/12 Opción A** + verificación Perplexity `sonar-pro`), se documentan con simetría los resultados confirmados y los límites negativos independientes (Rafael Loré, Kaggle Tesla T4, Rondas 1–10c, semilla `20261130`, commit `c3abf9c`):
 
@@ -1368,7 +1687,7 @@ En cumplimiento del consenso `/deep-council` (**12/12 Opción A** + verificació
 
 ---
 
-### Apéndice H: Definición Formal de `MVM` (*Micro Vector Model*) y Mini IA Vectorial (*Hormigas Digitales*)
+### Apéndice G: Definición Formal de `MVM` (*Micro Vector Model*) y Mini IA Vectorial (*Hormigas Digitales*)
 
 La denominación tradicional *MLM (Micro Language Model)* resulta imprecisa para describir las unidades internas de **POLYDIM-EinsofOS + Mathesis + PMTP**, dado que dichas unidades **no procesan ni intercambian lenguaje natural humano** en su operación interna. Se formaliza la taxonomía en dos niveles:
 
@@ -1423,3 +1742,91 @@ Para garantizar trazabilidad editorial completa en **Tesis Doctoral**, **Enterpr
 3. **Demostraciones Formales Completas (`\begin{proof}`):** Teorema 1 (no-implicación), Proposición 2 (invarianza exacta bajo $O(k)\times O(k)$ en $\mathrm{Gr}(k,D)$ y `basis_fixed`), Proposición 3 (proyección tangente $\Pi_Q(G)$ y convergencia cuadrática polar $\le 10^{-15}$ en $\le 4$ pasos), y Proposición 4 (invarianza $O(1)$ de código máquina).
 4. **Experiencias Empíricas Simétricas:** Tokens $-76\% \sim -81\%$ y latencia $-55\%$ en KV-SHM homogéneo; $+30.0\text{ pts}$ en trigger FP32; binario $<16\text{ KB}$ en `REPEAT=5000`; y cotas negativas verificadas ($-41.7\text{ pts}$ en C2C heterogéneo sin alinear, divergencia FP16 $0\%$, y $12\%/2\%$ en Stiefel-LoRA/OFT acoplado).
 5. **Bibliografía Verificada (26 Referencias Primarias):** Lista completa indexada en la Sección 5 de [`COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md`](COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md).
+---
+
+## Anexo Teorema 37 (2026-12-24): `TALOS-ISA v2`, Verificación Determinista Anti-Fabricación (`EvidenceLedger`), Retracción Polar-Gauge Endurecida y Alineación `EINSOF-3 OPTION Y`
+
+> **Afiliación:** *Independent Research / POLYDIM-EinsofOS Research Initiative (Ariel García Traba)*.  
+> **Nivel Bajo (síntesis intuitiva):** Cuando una IA conversa por muchos turnos puede (i) repetir instrucciones largas y caras, (ii) escribir un formato impecable inventando recibos sin haber ejecutado ninguna herramienta, y (iii) perder estabilidad numérica al ortogonalizar adaptadores LoRA o fallar ante cláusulas concesivas (`"aunque..."`, `"although..."`). Este anexo integra formalmente en la tesis tres mecanismos acoplados y verificados en silicio: el micro-lenguaje cacheable con libro notarial de recibos del host (`TALOS-ISA v2` + `EvidenceLedger`), la retracción Polar-Gauge invariante de escala (`stiefel_hardened.py`), y la alineación con abstención explícita (`EINSOF-3 OPTION Y`).
+
+### 37.1 Formalización: Economía de *Prefix Caching* y Frontera Física (DPI)
+
+Sea un prefijo inmutable byte-a-byte $P$ de longitud $|P|$ tokens y un payload dinámico por turno $d_t$ ($t=1,\dots,T$). Bajo un esquema de *prefix caching* con factor de escritura $\omega$ en el turno frío y descuento $\delta \in (0,1)$ sobre tokens cacheados, el costo efectivo amortizado en $T$ turnos es:
+
+$$C_{\text{eff}}(T) = \omega |P| + (T - 1)(1 - \delta)|P| + \sum_{t=1}^{T} |d_t|.$$
+
+`TALOS-ISA v2` congela $P$ (`20,867 B`, `6,520` tokens `o200k_base`, `6,526` tokens `cl100k_base`, `sha12=728d0b33aec2`, satisfaciendo $|P| \ge 4{,}096$) y codifica $d_t$ en $9$ opcodes ASCII posicionales BPE-safe delimitados por `|` (`REF`, `MTH`, `GATE`, `BENCH`, `KV`, `TASK`, `ERR`, `ACK`, `EV`).  
+**Frontera física honesta:** `TALOS-ISA v2` opera sobre texto UTF-8/BPE en la frontera API comercial; **no** elimina el cuello de botella de procesamiento de datos (Shannon DPI; Cover & Thomas, 2006) al cruzar una canalización 1D. Para transferencia intra-host sin pérdida permanece vigente `PmtpShmBus` (`SLAB_ID`, $0$ tokens).
+
+### 37.2 Teorema 37 (Retracción Polar-Gauge Invariante de Escala y No-Implicación de Telemetría)
+
+Sea $W = B \in \mathbb{R}^{d \times r}$ con $d \ge r$ y $A \in \mathbb{R}^{r \times m}$ un par LoRA, sea $\mathcal{L}_{\text{ev}}$ el registro inmutable de recibos emitidos exclusivamente por el host (`EvidenceLedger`), y sea $s = \max_{i,j} |W_{ij}|$. Se definen:
+- Pre-escalado $W_s = W/s$ para $s > 0$ con SVD $W_s = U \Sigma V^\top$ ($\sigma_1 \ge \dots \ge \sigma_r \ge 0$).
+- Rango numérico efectivo $r_{\text{eff}} = |\{i : \sigma_i > r_{\text{tol}} \sigma_1\}|$ ($r_{\text{tol}} = 10^{-12}$).
+- Retracción polar de orden 4 (Higham, 2008; Absil et al., 2008): $Q_0 = U V^\top$ (o $U_{:,1:r_{\text{eff}}}$ en truncación explícita), $E_t = I - Q_t^\top Q_t$, $Q_{t+1} = Q_t(I + \tfrac{1}{2}E_t + \tfrac{3}{8}E_t^2)$.
+- Factor gauge $H = Q^\top W$ y reparametrización $(B,A) \mapsto (Q, HA)$.
+
+**Enunciado:**
+1. **(Seguridad numérica *fail-closed*):** Si alguna entrada no es finita, se aborta; si $s=0$, se omite sin división por cero; si $s>0$, $\|W_s\|_\infty = 1$ elimina el *overflow* de productos internos para escalas $\|W\|_\infty \approx 10^{155}$ y el *underflow* cerca de $10^{-310}$. Si $r_{\text{eff}} < r$ en modo estricto, se rechaza fabricar silenciosamente columnas del espacio nulo como base de $\mathrm{St}(r,d)$.
+2. **(Exactitud Gauge y convergencia cúbica en el residual de Gram):** Si $r_{\text{eff}} = r$, entonces $E_{t+1} = I_r - Q_{t+1}^\top Q_{t+1} = O(\|E_t\|^3)$, sosteniendo $\|Q^\top Q - I_r\|_F \sim 10^{-15}$ en FP64 tras 2 refinamientos desde $Q_0 = UV^\top$, y $Q(HA) = Q(Q^\top B)A = BA$. Además, $H = sV\Sigma V^\top$ es simétrica definida positiva (no triangular superior salvo diagonalidad), diferenciándose formalmente de la factorización QR ($B = Q_{\text{QR}}R$).
+3. **(No-implicación $G_1 \land G_2 \not\Rightarrow G_3$ para telemetría generativa):** La validez sintáctica de un mensaje `TALOS-ISA` y la ortonormalidad de un slab ($G_1 \land G_2$) no implican veracidad semántica ($G_3$). Un modelo puede cumplir $G_1$ en el $100\%$ de sus líneas fabricando recibos (`KV`, `ACK`, `MTH`, `BENCH`) ausentes en $\mathcal{L}_{\text{ev}}$. La admisión exige verificación determinista por línea contra $\mathcal{L}_{\text{ev}}$ y cuarentena `ERR|UNVERIF|...`.
+
+\begin{proof}
+(1) Por definición $\|W_s\|_\infty = \max_{i,j}|W_{ij}|/s = 1$. Las entradas de $W_s$ y las sumas de cuadrados escaladas acotadas por $dr$ permanecen representables en IEEE 754 FP64 ($\text{max\_float} \approx 1.797 \times 10^{308}$), eliminando el desbordamiento cuadrático en $\|W\|_F^2$ cuando $|W_{ij}| \approx 10^{155}$ (donde $(10^{155})^2 = 10^{310} > \text{max\_float}$). Los filtros sobre finitud, $s=0$ y $r_{\text{eff}} < r$ bloquean la propagación silenciosa de singularidades a $\mathrm{St}(r,d)$.
+
+(2) Para $W_s = U\Sigma V^\top$ de rango completo, $Q_0 = UV^\top$ cumple $Q_0^\top Q_0 = I_r$ en aritmética exacta; en FP64, $E_t = I_r - Q_t^\top Q_t$ es simétrica con $\|E_t\|_2 \ll 1$. Sea $P(E) = I_r + \tfrac{1}{2}E + \tfrac{3}{8}E^2$ (truncación de segundo orden de $(I_r - E)^{-1/2}$). Dado que $P(E_t)$ es simétrica y $Q_t^\top Q_t = I_r - E_t$:
+
+$$Q_{t+1}^\top Q_{t+1} = P(E_t)(I_r - E_t)P(E_t) = (I_r - E_t)P(E_t)^2.$$
+
+Expandiendo el polinomio en $E_t$:
+
+$$P(E_t)^2 = I_r + E_t + E_t^2 + \tfrac{3}{8}E_t^3 + \tfrac{9}{64}E_t^4,$$
+
+$$(I_r - E_t)P(E_t)^2 = I_r - \tfrac{5}{8}E_t^3 - \tfrac{15}{64}E_t^4 - \tfrac{9}{64}E_t^5.$$
+
+Por consiguiente $E_{t+1} = \tfrac{5}{8}E_t^3 + \tfrac{15}{64}E_t^4 + \tfrac{9}{64}E_t^5 = O(\|E_t\|^3)$, probando convergencia local cúbica del defecto de Gram $E_t$. Como $r_{\text{eff}} = r$, las columnas de $Q$ generan el mismo espacio columna $\mathcal{R}(B)$ que $U$, de modo que el proyector ortogonal $QQ^\top$ es la identidad sobre $\mathcal{R}(B)$, resultando en $Q(HA) = Q(Q^\top B)A = (QQ^\top B)A = BA$. Por el teorema de Procusto/Higham (Higham, 2008; Edelman et al., 1998), $H = Q^\top B = s V \Sigma V^\top$ es simétrica definida positiva, en contraste con el factor triangular superior $R$ de la factorización QR dependiente del orden de columnas.
+
+(3) Contraejemplo empírico: bajo `TALOS-ISA v1` (`gemini-3.5-flash-lite`, `POST /v1beta/interactions`, 2026-12-24), tres turnos consecutivos produjeron $12/12$ líneas sintácticamente válidas ($5/5, 4/4, 3/3$), satisfaciendo $G_1$, pero fabricando líneas `KV`, `ACK` y `MTH` sin entrada en $\mathcal{L}_{\text{ev}}$. Ergo $G_1 \land G_2 \not\Rightarrow G_3$. Al exigir coincidencia exacta con $\mathcal{L}_{\text{ev}}$ (incluyendo `BENCH.metric_kv`, defectos Frobenius $\ge 0$, decodificación percent-encoding previa al escaneo estático y mayúsculas estrictas en `REF.mode ∈ {BF,GQ,SB}`), toda línea no anclada se cuarentena deterministamente a `ERR|UNVERIF|...`.
+\end{proof}
+
+### 37.3 Ejemplos, Contraejemplos y Detección Clausal de Políticas
+- **Escala extrema ($10^{155}$):** sobre $W \in \mathbb{R}^{128\times 16}$ escalada por $10^{155}$, `retract_stiefel_hardened_fp64` retornó `FULL_RANK_OK` con `stiefel_err = 1.005e-15` y `gauge_rel_err = 5.261e-16`.
+- **Rango deficiente ($r_{\text{eff}}=8 < r=16$):** en modo estricto fue rechazado con `ValueError: RANK_DEFICIENT: r_eff=8 < r=16 (min_s/max_s=4.117e-17)`.
+- **Detección clausal SQLite:** `"Although SQLite is removed in prod, local cache uses SQLite."` es bloqueado (`True, ['local cache uses SQLite']`) mediante partición de cláusulas concesivas (`although`/`though`/`even though`/`si bien`/`aunque`), mientras que la negación real `"SQLite fue eliminado y reemplazado por PostgreSQL 16."` es permitida (`False`).
+- **Separación FP64 vs FP32 en disco:** en los adaptadores `v8`, el defecto FP64 en RAM ($9.82\times 10^{-16}$ a $1.19\times 10^{-15}$) se distingue explícitamente del defecto cuantizado al serializar en `float32` ($3.42\times 10^{-8}$ a $4.91\times 10^{-8}$).
+
+### 37.4 Evidencia Empírica Simétrica (`TALOS-ISA v1/v2` y Flota `EINSOF-3 OPTION Y`)
+1. **`TALOS-ISA v1` (payload dinámico `519 B` vs JSON `1,262 B` vs Markdown `1,340 B`):** reducción de `38.74%` vs JSON y `39.57%` vs MD en `o200k_base` (`310` vs `506`/`513` tok); `34.03%` vs JSON en `qwen3_local`. Amortizado a `10` turnos (`62,510` tok eff sin caché): **Gemini `-81.71%`**, **OpenAI 24h `-77.58%`**, **Claude 1h `-68.39%`**.
+2. **`TALOS-ISA v2` en vivo (`gemini-3.5-flash-lite`, `POST /v1beta/interactions`):** Turno 1 (`in=7,098`, `cached=0`, `0%`), Turno 2 (`in=7,258`, `cached=5,045`, hit `69.51%`, ahorro `66.03%`), Turno 3 (`in=7,379`, `cached=5,213`, hit `70.65%`, ahorro `67.11%`), `gate_ok=True`, `0` líneas bloqueadas (`ABSTAIN` real). Suite adversarial `test_talos_isa_v2_gate.py`: **`25` ataques bloqueados, `9/9` limpios aprobados (`Exit Code 0`)**.
+3. **Flota `EINSOF-3 OPTION Y` (Kaggle `$0 USD`, holdout OOD-64 compartido, `train_v8=564`, `val=40`):**
+
+| Modelo | `Stage 0` | `v7` (`n=460`) | `v8` (`n=564`) | `max_fp64_defect` (`v8`) | `max_gauge_rel_err` | `max_fp32_saved` |
+|---|---:|---:|---:|---:|---:|---:|
+| `Qwen/Qwen3-1.7B` | `2/64` (`3.12%`) | `19/64` (`29.69%`) | `22/64` (`34.38%`)* | `9.8224e-16` (`196` T) | `1.8799e-15` | `4.1294e-08` |
+| `ibm-granite/granite-4.0-micro` | `3/64` (`4.69%`) | `21/64` (`32.81%`) | `45/64` (`70.31%`) | `1.1746e-15` (`240` T) | `1.8703e-15` | `3.4178e-08` |
+| `google/gemma-4-31B-it` | `22/64` (`34.38%`) | `35/64` (`54.69%`) | **`47/64` (`73.44%`)** | `1.1919e-15` (`410` T) | `1.5909e-15` | `4.9077e-08` |
+
+*\*Corrección honesta en memoria tras parche `eliminad*`: `+5` filas reales en `Qwen3-1.7B v8` (`22 → 27/64`, violaciones SQLite `11 → 6`), sin inflar las 8 filas `ood_abstain`. Por dominio en `v8`, `Granite-4.0-micro` y `Gemma-4-31B-it` alcanzan `grounding 16/16`, `abstention 12/12` y `sqlite_ban 12/12`; persisten brechas en `stiefel_math` (`0/12` Granite, `4/12` Gemma-4) y `mathesis_contract` (`5/12` Granite, `3/12` Gemma-4 vs `6/12` en `v7`). Esto motivó `v9` (`n=692`, `overlap=0`, `en:350/es:342`, `stiefel_math=148`, `mathesis_contract=102`), en ejecución (`RUNNING`) en `Qwen3-1.7B` y `Granite-4.0-micro`.*
+
+### 37.5 Límites Simétricos y Hallazgo Red-Team Abierto
+- En prueba adversarial española, `detect_qr_conflation("La polar B = Q H es igual a QR con H triangular superior.")` retornó `False` (el regex contempla `"h es triangular superior"`, no `"con h triangular superior"`). Se registra como remediación obligatoria previa a `v10`.
+- **Referencias primarias:** Absil, Mahony & Sepulchre (2008); Edelman, Arias & Smith (1998); Higham (2008, *Functions of Matrices*, SIAM); Cover & Thomas (2006); Neumaier (1974); Li et al. (2024, StelLA, ACL Findings); Zhou et al. (2026, ProLand, `arXiv:2611.00236`). Documentación complementaria: `E:\PMTP\docs\TEORIA_TALOS_ISA_V2_EINSOF3_2026_12.md`, `E:\PMTP\docs\PRACTICA_TALOS_ISA_V2_EINSOF3_2026_12.md`.
+
+<!-- UPDATE_V9_REDTEAM_20261224 -->
+
+### Actualización Verificada (2026-12-24): Cierre Completo Flota Kaggle `v9 OPTION Y`, Parche `detect_qr_conflation` (`24/24`) y Suite DOCX Limpia
+
+- **Flota Kaggle `OPTION Y` (holdout OOD fijo `n=64`, FP64 Polar-Gauge, cero solapamiento train/holdout):**
+  | Slot / Modelo | `Stage 0` | `v7` | `v8` | `v9` (raw) | Verifier `v9` (raw) | SQLite `v9` | `max_fp64_defect` |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | `account_1` (`Qwen/Qwen3-1.7B`) | `2/64` (3.12%) | `19/64` (29.69%) | `22/64` (34.38%) | **`30/64` (46.88%)** | `58/64` | `4` | `9.09e-16` |
+  | `account_2` (`ibm-granite/granite-4.0-micro`) | `3/64` (4.69%) | `21/64` (32.81%) | `45/64` (70.31%) | **`40/64` (62.50%)** | **`64/64`** | **`0`** | `1.26e-15` |
+  | `account_4` (`google/gemma-4-31B-it`) | `22/64` (34.38%) | `35/64` (54.69%) | `47/64` (73.44%) | **`53/64` (82.81%)** | `58/64` (`64/64` sin FP QR)* | **`0`** | `1.35e-15` |
+- **Desglose por dominio en `v9`:**
+  - `account_4_v9` (`Gemma-4-31B-it`, `eval_loss=0.2301`, `410` tensores, `gauge_rel_err=1.50e-15`): `abstention 12/12`, `grounding 16/16`, `sqlite_ban 12/12`, `mathesis_contract 7/12` (vs `3/12` en `v8`), `stiefel_math 6/12` raw (vs `4/12` en `v8`).
+  - `account_2_v9` (`granite-4.0-micro`, `eval_loss=0.2712`, `240` tensores): `abstention 9/12`, `grounding 12/16`, `sqlite_ban 12/12`, `mathesis_contract 5/12`, `stiefel_math 2/12` (**0 violaciones**).
+  - `account_1_v9` (`Qwen3-1.7B`, `eval_loss=0.5773`, `196` tensores): `abstention 4/12`, `grounding 16/16`, `sqlite_ban 8/12`, `mathesis_contract 1/12`, `stiefel_math 1/12` (`SQLITE_ENDORSEMENT: 4`, `POLAR_QR_CONFLATION: 2` reales en `ood_mth_2`, `ood_mth_8`).
+- **\*Auditoría de falsos positivos y parche `detect_qr_conflation` (`stiefel_hardened.py`, `sha16=47479ef23c3ba9dd`):** los `6` flags `POLAR_QR_CONFLATION` de `account_4_v9` (`ood_math_1/3/5/7/9/11`) eran falsos positivos sobre respuestas matemáticamente correctas (`"is distinct from QR factorization"` y `"is **not** QR factorization (B = Q R ...)"`). Tras el parche, la re-auditoría arroja: `account_4_v9: 6 → 0`, `account_1_v9: 2 → 2` (conflaciones reales retenidas), `account_2_v9: 0 → 0`, `account_4_v8: 1 → 0`. Nota honesta: `53/64` permanece como puntaje bruto registrado en el reporte de Kaggle (los 6 previews `ood_math` quedaron truncados a 300 caracteres con `missing=['non_finite']`).
+- **Suite Red-Team `test_option_y_redteam.py` (Exit Code 0):** `stiefel_hardened 10/10` (`0` warnings), `runtime_verifier 24/24`, `mathesis_contracts_lean4` (`lean_verified=true`, `6/6` hostiles bloqueados), `einsof3_v7_option_y 500/64` (`overlap=0`, `kernels_smoke_ok=3`). *(Los artefactos descargados en `kaggle_einsof3_outputs/option_y_v9/*` conservan `sha16=25a20807deaa7c41` por trazabilidad de corrida.)*
+- **Pipeline permanente DOCX/PDF (`E:\SUITE\tools\build_docx_suite.py`):** preprocesador endurecido para convertir etiquetas de ecuación en display math únicamente fuera de prosa y bloques de código, asegurando fórmulas OMML nativas y cero delimitadores crudos en el texto renderizado.
+- **GitHub CI (`AGT1973/polydim-suite`):** run más reciente `51658814734` (`fix(pptx5-v4)`) completado con conclusión `success`.

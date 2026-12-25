@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" width="100%" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B91C1C"/>
+    </marker>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="920" height="340" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="460" y="28" text-anchor="middle" font-size="15" font-weight="bold" fill="#0F172A">Arquitectura Comparada: Colapso por Discretización 1D (DPI) vs. Transporte Continuo PMTP</text>
+
+  <rect x="24" y="48" width="872" height="122" rx="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2"/>
+  <text x="40" y="70" font-size="12" font-weight="bold" fill="#991B1B">A. Paradigma Convencional (Serialización 1D: JSON / Texto / Tokenización)</text>
+
+  <rect x="42" y="84" width="160" height="68" rx="6" fill="#FFFFFF" stroke="#64748B"/>
+  <text x="122" y="108" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#0F172A">Estado Latente X</text>
+  <text x="122" y="125" text-anchor="middle" font-size="10.5" fill="#334155">D = 4096 (FP64)</text>
+  <text x="122" y="141" text-anchor="middle" font-size="10" fill="#0F766E">32,768 Bytes exactos</text>
+
+  <line x1="202" y1="118" x2="246" y2="118" stroke="#B91C1C" stroke-width="2" marker-end="url(#arrRed)"/>
+
+  <rect x="250" y="84" width="185" height="68" rx="6" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+  <text x="342" y="106" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#991B1B">Cuello de Botella 1D</text>
+  <text x="342" y="123" text-anchor="middle" font-size="10" fill="#7F1D1D">Discretización / JSON / UTF-8</text>
+  <text x="342" y="139" text-anchor="middle" font-size="10" font-weight="bold" fill="#B91C1C">I(X;Z) ≤ H(T) (Pérdida DPI)</text>
+
+  <line x1="435" y1="118" x2="480" y2="118" stroke="#B91C1C" stroke-width="2" marker-end="url(#arrRed)"/>
+
+  <rect x="484" y="84" width="175" height="68" rx="6" fill="#FFFFFF" stroke="#DC2626"/>
+  <text x="571" y="108" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#991B1B">Sobrecarga de Parseo</text>
+  <text x="571" y="125" text-anchor="middle" font-size="10" fill="#475569">JSON: ~5,421 µs | TCP: ~2,925 µs</text>
+  <text x="571" y="141" text-anchor="middle" font-size="10" fill="#991B1B">Alto consumo de tokens</text>
+
+  <line x1="659" y1="118" x2="704" y2="118" stroke="#B91C1C" stroke-width="2" marker-end="url(#arrRed)"/>
+
+  <rect x="708" y="84" width="170" height="68" rx="6" fill="#FFFFFF" stroke="#64748B"/>
+  <text x="793" y="108" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#0F172A">Modelo Receptor</text>
+  <text x="793" y="125" text-anchor="middle" font-size="10" fill="#991B1B">Re-embedding imperfecto</text>
+  <text x="793" y="141" text-anchor="middle" font-size="10" fill="#7F1D1D">Deriva ortogonal acumulada</text>
+
+  <rect x="24" y="186" width="872" height="134" rx="8" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1.5"/>
+  <text x="40" y="208" font-size="12" font-weight="bold" fill="#0F766E">B. Paradigma POLYDIM / PMTP (Memoria Compartida Zero-Copy en Variedad de Stiefel)</text>
+
+  <rect x="42" y="224" width="160" height="76" rx="6" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="122" y="246" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#0F172A">Estado Latente W</text>
+  <text x="122" y="263" text-anchor="middle" font-size="10.5" fill="#0F766E">W ∈ V_k(ℝ^D), D = 4096</text>
+  <text x="122" y="280" text-anchor="middle" font-size="10" fill="#334155">||WᵀW - I_k||_F ≤ 10⁻¹⁵</text>
+
+  <line x1="202" y1="262" x2="246" y2="262" stroke="#0F766E" stroke-width="2.2" marker-end="url(#arrTeal)"/>
+
+  <rect x="250" y="224" width="195" height="76" rx="6" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.5"/>
+  <text x="347" y="246" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#134E4A">PmtpShmBus v2.1 (SHM)</text>
+  <text x="347" y="263" text-anchor="middle" font-size="10" fill="#115E59">Descriptor ABI 64B + Seqlock</text>
+  <text x="347" y="280" text-anchor="middle" font-size="10" font-weight="bold" fill="#0F766E">Integridad BLAKE2s-64 (0 copias)</text>
+
+  <line x1="445" y1="262" x2="489" y2="262" stroke="#0F766E" stroke-width="2.2" marker-end="url(#arrTeal)"/>
+
+  <rect x="493" y="224" width="175" height="76" rx="6" fill="#FFFFFF" stroke="#0D9488"/>
+  <text x="580" y="246" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#0F172A">Latencia Medida</text>
+  <text x="580" y="263" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#0F766E">~2.77 µs (mediana)</text>
+  <text x="580" y="280" text-anchor="middle" font-size="10" fill="#334155">1,957× vs JSON | 1,056× vs TCP</text>
+
+  <line x1="668" y1="262" x2="704" y2="262" stroke="#0F766E" stroke-width="2.2" marker-end="url(#arrTeal)"/>
+
+  <rect x="708" y="224" width="170" height="76" rx="6" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="793" y="246" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#0F172A">Modelo Receptor</text>
+  <text x="793" y="263" text-anchor="middle" font-size="10" fill="#0F766E">Fidelidad bit a bit exacta</text>
+  <text x="793" y="280" text-anchor="middle" font-size="10" fill="#134E4A">0 tokens intermedios</text>
+</svg>

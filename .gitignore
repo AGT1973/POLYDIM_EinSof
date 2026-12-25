@@ -41,3 +41,8 @@ _HISTORICO/
 # RT-29 hygiene: compiled bytecode and local press .eml drafts
 *.pyc
 benchmarks/CORREOS_PRENSA_LISTOS/*.eml
+
+# Heavy local video renders & frame caches (stored in Drive, >100MB GitHub limit)
+_______pptx/_v4_render_tmp/
+_______pptx/imagenes/_png_cache/
+_______pptx/*_v4_*.mp4

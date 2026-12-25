@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 320" width="100%" font-family="Segoe UI, Arial, sans-serif">
+  <rect x="0" y="0" width="920" height="320" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="460" y="28" text-anchor="middle" font-size="15" font-weight="bold" fill="#0F172A">Comparativa de Latencia Mediana en Silicio Clásico (D = 4096, Escala Logarítmica)</text>
+  <text x="460" y="46" text-anchor="middle" font-size="11" fill="#475569">Mediciones reales en host AMD A4-6300 (Sección 5.3) — Menor es mejor</text>
+
+  <line x1="210" y1="70" x2="210" y2="265" stroke="#334155" stroke-width="1.5"/>
+  <line x1="210" y1="265" x2="870" y2="265" stroke="#334155" stroke-width="1.5"/>
+
+  <line x1="375" y1="70" x2="375" y2="265" stroke="#E2E8F0" stroke-dasharray="4,3"/>
+  <line x1="540" y1="70" x2="540" y2="265" stroke="#E2E8F0" stroke-dasharray="4,3"/>
+  <line x1="705" y1="70" x2="705" y2="265" stroke="#E2E8F0" stroke-dasharray="4,3"/>
+  <line x1="870" y1="70" x2="870" y2="265" stroke="#E2E8F0" stroke-dasharray="4,3"/>
+
+  <text x="210" y="285" text-anchor="middle" font-size="10" fill="#475569">1 µs</text>
+  <text x="375" y="285" text-anchor="middle" font-size="10" fill="#475569">10 µs</text>
+  <text x="540" y="285" text-anchor="middle" font-size="10" fill="#475569">100 µs</text>
+  <text x="705" y="285" text-anchor="middle" font-size="10" fill="#475569">1,000 µs (1 ms)</text>
+  <text x="870" y="285" text-anchor="middle" font-size="10" fill="#475569">10,000 µs (10 ms)</text>
+
+  <text x="200" y="96" text-anchor="end" font-size="11.5" font-weight="bold" fill="#0F766E">PMTP Inmutable (Zero-Copy)</text>
+  <rect x="210" y="78" width="73" height="26" rx="4" fill="#0F766E"/>
+  <text x="291" y="96" font-size="11" font-weight="bold" fill="#0F766E">2.77 µs (1,957× vs JSON)</text>
+
+  <text x="200" y="134" text-anchor="end" font-size="11.5" font-weight="bold" fill="#0D9488">PMTP Seqlock + BLAKE2s</text>
+  <rect x="210" y="116" width="101" height="26" rx="4" fill="#14B8A6"/>
+  <text x="319" y="134" font-size="11" font-weight="bold" fill="#0D9488">~4.10 µs (Libre de tearing)</text>
+
+  <text x="200" y="172" text-anchor="end" font-size="11.5" fill="#1E3A8A">C-Pickle (Binario local)</text>
+  <rect x="210" y="154" width="189" height="26" rx="4" fill="#3B82F6"/>
+  <text x="407" y="172" font-size="11" fill="#1E3A8A">13.9 µs (5× más lento)</text>
+
+  <text x="200" y="210" text-anchor="end" font-size="11.5" fill="#B45309">TCP Loopback Socket</text>
+  <rect x="210" y="192" width="572" height="26" rx="4" fill="#F59E0B"/>
+  <text x="790" y="210" font-size="11" font-weight="bold" fill="#92400E">2,925 µs</text>
+
+  <text x="200" y="248" text-anchor="end" font-size="11.5" font-weight="bold" fill="#991B1B">JSON / Texto 1D</text>
+  <rect x="210" y="230" width="616" height="26" rx="4" fill="#DC2626"/>
+  <text x="832" y="248" font-size="11" font-weight="bold" fill="#991B1B">5,421 µs</text>
+</svg>

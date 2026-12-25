@@ -654,3 +654,42 @@ Verificado en silicio sobre ALADIN (`192.168.100.21`, logs `/tmp/dfthc_reg_sweep
    - Compresión de filas en `angle_words`: `[844, 75]` frente a `[3976, 75]` del `submission.npz` de muestra (**`4.71×`** menos filas).
    - **Límite simétrico:** `brot=11` falla (`err2 >= 0.02807 > 0.020 Ha`); `brot=12` aprueba con margen estrecho (`0.00015 Ha`). La verificación CLI `dfthcsos.verify` completa requiere aún generar los circuitos kickmix `angle_k_*.kmb`.
 3. **Cierre CI/CD Multi-Plataforma `7/7` (commit `842c1f9`):** tras evitar `/dev/shm` `noexec` en Docker (`1bdc09e`) y liberar la vista `DLPack` antes de `release_and_verify` en `benchmarks/benchmark_matriz_con_vs_sin_pmtp.py` (`842c1f9`), ambos repositorios alcanzaron **7/7 checks en verde** incluyendo `Reproducible Docker Audit (ASan/UBSan + memfd_create + Pytest + Benchmarks)`: `AGT1973/polydim-suite` (run `50404274446`, Docker `3m47s`) y `AGT1973/POLYDIM_EinSof` (run `50404973418`, Docker `2m26s`).
+### 6. `TALOS-ISA v2` + `EvidenceLedger`, Retracción Polar-Gauge Endurecida y Flota `EINSOF-3 OPTION Y` (2026-12-24)
+
+**Nivel Bajo (ejecutivo):** Para escalar agentes multi-turno sin pagar repeticiones en prosa ni aceptar telemetría inventada, la suite incorpora (1) un micro-lenguaje tabular cacheable (`TALOS-ISA v2`) auditado línea por línea contra recibos reales del host (`EvidenceLedger`), (2) una retracción Polar-Gauge FP64 inmune a escalas extremas (`10^{155}`) y deficiencia de rango (`stiefel_hardened.py`), y (3) alineación supervisada con abstención explícita (`EINSOF-3 OPTION Y`) en modelos abiertos ejecutados en Kaggle (`$0 USD`).
+
+**Nivel Alto (arquitectura, teoría y resultados verificados):**
+1. **Protocolo `TALOS-ISA v2` (`talos_isa_v2_prefix.md`, `20,867 B`, `6,520` tok `o200k_base`, `sha12=728d0b33aec2`):**
+   - $9$ opcodes ASCII posicionales BPE-safe (`REF`, `MTH`, `GATE`, `BENCH`, `KV`, `TASK`, `ERR`, `ACK`, `EV`) bajo costo amortizado $C_{\text{eff}}(T) = \omega|P| + (T-1)(1-\delta)|P| + \sum_{t=1}^T |d_t|$.
+   - Frontera física: no evade el cuello de botella Shannon DPI en canales 1D; transferencia intra-host sigue en `PmtpShmBus` (`SLAB_ID`, $0$ tok).
+   - Verificación `verify_isa_output`: decodificación percent-encoding previa al escaneo estático (`SQLITE_OR_VAULT_SCHEMA_BANNED`, `SECRET_LEAK_BLOCKED`, `GHOST_INLINE_LIMIT_EXCEEDED`), verificación estricta de `BENCH.metric_kv`, defectos Frobenius $\ge 0$, mayúsculas estrictas en `REF.mode ∈ {BF,GQ,SB}`, y cuarentena `ERR|UNVERIF|...` para toda línea sin recibo en `EvidenceLedger`.
+   - **Compresión medida (`TALOS-ISA v1`, `519 B` vs JSON `1,262 B` vs MD `1,340 B`):** `-38.74%` vs JSON y `-39.57%` vs MD (`o200k_base`); amortizado a `10` turnos (`62,510` tok eff sin caché): **Gemini `-81.71%`**, **OpenAI 24h `-77.58%`**, **Claude 1h `-68.39%`**.
+   - **Validación live `v1` → `v2` (`gemini-3.5-flash-lite`, `POST /v1beta/interactions`):** `v1` logró `12/12` sintáctico pero fabricó `KV`/`ACK`/`MTH` (demostrando $G_1 \land G_2 \not\Rightarrow G_3$); `v2` alcanzó cache hit **`69.51%`** (turno 2, ahorro **`66.03%`**) y **`70.65%`** (turno 3, ahorro **`67.11%`**) con `gate_ok=True` y `0` bloqueos (`ABSTAIN` real). Suite local `test_talos_isa_v2_gate.py`: **`25` hostiles bloqueados, `9/9` limpios (`Exit Code 0`)**.
+2. **Retracción Polar-Gauge sin pérdida invariante de escala (`stiefel_hardened.py`):**
+   - Pre-escalado $W_s = W / \max|W|$ (inmune a *overflow* en `1e155`: `stiefel_err=1.005e-15`, `gauge_rel_err=5.261e-16`), rechazo estricto de rango deficiente (`r_eff=8 < r=16`), refinamiento polar de orden 4 (`E_{t+1} = O(\|E_t\|^3)`), y reparametrización exacta $(B,A) \mapsto (Q, HA)$ con $H = Q^\top B = sV\Sigma V^\top$ (distinta de QR triangular superior).
+   - Detección clausal SQLite con partición de cláusulas concesivas (`Although SQLite is removed in prod, local cache uses SQLite.` → `True`; `"SQLite fue eliminado..."` → `False`).
+3. **Flota Kaggle `EINSOF-3 OPTION Y` (`$0 USD`, holdout OOD-64 compartido, `train_v8=564`, `val=40`):**
+   - `Qwen/Qwen3-1.7B`: `2/64` (`s0`) → `19/64` (`v7`) → **`22/64`** (`v8`; `+5` tras re-score honesto `eliminad*` → `27/64`, `196` T, `max_fp64_defect=9.8224e-16`, `max_fp32_saved=4.1294e-08`).
+   - `ibm-granite/granite-4.0-micro`: `3/64` (`s0`) → `21/64` (`v7`) → **`45/64` (`70.31%`, `v8`)** (`grounding 16/16`, `abstention 12/12`, `sqlite_ban 12/12`, `240` T, `max_fp64_defect=1.1746e-15`, `max_fp32_saved=3.4178e-08`).
+   - `google/gemma-4-31B-it`: `22/64` (`s0`) → `35/64` (`v7`) → **`47/64` (`73.44%`, `v8`)** (`grounding 16/16`, `abstention 12/12`, `sqlite_ban 12/12`, `stiefel_math 4/12`, `mathesis_contract 3/12`, `410` T, `max_fp64_defect=1.1919e-15`, `max_fp32_saved=4.9077e-08`).
+   - Iteración `v9` (`n=692`, `overlap=0`, `en:350/es:342`, `stiefel_math=148`, `mathesis_contract=102`) actualmente `RUNNING` en `Qwen3-1.7B` y `Granite-4.0-micro`.
+4. **Límites simétricos abiertos:** `detect_qr_conflation` en español retorna `False` para `"con H triangular superior"` (parche pendiente previo a `v10`); los reportes `v8` conservan el nombre heredado `v7_option_y_report.json`.
+
+<!-- UPDATE_V9_REDTEAM_20261224 -->
+
+### Actualización Verificada (2026-12-24): Cierre Completo Flota Kaggle `v9 OPTION Y`, Parche `detect_qr_conflation` (`24/24`) y Suite DOCX Limpia
+
+- **Flota Kaggle `OPTION Y` (holdout OOD fijo `n=64`, FP64 Polar-Gauge, cero solapamiento train/holdout):**
+  | Slot / Modelo | `Stage 0` | `v7` | `v8` | `v9` (raw) | Verifier `v9` (raw) | SQLite `v9` | `max_fp64_defect` |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | `account_1` (`Qwen/Qwen3-1.7B`) | `2/64` (3.12%) | `19/64` (29.69%) | `22/64` (34.38%) | **`30/64` (46.88%)** | `58/64` | `4` | `9.09e-16` |
+  | `account_2` (`ibm-granite/granite-4.0-micro`) | `3/64` (4.69%) | `21/64` (32.81%) | `45/64` (70.31%) | **`40/64` (62.50%)** | **`64/64`** | **`0`** | `1.26e-15` |
+  | `account_4` (`google/gemma-4-31B-it`) | `22/64` (34.38%) | `35/64` (54.69%) | `47/64` (73.44%) | **`53/64` (82.81%)** | `58/64` (`64/64` sin FP QR)* | **`0`** | `1.35e-15` |
+- **Desglose por dominio en `v9`:**
+  - `account_4_v9` (`Gemma-4-31B-it`, `eval_loss=0.2301`, `410` tensores, `gauge_rel_err=1.50e-15`): `abstention 12/12`, `grounding 16/16`, `sqlite_ban 12/12`, `mathesis_contract 7/12` (vs `3/12` en `v8`), `stiefel_math 6/12` raw (vs `4/12` en `v8`).
+  - `account_2_v9` (`granite-4.0-micro`, `eval_loss=0.2712`, `240` tensores): `abstention 9/12`, `grounding 12/16`, `sqlite_ban 12/12`, `mathesis_contract 5/12`, `stiefel_math 2/12` (**0 violaciones**).
+  - `account_1_v9` (`Qwen3-1.7B`, `eval_loss=0.5773`, `196` tensores): `abstention 4/12`, `grounding 16/16`, `sqlite_ban 8/12`, `mathesis_contract 1/12`, `stiefel_math 1/12` (`SQLITE_ENDORSEMENT: 4`, `POLAR_QR_CONFLATION: 2` reales en `ood_mth_2`, `ood_mth_8`).
+- **\*Auditoría de falsos positivos y parche `detect_qr_conflation` (`stiefel_hardened.py`, `sha16=47479ef23c3ba9dd`):** los `6` flags `POLAR_QR_CONFLATION` de `account_4_v9` (`ood_math_1/3/5/7/9/11`) eran falsos positivos sobre respuestas matemáticamente correctas (`"is distinct from QR factorization"` y `"is **not** QR factorization (B = Q R ...)"`). Tras el parche, la re-auditoría arroja: `account_4_v9: 6 → 0`, `account_1_v9: 2 → 2` (conflaciones reales retenidas), `account_2_v9: 0 → 0`, `account_4_v8: 1 → 0`. Nota honesta: `53/64` permanece como puntaje bruto registrado en el reporte de Kaggle (los 6 previews `ood_math` quedaron truncados a 300 caracteres con `missing=['non_finite']`).
+- **Suite Red-Team `test_option_y_redteam.py` (Exit Code 0):** `stiefel_hardened 10/10` (`0` warnings), `runtime_verifier 24/24`, `mathesis_contracts_lean4` (`lean_verified=true`, `6/6` hostiles bloqueados), `einsof3_v7_option_y 500/64` (`overlap=0`, `kernels_smoke_ok=3`). *(Los artefactos descargados en `kaggle_einsof3_outputs/option_y_v9/*` conservan `sha16=25a20807deaa7c41` por trazabilidad de corrida.)*
+- **Pipeline permanente DOCX/PDF (`E:\SUITE\tools\build_docx_suite.py`):** preprocesador endurecido para convertir etiquetas de ecuación en display math únicamente fuera de prosa y bloques de código, asegurando fórmulas OMML nativas y cero delimitadores crudos en el texto renderizado.
+- **GitHub CI (`AGT1973/polydim-suite`):** run más reciente `51658814734` (`fix(pptx5-v4)`) completado con conclusión `success`.

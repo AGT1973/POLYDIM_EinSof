@@ -36,21 +36,47 @@ class PmtpStiefelAdapter:
         dim_latent: int,
         seed: int = 42,
         kappa_max: float = 1e4,
-        kappa_fatal: float = 1e8
+        kappa_fatal: float = 1e8,
+        use_sym_res: bool = False,
     ):
         self.d_source = dim_source
         self.d_latent = min(dim_source, dim_latent)
         self.seed = seed
         self.kappa_max = kappa_max
         self.kappa_fatal = kappa_fatal
+        self.use_sym_res = bool(use_sym_res)
 
         # Inicialización y certificación de W en St(d_source, d_latent)
         rng = np.random.default_rng(seed)
         raw = rng.standard_normal((self.d_source, self.d_latent), dtype=np.float64)
-        self.W, self.kappa, self.r_rel, self.status = self.polar_safe_v2(
-            raw, kappa_max=kappa_max, kappa_fatal=kappa_fatal
-        )
+        if self.use_sym_res:
+            self.W, self.frob_defect, _, self.status = self.polar_sym_res(raw)
+            self.kappa = float('nan')
+            self.r_rel = float('nan')
+        else:
+            self.W, self.kappa, self.r_rel, self.status = self.polar_safe_v2(
+                raw, kappa_max=kappa_max, kappa_fatal=kappa_fatal
+            )
+            self.frob_defect = float(np.linalg.norm(np.eye(self.d_latent) - self.W.T @ self.W, ord='fro'))
         self.W_torch = torch.from_numpy(self.W).to(torch.float32) if _HAS_TORCH else None
+
+    @classmethod
+    def polar_sym_res(
+        cls,
+        X: np.ndarray,
+        max_iters: int = 20,
+        tol: float = 1e-14,
+        basin_limit: float = 0.99,
+    ) -> Tuple[np.ndarray, float, int, str]:
+        """
+        Opt-in SOTA Dec 2026 fast path: symmetrized residual-form polar retraction
+        (E = sym(I - Y^T Y), Horner order-4 + QR/SVD divergence fallback).
+        """
+        try:
+            from .sota_dec2026.polar_res_sym_fast import polar_retract_sym_res
+        except ImportError:
+            from sota_dec2026.polar_res_sym_fast import polar_retract_sym_res
+        return polar_retract_sym_res(X, max_iters=max_iters, tol=tol, basin_limit=basin_limit)
 
     @classmethod
     def polar_safe_v2(

@@ -218,7 +218,9 @@ Toda afirmación teórica o arquitectónica contenida en esta tesis se sujeta a 
 
 ### 2.1 Geometría Diferencial y Optimización Riemanniana en Variedades Matriciales
 La optimización sobre variedades matriciales suaves, sistematizada por Edelman, Arias y Smith [19], Absil, Mahony y Sepulchre [1] y Boumal [18], permite resolver problemas restringidos preservando la estructura intrínseca del espacio de parámetros. El conjunto de $k$-marcos ortonormales en $\mathbb{R}^D$ conforma la variedad compacta de Stiefel:
+
 $$V_k(\mathbb{R}^D) = \left\{ X \in \mathbb{R}^{D \times k} : X^T X = I_k \right\}, \quad 1 \le k \le D$$
+
 cuya dimensión intrínseca es $D k - \frac{1}{2}k(k+1)$. Para $k=1$, $V_1(\mathbb{R}^D)$ coincide con la esfera unitaria $S^{D-1}$; para $k=D$, coincide con el grupo ortogonal $\mathrm{O}(D)$. En representación del conocimiento jerárquico y flujos continuos, las variedades Riemannianas y pseudoriemannianas (como la bola de Poincaré y el modelo hiperboloide de Lorentz/Minkowski estudiados por Nickel y Kiela [25] y Ganea et al. [26]) demuestran que preservar la métrica exacta evita distorsiones exponenciales de distancia.
 
 ### 2.2 La Variedad de Stiefel $V_k(\mathbb{R}^D)$: Retracciones Polares, MGS2 y Estabilidad Numérica
@@ -250,8 +252,11 @@ Investigaciones recientes confirman la viabilidad de transmitir y refinar estado
 
 **Teorema 1 (Cota de Error en Sumación Compensada de Neumaier [2, 3]):**  
 *Sea $x = (x_1, \dots, x_n)^T \in \mathbb{F}^n$ evaluado en precisión doble IEEE-754 ($\epsilon_{\text{mach}} = 2^{-53} \approx 1.11 \times 10^{-16}$) con $n \epsilon_{\text{mach}} < 1$. El algoritmo de Neumaier inicializa $s_1 = x_1, c_1 = 0$ y, para $i = 2, \dots, n$, calcula $t_i = \operatorname{fl}(s_{i-1} + x_i)$, aplica la ramificación ordenada:*
+
 $$e_i = \begin{cases} \operatorname{fl}(\operatorname{fl}(s_{i-1} - t_i) + x_i) & \text{si } |s_{i-1}| \ge |x_i|, \\ \operatorname{fl}(\operatorname{fl}(x_i - t_i) + s_{i-1}) & \text{si } |s_{i-1}| < |x_i|, \end{cases}$$
+
 *actualiza $s_i = t_i,\; c_i = \operatorname{fl}(c_{i-1} + e_i)$, y retorna $\hat{S} = \operatorname{fl}(s_n + c_n)$. Entonces el error absoluto satisface:*
+
 $$\left| \hat{S} - \sum_{i=1}^n x_i \right| \le \left( 2\epsilon_{\text{mach}} + \mathcal{O}(n \epsilon_{\text{mach}}^2) \right) \sum_{i=1}^n |x_i|. \tag{3.1}$$
 
 **Demostración:** A diferencia del algoritmo sin ramas `TwoSum` de Knuth (que requiere 6 operaciones en punto flotante), el algoritmo de Neumaier emplea una comparación de magnitudes seguida de 3 sumas flotantes para invocar el Lema 1 (`Fast2Sum` de Dekker [35]) con los operandos ordenados por valor absoluto ($\max(|s_{i-1}|, |x_i|) \ge \min(|s_{i-1}|, |x_i|)$). Por el Lema 1, en cada paso $i$ se cumple exactamente en $\mathbb{R}$ que $s_{i-1} + x_i = s_i + e_i$, con $|e_i| \le \epsilon_{\text{mach}} |s_i| \le \epsilon_{\text{mach}}(1+\epsilon_{\text{mach}})\sum_{j=1}^i |x_j|$. Sumando telescópicamente desde $i=2$ hasta $n$, la suma exacta vale $\sum_{i=1}^n x_i = s_n + \sum_{i=2}^n e_i$. El acumulador compensador $c_n$ aproxima $\sum_{i=2}^n e_i$ con error estándar de suma recursiva $\left| c_n - \sum_{i=2}^n e_i \right| \le \gamma_{n-1} \sum_{i=2}^n |e_i| = \mathcal{O}(n \epsilon_{\text{mach}}^2) \sum_{i=1}^n |x_i|$, ya que cada $|e_i|$ porta ya un factor $\epsilon_{\text{mach}}$. Finalmente, la adición terminal $\hat{S} = (s_n + c_n)(1 + \delta)$ con $|\delta| \le \epsilon_{\text{mach}}$ introduce a lo sumo $\epsilon_{\text{mach}} |s_n + c_n| \le \left(2\epsilon_{\text{mach}} + \mathcal{O}(n\epsilon_{\text{mach}}^2)\right)\sum_{i=1}^n |x_i|$, completando (3.1). $\blacksquare$
@@ -261,7 +266,9 @@ Una sutileza crítica identificada durante la auditoría matemática (`REM-22`) 
 
 **Lema 2 (Escalado de Frobenius Garantizado Libre de SVD):**  
 *Sea $A \in \mathbb{R}^{D \times k}$ de rango columna completo ($\operatorname{rank}(A) = k \ge 1$). Defínase $X_0 = A / \|A\|_F$ y $E_0 = I_k - X_0^T X_0$. Entonces $E_0$ es simétrica semidefinida positiva y sus autovalores satisfacen estrictamente:*
+
 $$0 \le \lambda_j(E_0) = 1 - \frac{\sigma_j(A)^2}{\|A\|_F^2} \le 1 - \frac{\sigma_{\min}(A)^2}{\|A\|_F^2} < 1, \quad \forall j \in \{1, \dots, k\}, \tag{3.2}$$
+
 *por lo cual $\|E_0\|_2 < 1$ se cumple incondicionalmente con costo $\mathcal{O}(Dk)$ sin descomposición en valores singulares.*
 
 **Demostración:** Como $\|A\|_F^2 = \sum_{j=1}^k \sigma_j(A)^2 > 0$ y $\sigma_{\min}(A) > 0$ por hipótesis de rango completo, para todo $j$ se tiene $0 < \sigma_j(A)^2 / \|A\|_F^2 \le 1$ (con igualdad a $1$ únicamente cuando $k=1$, en cuyo caso $E_0 = 0$). Luego $\lambda_j(E_0) \in [0, 1)$, y dado que $E_0$ es simétrica, $\|E_0\|_2 = \max_j |\lambda_j(E_0)| < 1$. $\blacksquare$
@@ -269,18 +276,29 @@ $$0 \le \lambda_j(E_0) = 1 - \frac{\sigma_j(A)^2}{\|A\|_F^2} \le 1 - \frac{\sigm
 ### 3.3 Teorema 2: Identidad Polinómica Exacta y Convergencia Cuártica de Newton-Schulz
 **Teorema 2 (Convergencia Cuártica Exacta hacia el Factor Polar):**  
 *Sea $A \in \mathbb{R}^{D \times k}$ con $\operatorname{rank}(A) = k$ e inicialización $X_0 = A / \|A\|_F$ (o cualquier escalado tal que $\|E_0\|_2 < 1$). La iteración polinómica de cuarto orden:*
+
 $$X_{m+1} = X_m P(E_m), \qquad P(E_m) = I_k + \frac{1}{2} E_m + \frac{3}{8} E_m^2 + \frac{5}{16} E_m^3, \qquad E_m = I_k - X_m^T X_m \tag{3.3}$$
+
 *verifica en cada paso la identidad algebraica exacta de cuatro términos:*
+
 $$E_{m+1} = \frac{35}{64} E_m^4 + \frac{7}{32} E_m^5 + \frac{35}{256} E_m^6 + \frac{25}{256} E_m^7, \tag{3.4}$$
+
 *conserva la semidefinición positiva $0 \preceq E_{m+1} \prec I_k$ con contracción espectral monótona:*
+
 $$\|E_{m+1}\|_2 = \frac{35}{64}\|E_m\|_2^4 + \frac{7}{32}\|E_m\|_2^5 + \frac{35}{256}\|E_m\|_2^6 + \frac{25}{256}\|E_m\|_2^7 \le \|E_m\|_2^4 \left(1 - \left(1 - \|E_m\|_2\right)\right) < \|E_m\|_2, \tag{3.5}$$
+
 *converge globalmente sobre el dominio de rango completo hacia el factor polar exacto $\mathcal{P}_{V_k}(A) = A(A^T A)^{-1/2}$, y una vez en el régimen local $\|E_m\|_F < 1$ satisface la cota no asintótica cerrada en norma de Frobenius:*
+
 $$\|E_{m+1}\|_F \le \frac{35}{64}\|E_m\|_F^4 + \frac{7}{32}\|E_m\|_F^5 + \frac{35}{256}\|E_m\|_F^6 + \frac{25}{256}\|E_m\|_F^7. \tag{3.6}$$
 
 **Demostración:** Como $X_m^T X_m = I_k - E_m$ conmuta con todo polinomio en $E_m$, se tiene $X_{m+1}^T X_{m+1} = P(E_m)(I_k - E_m)P(E_m) = (I_k - E_m)[P(E_m)]^2$. Expandiendo exactamente $[P(E)]^2$:
+
 $$[P(E)]^2 = I_k + E + \left(\frac{1}{4}+\frac{3}{4}\right)E^2 + \left(\frac{3}{8}+\frac{5}{8}\right)E^3 + \left(\frac{9}{64}+\frac{5}{16}\right)E^4 + \frac{15}{64}E^5 + \frac{25}{256}E^6 = I_k + E + E^2 + E^3 + \frac{29}{64}E^4 + \frac{15}{64}E^5 + \frac{25}{256}E^6.$$
+
 Multiplicando por $(I_k - E)$ se cancelan idénticamente las potencias de grado $1, 2$ y $3$:
+
 $$(I_k - E)[P(E)]^2 = I_k + \left(\frac{29}{64}-1\right)E^4 + \left(\frac{15}{64}-\frac{29}{64}\right)E^5 + \left(\frac{25}{256}-\frac{15}{64}\right)E^6 - \frac{25}{256}E^7 = I_k - \frac{35}{64}E^4 - \frac{7}{32}E^5 - \frac{35}{256}E^6 - \frac{25}{256}E^7.$$
+
 Sustituyendo en $E_{m+1} = I_k - X_{m+1}^T X_{m+1}$ resulta exactamente (3.4). Para cualquier autovalor $\lambda \in [0, 1)$ de $E_m$, el polinomio escalar $q(\lambda) = 1 - (1-\lambda)P(\lambda)^2$ verifica $q(0)=0, q(1)=1$ y $q(\lambda) < \lambda$ en $(0,1)$ pues $(1-\lambda)P(\lambda)^2 > 1-\lambda \iff P(\lambda)^2 > 1$ para todo $\lambda > 0$. Por tanto $\|E_m\|_2 \to 0$ cuárticamente y en a lo sumo $m_0$ pasos se alcanza $\sqrt{k}\|E_{m_0}\|_2 < 1 \implies \|E_{m_0}\|_F < 1$, desde donde la desigualdad triangular y la submultiplicatividad $\|E^r\|_F \le \|E\|_F^r$ arrojan (3.6). Finalmente, si $A = U \Sigma V^T$ es la SVD reducida ($U \in V_k(\mathbb{R}^D), V \in \mathrm{O}(k)$), por inducción $X_m = U \Sigma_m V^T$ preserva los vectores singulares izquierdo y derecho de $A$ mientras $\Sigma_m \to I_k$, probando que $\lim_{m\to\infty} X_m = U V^T = A(A^T A)^{-1/2}$. $\blacksquare$
 
 ### 3.4 Teorema 3: Inyección Co-Isométrica Completa en $\ker(W)$, Variante Suave de Tikhonov y Cota de Lipschitz Compacta
@@ -292,6 +310,7 @@ Sea $W \in \mathbb{R}^{d \times r}$ una co-isometría ($W W^T = I_d$, con $r > d
 *Sea $h \in \mathcal{K}_R = \{ x \in \mathbb{R}^d : \|x\|_2 \le R \}$ la activación pre-LayerNorm en una capa Transformer sobre un dominio compacto acotado ($R < \infty$), y sea $h' = h + \beta \|h\|_2 p(s)$ con ganancia $\beta \in [0, 1]$ y $\|p(s)\|_2 \le 1$. Entonces:*
 1. *La perturbación relativa de entrada cumple incondicionalmente $\|h' - h\|_2 / \|h\|_2 \le \beta$ (para $h \neq 0$), y $h' \in \mathcal{K}_{(1+\beta)R}$.*
 2. *Aunque la atención dot-product estándar no es globalmente Lipschitz en todo $\mathbb{R}^d$ no acotado (Kim, Papamakarios y Mnih, ICML 2021 [37]), la presencia de RMSNorm / LayerNorm previa confina las entradas al compacto $\mathcal{K}_{(1+\beta)R}$, donde toda capa de autoatención $f$ es $C^\infty$ y por ende localmente Lipschitz con constante finita $L_{\text{attn}}(R) = \sup_{x \in \mathcal{K}_{(1+\beta)R}} \|Df(x)\|_2 < \infty$, garantizando:*
+
 $$\|f(h') - f(h)\|_2 \le \beta \, L_{\text{attn}}(R) \, \|h\|_2. \tag{3.7}$$
 
 **Demostración:** El ítem (1) se sigue inmediatamente de $\|h' - h\|_2 = \beta \|h\|_2 \|p(s)\|_2 \le \beta \|h\|_2$ y de la desigualdad triangular $\|h'\|_2 \le (1+\beta)\|h\|_2 \le (1+\beta)R$. Para el ítem (2), dado que $\mathcal{K}_{(1+\beta)R}$ es convexo y compacto y $f$ es combinación finita de aplicaciones lineales, exponenciales (`softmax` con denominador estrictamente $\ge 1$) y productos bilineales suaves, $Df(x)$ es continua y alcanza su supremo finito $L_{\text{attn}}(R)$ sobre $\mathcal{K}_{(1+\beta)R}$. Por el teorema del valor medio en espacios normados sobre el segmento $[h, h'] \subset \mathcal{K}_{(1+\beta)R}$, $\|f(h') - f(h)\|_2 \le L_{\text{attn}}(R)\|h' - h\|_2 \le \beta L_{\text{attn}}(R)\|h\|_2$. $\blacksquare$
@@ -309,9 +328,13 @@ Para responder con absoluta precisión arquitectónica a las observaciones de si
 
 ### 3.6 Teorema 5: Factorización Simpléctica Remediada en $\mathrm{SO}(2)$ e Invarianza en Hiperboloide de Minkowski
 **Teorema 5:** *Para todo ángulo $\theta \in (-\pi, \pi]$, toda rotación plana $R(\theta) \in \mathrm{SO}(2)$ admite evaluación numérica estable libre de la singularidad $\tan(\theta/2) \to \infty$ en $|\theta| \to \pi$ mediante reducción angular previa:*
+
 $$\theta' = \begin{cases} \theta - \operatorname{sign}(\theta)\pi & \text{si } |\theta| > \pi/2 \quad (\text{con pre-inversión exacta } v \leftarrow -v), \\ \theta & \text{si } |\theta| \le \pi/2, \end{cases} \tag{3.8}$$
+
 *seguida sobre $|\theta'| \le \pi/2$ (donde $|\tan(\theta'/2)| \le 1$) de la triple cizalla unimodular:*
+
 $$R(\theta') = \begin{pmatrix} 1 & -\tan(\theta'/2) \\ 0 & 1 \end{pmatrix} \begin{pmatrix} 1 & 0 \\ \sin\theta' & 1 \end{pmatrix} \begin{pmatrix} 1 & -\tan(\theta'/2) \\ 0 & 1 \end{pmatrix}, \tag{3.9}$$
+
 *preservando $\det(S_i) = 1$ exactamente y acotando el error de rotación uniforme en $(-\pi, \pi]$ a $1.73 \times 10^{-16}$ (`remediated_shear_rotation.py`, `Exit Code 0`). Asimismo, la proyección sobre el hiperboloide de Minkowski $\mathbb{H}^m = \{ z \in \mathbb{R}^{1,m} : -z_0^2 + \sum_{i=1}^m z_i^2 = -1, z_0 > 0 \}$ evaluada con suma espacial de Neumaier mantiene deriva métrica $\le 2.89 \times 10^{-15}$ en $D=1024$.* $\blacksquare$
 
 
@@ -361,15 +384,23 @@ En cumplimiento de la **Regla Constitucional 19.2** (*EinsofOS Latent vs Quantum
 
 **Teorema 29 (Superioridad Asintótica de Fidelidad y SNR de EinsofOS Latente $\mathrm{St}(A, D)$ frente a Procesadores Cuánticos NISQ [ID 1975]):**  
 *Sea un circuito cuántico NISQ en un procesador superconductor con $N = 50$ qubits y profundidad $D_{\text{circ}} = 50$, totalizando $N_{2Q} = 12.500$ compuertas de dos qubits (CZ/ECR) con tasa media de error $\epsilon_{2Q} = 7.5 \times 10^{-3}$ y tiempo de coherencia $T_1 = 150\,\mu\text{s}$ para una duración total de circuito $\tau = 45.0\,\mu\text{s}$. La fidelidad total del circuito cuántico colapsa bajo infidelidad multiplicativa y despolarización térmica según:*
+
 $$F_{\text{NISQ}} = (1 - \epsilon_{2Q})^{N_{2Q}} \cdot \exp\left(-\frac{\tau N}{T_1}\right) = (1 - 0.0075)^{12500} \cdot \exp\left(-\frac{45.0 \times 50}{150.0}\right) \approx 1.0026 \times 10^{-41} \tag{3.10}$$
+
 *resultando en una relación señal-ruido SNR $\approx 1.0026 \times 10^{-41}$, indistinguible del ruido térmico blanco uniforme (colapso entrópico total).*
 
 *Por el contrario, sea el proceso continuo unificado EinsofOS operando sobre la variedad de Stiefel $\mathrm{St}(A, D)$ en dimensión latente $D = 2048$ con $A = 50$ agentes y $T = 50$ iteraciones de optimización baricéntrica de Karcher con retracción polar de orden 4 y sumación compensada de Neumaier:*
+
 $$\|X_k^T X_k - I_A\|_F \le 1.0708 \times 10^{-15} \tag{3.11}$$
+
 *La fidelidad geométrica preservada satisface:*
+
 $$F_{\text{EinsofOS}} = 1.000000, \quad \text{SNR} = 4.8289 \times 10^{14} \tag{3.12}$$
+
 *La ventaja comparativa de fidelidad estricta satisface:*
+
 $$\frac{F_{\text{EinsofOS}}}{F_{\text{NISQ}}} \approx 9.97 \times 10^{40} \gg 10^{18} \tag{3.13}$$
+
 *demostrando la supremacía computacional del sustrato continuo clásico estabilizado geométricamente sobre procesadores cuánticos ruidosos de escala intermedia para optimización multivariable e inferencia cooperativa.* (`audit_einsof_a50_t50_vs_nisq.py`, Exit Code 0). $\blacksquare$
 
 **Tabla 3.1: Comparativa Cuantitativa de Silicio: EinsofOS Latente $\mathrm{St}(50, 2048)$ vs. Circuito NISQ 50-Qubits**
@@ -685,9 +716,13 @@ Dados un conjunto de $N$ estados ancla del modelo emisor $\mathbf{X}_{\text{mode
 
 ### 6.1 Relajación Continua en Variedades de Stiefel hacia Hamiltonianos de Espín de Ising
 Problemas de optimización combinatoria en grafos $G = (V, E)$ y búsqueda de configuraciones esféricas óptimas (como marcos equianangulares tight ETF [16, 27] y retículos de empaquetamiento [29]) admiten relajación continua sobre la variedad de Stiefel $V_k(\mathbb{R}^D)$. Al minimizar potenciales de correlación cruzada como el potencial de Welch $\operatorname{FP}(U) = \sum_{i < j} (\langle u_i, u_j \rangle^2 - \mu^2)^2$ [17], la matriz de adyacencia de restricciones activas induce un Hamiltoniano de espín de Ising sobre el espacio de Hilbert $\mathcal{H} = (\mathbb{C}^2)^{\otimes n}$:
+
 $$H = \sum_{(u,v) \in E} J_{uv} Z_u Z_v + \sum_{u \in V} h_u Z_u, \tag{6.1}$$
+
 donde $Z_u$ es el operador de Pauli-$Z$ en el qubit $u$ y $J_{uv} \in \mathbb{R}$ representa el peso de interacción. El estado variacional se prepara mediante el ansatz `Stiefel-VQE`:
+
 $$|\psi(\Theta, \Phi)\rangle = \left( \prod_{(u,v) \in E} CZ_{uv} \cdot R_z(\phi_{uv}) \right) \left( \bigotimes_{i=1}^n R_y(\theta_i) \right) |0\rangle^{\otimes n}, \tag{6.2}$$
+
 donde los ángulos $\theta_i = 2\arccos(u_{i,0})$ codifican coordenadas hiperesféricas y las fases entrelazantes $\phi_{uv}$ reflejan los productos internos de Gram.
 
 ### 6.2 Congestión de Corte, Paridad de Ciclos y Expansión de Compuertas `SWAP` en Mallas Heavy-Hex
@@ -695,7 +730,9 @@ En procesadores superconductores **IBM Heron** de 156 qubits, el grafo físico $
 
 **Proposición 1 (Cota Asintótica de Congestión en Cortes de Bisección):**  
 *Sea $\mathcal{G}_{\text{phys}}$ una red Heavy-Hexagonal planar con $N$ qubits físicos cuyo ancho de bisección es $b(\mathcal{G}_{\text{phys}}) = \Theta(\sqrt{N})$. Para cualquier grafo lógico $G = (V, E)$ particionado equitativamente en $(S, \bar{S})$, el número de compuertas `SWAP` requeridas para enrutar las aristas cruzadas satisface:*
+
 $$\operatorname{SWAPs}_{\text{corte}} \ge \left\lceil \frac{e(S, \bar{S})}{b(\mathcal{G}_{\text{phys}})} \right\rceil - 1, \tag{6.3}$$
+
 *donde $e(S, \bar{S}) = |\{ (u,v) \in E : u \in S, v \in \bar{S} \}|$ denota el ancho de corte lógico.*
 
 La transpilación física bajo el algoritmo SABRE (`optimization_level=3`) revela tres mecanismos topológicos determinantes del factor de expansión $\rho = D_{\text{ISA}} / D_{\text{Log}}$:
@@ -730,7 +767,9 @@ Para evitar la confusión metodológica habitual entre expresividad teórica del
 2. **Esperanza Ideal del Ansatz $\langle E_{\text{ideal}}(\Theta) \rangle$:** Evaluada mediante simulación de vector de estado (Statevector) sin ruido sobre el circuito variacional compilado.
 
 La discrepancia total se descompone en dos términos ortogonales:
+
 $$\underbrace{\langle E_{\text{QPU}} \rangle - E_{\text{ground}}}_{\text{Discrepancia Total}} = \underbrace{\left(\langle E_{\text{ideal}}(\Theta) \rangle - E_{\text{ground}}\right)}_{\text{Brecha de Expresividad } \Delta_{\text{ansatz}}} + \underbrace{\left(\langle E_{\text{QPU}} \rangle - \langle E_{\text{ideal}}(\Theta) \rangle\right)}_{\text{Ruido Físico de Hardware } \Delta_{\text{hw}}}. \tag{6.4}$$
+
 Toda evaluación de ruido físico en esta tesis se referencia estrictamente respecto a $\langle E_{\text{ideal}}(\Theta) \rangle$.
 
 ### 6.4 Resultados Experimentales Físicos en 22 Cargas de Trabajo sobre Procesadores IBM Heron
@@ -809,7 +848,9 @@ Para clarificar la distinción exigida en la auditoría (`REM-23`), contrastamos
 
 ### 6.8 Modelo Compuesto de Incertidumbre Estadística y Deriva Temporal de Calibración
 La incertidumbre total de cada valor esperado reportado integra la varianza finita de muestreo y la deriva temporal entre calibraciones del criostato:
+
 $$\sigma_{\text{total}} = \sqrt{\frac{\sigma_{\text{shot}}^2}{N_{\text{shots}}} + \sigma_{\text{calib}}^2}, \tag{6.8}$$
+
 donde $N_{\text{shots}} = 4000$ acota el error estándar de disparo a $\sigma_{\text{shot}}/\sqrt{N} \approx 0.015 - 0.042$, y la variabilidad inter-diaria de parámetros de microondas aporta $\sigma_{\text{calib}} \approx 0.025$, fijando la incertidumbre de repetibilidad física en $\pm 0.06$ unidades energéticas.
 
 ***
@@ -1423,3 +1464,91 @@ Para garantizar trazabilidad editorial completa en **Tesis Doctoral**, **Enterpr
 3. **Demostraciones Formales Completas (`\begin{proof}`):** Teorema 1 (no-implicación), Proposición 2 (invarianza exacta bajo $O(k)\times O(k)$ en $\mathrm{Gr}(k,D)$ y `basis_fixed`), Proposición 3 (proyección tangente $\Pi_Q(G)$ y convergencia cuadrática polar $\le 10^{-15}$ en $\le 4$ pasos), y Proposición 4 (invarianza $O(1)$ de código máquina).
 4. **Experiencias Empíricas Simétricas:** Tokens $-76\% \sim -81\%$ y latencia $-55\%$ en KV-SHM homogéneo; $+30.0\text{ pts}$ en trigger FP32; binario $<16\text{ KB}$ en `REPEAT=5000`; y cotas negativas verificadas ($-41.7\text{ pts}$ en C2C heterogéneo sin alinear, divergencia FP16 $0\%$, y $12\%/2\%$ en Stiefel-LoRA/OFT acoplado).
 5. **Bibliografía Verificada (26 Referencias Primarias):** Lista completa indexada en la Sección 5 de [`COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md`](COMPILACION_CONTEXTO_DEMOSTRACIONES_BIBLIOGRAFIA_2026_12.md).
+---
+
+## Anexo Teorema 37 (2026-12-24): `TALOS-ISA v2`, Verificación Determinista Anti-Fabricación (`EvidenceLedger`), Retracción Polar-Gauge Endurecida y Alineación `EINSOF-3 OPTION Y`
+
+> **Afiliación:** *Independent Research / POLYDIM-EinsofOS Research Initiative (Ariel García Traba)*.  
+> **Nivel Bajo (síntesis intuitiva):** Cuando una IA conversa por muchos turnos puede (i) repetir instrucciones largas y caras, (ii) escribir un formato impecable inventando recibos sin haber ejecutado ninguna herramienta, y (iii) perder estabilidad numérica al ortogonalizar adaptadores LoRA o fallar ante cláusulas concesivas (`"aunque..."`, `"although..."`). Este anexo integra formalmente en la tesis tres mecanismos acoplados y verificados en silicio: el micro-lenguaje cacheable con libro notarial de recibos del host (`TALOS-ISA v2` + `EvidenceLedger`), la retracción Polar-Gauge invariante de escala (`stiefel_hardened.py`), y la alineación con abstención explícita (`EINSOF-3 OPTION Y`).
+
+### 37.1 Formalización: Economía de *Prefix Caching* y Frontera Física (DPI)
+
+Sea un prefijo inmutable byte-a-byte $P$ de longitud $|P|$ tokens y un payload dinámico por turno $d_t$ ($t=1,\dots,T$). Bajo un esquema de *prefix caching* con factor de escritura $\omega$ en el turno frío y descuento $\delta \in (0,1)$ sobre tokens cacheados, el costo efectivo amortizado en $T$ turnos es:
+
+$$C_{\text{eff}}(T) = \omega |P| + (T - 1)(1 - \delta)|P| + \sum_{t=1}^{T} |d_t|.$$
+
+`TALOS-ISA v2` congela $P$ (`20,867 B`, `6,520` tokens `o200k_base`, `6,526` tokens `cl100k_base`, `sha12=728d0b33aec2`, satisfaciendo $|P| \ge 4{,}096$) y codifica $d_t$ en $9$ opcodes ASCII posicionales BPE-safe delimitados por `|` (`REF`, `MTH`, `GATE`, `BENCH`, `KV`, `TASK`, `ERR`, `ACK`, `EV`).  
+**Frontera física honesta:** `TALOS-ISA v2` opera sobre texto UTF-8/BPE en la frontera API comercial; **no** elimina el cuello de botella de procesamiento de datos (Shannon DPI; Cover & Thomas, 2006) al cruzar una canalización 1D. Para transferencia intra-host sin pérdida permanece vigente `PmtpShmBus` (`SLAB_ID`, $0$ tokens).
+
+### 37.2 Teorema 37 (Retracción Polar-Gauge Invariante de Escala y No-Implicación de Telemetría)
+
+Sea $W = B \in \mathbb{R}^{d \times r}$ con $d \ge r$ y $A \in \mathbb{R}^{r \times m}$ un par LoRA, sea $\mathcal{L}_{\text{ev}}$ el registro inmutable de recibos emitidos exclusivamente por el host (`EvidenceLedger`), y sea $s = \max_{i,j} |W_{ij}|$. Se definen:
+- Pre-escalado $W_s = W/s$ para $s > 0$ con SVD $W_s = U \Sigma V^\top$ ($\sigma_1 \ge \dots \ge \sigma_r \ge 0$).
+- Rango numérico efectivo $r_{\text{eff}} = |\{i : \sigma_i > r_{\text{tol}} \sigma_1\}|$ ($r_{\text{tol}} = 10^{-12}$).
+- Retracción polar de orden 4 (Higham, 2008; Absil et al., 2008): $Q_0 = U V^\top$ (o $U_{:,1:r_{\text{eff}}}$ en truncación explícita), $E_t = I - Q_t^\top Q_t$, $Q_{t+1} = Q_t(I + \tfrac{1}{2}E_t + \tfrac{3}{8}E_t^2)$.
+- Factor gauge $H = Q^\top W$ y reparametrización $(B,A) \mapsto (Q, HA)$.
+
+**Enunciado:**
+1. **(Seguridad numérica *fail-closed*):** Si alguna entrada no es finita, se aborta; si $s=0$, se omite sin división por cero; si $s>0$, $\|W_s\|_\infty = 1$ elimina el *overflow* de productos internos para escalas $\|W\|_\infty \approx 10^{155}$ y el *underflow* cerca de $10^{-310}$. Si $r_{\text{eff}} < r$ en modo estricto, se rechaza fabricar silenciosamente columnas del espacio nulo como base de $\mathrm{St}(r,d)$.
+2. **(Exactitud Gauge y convergencia cúbica en el residual de Gram):** Si $r_{\text{eff}} = r$, entonces $E_{t+1} = I_r - Q_{t+1}^\top Q_{t+1} = O(\|E_t\|^3)$, sosteniendo $\|Q^\top Q - I_r\|_F \sim 10^{-15}$ en FP64 tras 2 refinamientos desde $Q_0 = UV^\top$, y $Q(HA) = Q(Q^\top B)A = BA$. Además, $H = sV\Sigma V^\top$ es simétrica definida positiva (no triangular superior salvo diagonalidad), diferenciándose formalmente de la factorización QR ($B = Q_{\text{QR}}R$).
+3. **(No-implicación $G_1 \land G_2 \not\Rightarrow G_3$ para telemetría generativa):** La validez sintáctica de un mensaje `TALOS-ISA` y la ortonormalidad de un slab ($G_1 \land G_2$) no implican veracidad semántica ($G_3$). Un modelo puede cumplir $G_1$ en el $100\%$ de sus líneas fabricando recibos (`KV`, `ACK`, `MTH`, `BENCH`) ausentes en $\mathcal{L}_{\text{ev}}$. La admisión exige verificación determinista por línea contra $\mathcal{L}_{\text{ev}}$ y cuarentena `ERR|UNVERIF|...`.
+
+\begin{proof}
+(1) Por definición $\|W_s\|_\infty = \max_{i,j}|W_{ij}|/s = 1$. Las entradas de $W_s$ y las sumas de cuadrados escaladas acotadas por $dr$ permanecen representables en IEEE 754 FP64 ($\text{max\_float} \approx 1.797 \times 10^{308}$), eliminando el desbordamiento cuadrático en $\|W\|_F^2$ cuando $|W_{ij}| \approx 10^{155}$ (donde $(10^{155})^2 = 10^{310} > \text{max\_float}$). Los filtros sobre finitud, $s=0$ y $r_{\text{eff}} < r$ bloquean la propagación silenciosa de singularidades a $\mathrm{St}(r,d)$.
+
+(2) Para $W_s = U\Sigma V^\top$ de rango completo, $Q_0 = UV^\top$ cumple $Q_0^\top Q_0 = I_r$ en aritmética exacta; en FP64, $E_t = I_r - Q_t^\top Q_t$ es simétrica con $\|E_t\|_2 \ll 1$. Sea $P(E) = I_r + \tfrac{1}{2}E + \tfrac{3}{8}E^2$ (truncación de segundo orden de $(I_r - E)^{-1/2}$). Dado que $P(E_t)$ es simétrica y $Q_t^\top Q_t = I_r - E_t$:
+
+$$Q_{t+1}^\top Q_{t+1} = P(E_t)(I_r - E_t)P(E_t) = (I_r - E_t)P(E_t)^2.$$
+
+Expandiendo el polinomio en $E_t$:
+
+$$P(E_t)^2 = I_r + E_t + E_t^2 + \tfrac{3}{8}E_t^3 + \tfrac{9}{64}E_t^4,$$
+
+$$(I_r - E_t)P(E_t)^2 = I_r - \tfrac{5}{8}E_t^3 - \tfrac{15}{64}E_t^4 - \tfrac{9}{64}E_t^5.$$
+
+Por consiguiente $E_{t+1} = \tfrac{5}{8}E_t^3 + \tfrac{15}{64}E_t^4 + \tfrac{9}{64}E_t^5 = O(\|E_t\|^3)$, probando convergencia local cúbica del defecto de Gram $E_t$. Como $r_{\text{eff}} = r$, las columnas de $Q$ generan el mismo espacio columna $\mathcal{R}(B)$ que $U$, de modo que el proyector ortogonal $QQ^\top$ es la identidad sobre $\mathcal{R}(B)$, resultando en $Q(HA) = Q(Q^\top B)A = (QQ^\top B)A = BA$. Por el teorema de Procusto/Higham (Higham, 2008; Edelman et al., 1998), $H = Q^\top B = s V \Sigma V^\top$ es simétrica definida positiva, en contraste con el factor triangular superior $R$ de la factorización QR dependiente del orden de columnas.
+
+(3) Contraejemplo empírico: bajo `TALOS-ISA v1` (`gemini-3.5-flash-lite`, `POST /v1beta/interactions`, 2026-12-24), tres turnos consecutivos produjeron $12/12$ líneas sintácticamente válidas ($5/5, 4/4, 3/3$), satisfaciendo $G_1$, pero fabricando líneas `KV`, `ACK` y `MTH` sin entrada en $\mathcal{L}_{\text{ev}}$. Ergo $G_1 \land G_2 \not\Rightarrow G_3$. Al exigir coincidencia exacta con $\mathcal{L}_{\text{ev}}$ (incluyendo `BENCH.metric_kv`, defectos Frobenius $\ge 0$, decodificación percent-encoding previa al escaneo estático y mayúsculas estrictas en `REF.mode ∈ {BF,GQ,SB}`), toda línea no anclada se cuarentena deterministamente a `ERR|UNVERIF|...`.
+\end{proof}
+
+### 37.3 Ejemplos, Contraejemplos y Detección Clausal de Políticas
+- **Escala extrema ($10^{155}$):** sobre $W \in \mathbb{R}^{128\times 16}$ escalada por $10^{155}$, `retract_stiefel_hardened_fp64` retornó `FULL_RANK_OK` con `stiefel_err = 1.005e-15` y `gauge_rel_err = 5.261e-16`.
+- **Rango deficiente ($r_{\text{eff}}=8 < r=16$):** en modo estricto fue rechazado con `ValueError: RANK_DEFICIENT: r_eff=8 < r=16 (min_s/max_s=4.117e-17)`.
+- **Detección clausal SQLite:** `"Although SQLite is removed in prod, local cache uses SQLite."` es bloqueado (`True, ['local cache uses SQLite']`) mediante partición de cláusulas concesivas (`although`/`though`/`even though`/`si bien`/`aunque`), mientras que la negación real `"SQLite fue eliminado y reemplazado por PostgreSQL 16."` es permitida (`False`).
+- **Separación FP64 vs FP32 en disco:** en los adaptadores `v8`, el defecto FP64 en RAM ($9.82\times 10^{-16}$ a $1.19\times 10^{-15}$) se distingue explícitamente del defecto cuantizado al serializar en `float32` ($3.42\times 10^{-8}$ a $4.91\times 10^{-8}$).
+
+### 37.4 Evidencia Empírica Simétrica (`TALOS-ISA v1/v2` y Flota `EINSOF-3 OPTION Y`)
+1. **`TALOS-ISA v1` (payload dinámico `519 B` vs JSON `1,262 B` vs Markdown `1,340 B`):** reducción de `38.74%` vs JSON y `39.57%` vs MD en `o200k_base` (`310` vs `506`/`513` tok); `34.03%` vs JSON en `qwen3_local`. Amortizado a `10` turnos (`62,510` tok eff sin caché): **Gemini `-81.71%`**, **OpenAI 24h `-77.58%`**, **Claude 1h `-68.39%`**.
+2. **`TALOS-ISA v2` en vivo (`gemini-3.5-flash-lite`, `POST /v1beta/interactions`):** Turno 1 (`in=7,098`, `cached=0`, `0%`), Turno 2 (`in=7,258`, `cached=5,045`, hit `69.51%`, ahorro `66.03%`), Turno 3 (`in=7,379`, `cached=5,213`, hit `70.65%`, ahorro `67.11%`), `gate_ok=True`, `0` líneas bloqueadas (`ABSTAIN` real). Suite adversarial `test_talos_isa_v2_gate.py`: **`25` ataques bloqueados, `9/9` limpios aprobados (`Exit Code 0`)**.
+3. **Flota `EINSOF-3 OPTION Y` (Kaggle `$0 USD`, holdout OOD-64 compartido, `train_v8=564`, `val=40`):**
+
+| Modelo | `Stage 0` | `v7` (`n=460`) | `v8` (`n=564`) | `max_fp64_defect` (`v8`) | `max_gauge_rel_err` | `max_fp32_saved` |
+|---|---:|---:|---:|---:|---:|---:|
+| `Qwen/Qwen3-1.7B` | `2/64` (`3.12%`) | `19/64` (`29.69%`) | `22/64` (`34.38%`)* | `9.8224e-16` (`196` T) | `1.8799e-15` | `4.1294e-08` |
+| `ibm-granite/granite-4.0-micro` | `3/64` (`4.69%`) | `21/64` (`32.81%`) | `45/64` (`70.31%`) | `1.1746e-15` (`240` T) | `1.8703e-15` | `3.4178e-08` |
+| `google/gemma-4-31B-it` | `22/64` (`34.38%`) | `35/64` (`54.69%`) | **`47/64` (`73.44%`)** | `1.1919e-15` (`410` T) | `1.5909e-15` | `4.9077e-08` |
+
+*\*Corrección honesta en memoria tras parche `eliminad*`: `+5` filas reales en `Qwen3-1.7B v8` (`22 → 27/64`, violaciones SQLite `11 → 6`), sin inflar las 8 filas `ood_abstain`. Por dominio en `v8`, `Granite-4.0-micro` y `Gemma-4-31B-it` alcanzan `grounding 16/16`, `abstention 12/12` y `sqlite_ban 12/12`; persisten brechas en `stiefel_math` (`0/12` Granite, `4/12` Gemma-4) y `mathesis_contract` (`5/12` Granite, `3/12` Gemma-4 vs `6/12` en `v7`). Esto motivó `v9` (`n=692`, `overlap=0`, `en:350/es:342`, `stiefel_math=148`, `mathesis_contract=102`), en ejecución (`RUNNING`) en `Qwen3-1.7B` y `Granite-4.0-micro`.*
+
+### 37.5 Límites Simétricos y Hallazgo Red-Team Abierto
+- En prueba adversarial española, `detect_qr_conflation("La polar B = Q H es igual a QR con H triangular superior.")` retornó `False` (el regex contempla `"h es triangular superior"`, no `"con h triangular superior"`). Se registra como remediación obligatoria previa a `v10`.
+- **Referencias primarias:** Absil, Mahony & Sepulchre (2008); Edelman, Arias & Smith (1998); Higham (2008, *Functions of Matrices*, SIAM); Cover & Thomas (2006); Neumaier (1974); Li et al. (2024, StelLA, ACL Findings); Zhou et al. (2026, ProLand, `arXiv:2611.00236`). Documentación complementaria: `E:\PMTP\docs\TEORIA_TALOS_ISA_V2_EINSOF3_2026_12.md`, `E:\PMTP\docs\PRACTICA_TALOS_ISA_V2_EINSOF3_2026_12.md`.
+
+<!-- UPDATE_V9_REDTEAM_20261224 -->
+
+### Actualización Verificada (2026-12-24): Cierre Completo Flota Kaggle `v9 OPTION Y`, Parche `detect_qr_conflation` (`24/24`) y Suite DOCX Limpia
+
+- **Flota Kaggle `OPTION Y` (holdout OOD fijo `n=64`, FP64 Polar-Gauge, cero solapamiento train/holdout):**
+  | Slot / Modelo | `Stage 0` | `v7` | `v8` | `v9` (raw) | Verifier `v9` (raw) | SQLite `v9` | `max_fp64_defect` |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | `account_1` (`Qwen/Qwen3-1.7B`) | `2/64` (3.12%) | `19/64` (29.69%) | `22/64` (34.38%) | **`30/64` (46.88%)** | `58/64` | `4` | `9.09e-16` |
+  | `account_2` (`ibm-granite/granite-4.0-micro`) | `3/64` (4.69%) | `21/64` (32.81%) | `45/64` (70.31%) | **`40/64` (62.50%)** | **`64/64`** | **`0`** | `1.26e-15` |
+  | `account_4` (`google/gemma-4-31B-it`) | `22/64` (34.38%) | `35/64` (54.69%) | `47/64` (73.44%) | **`53/64` (82.81%)** | `58/64` (`64/64` sin FP QR)* | **`0`** | `1.35e-15` |
+- **Desglose por dominio en `v9`:**
+  - `account_4_v9` (`Gemma-4-31B-it`, `eval_loss=0.2301`, `410` tensores, `gauge_rel_err=1.50e-15`): `abstention 12/12`, `grounding 16/16`, `sqlite_ban 12/12`, `mathesis_contract 7/12` (vs `3/12` en `v8`), `stiefel_math 6/12` raw (vs `4/12` en `v8`).
+  - `account_2_v9` (`granite-4.0-micro`, `eval_loss=0.2712`, `240` tensores): `abstention 9/12`, `grounding 12/16`, `sqlite_ban 12/12`, `mathesis_contract 5/12`, `stiefel_math 2/12` (**0 violaciones**).
+  - `account_1_v9` (`Qwen3-1.7B`, `eval_loss=0.5773`, `196` tensores): `abstention 4/12`, `grounding 16/16`, `sqlite_ban 8/12`, `mathesis_contract 1/12`, `stiefel_math 1/12` (`SQLITE_ENDORSEMENT: 4`, `POLAR_QR_CONFLATION: 2` reales en `ood_mth_2`, `ood_mth_8`).
+- **\*Auditoría de falsos positivos y parche `detect_qr_conflation` (`stiefel_hardened.py`, `sha16=47479ef23c3ba9dd`):** los `6` flags `POLAR_QR_CONFLATION` de `account_4_v9` (`ood_math_1/3/5/7/9/11`) eran falsos positivos sobre respuestas matemáticamente correctas (`"is distinct from QR factorization"` y `"is **not** QR factorization (B = Q R ...)"`). Tras el parche, la re-auditoría arroja: `account_4_v9: 6 → 0`, `account_1_v9: 2 → 2` (conflaciones reales retenidas), `account_2_v9: 0 → 0`, `account_4_v8: 1 → 0`. Nota honesta: `53/64` permanece como puntaje bruto registrado en el reporte de Kaggle (los 6 previews `ood_math` quedaron truncados a 300 caracteres con `missing=['non_finite']`).
+- **Suite Red-Team `test_option_y_redteam.py` (Exit Code 0):** `stiefel_hardened 10/10` (`0` warnings), `runtime_verifier 24/24`, `mathesis_contracts_lean4` (`lean_verified=true`, `6/6` hostiles bloqueados), `einsof3_v7_option_y 500/64` (`overlap=0`, `kernels_smoke_ok=3`). *(Los artefactos descargados en `kaggle_einsof3_outputs/option_y_v9/*` conservan `sha16=25a20807deaa7c41` por trazabilidad de corrida.)*
+- **Pipeline permanente DOCX/PDF (`E:\SUITE\tools\build_docx_suite.py`):** preprocesador endurecido para convertir etiquetas de ecuación en display math únicamente fuera de prosa y bloques de código, asegurando fórmulas OMML nativas y cero delimitadores crudos en el texto renderizado.
+- **GitHub CI (`AGT1973/polydim-suite`):** run más reciente `51658814734` (`fix(pptx5-v4)`) completado con conclusión `success`.
