@@ -106,10 +106,15 @@ def get_safe_slab_path(slab_id: str) -> Path:
 
 
 def atomic_write_bytes(target_path: Path, data: bytes) -> None:
-    """[CONC-01] Escritura atomica libre de condiciones de carrera."""
+    """[CONC-01] Escritura atomica libre de condiciones de carrera (permisos 0o600 en POSIX)."""
     tmp_path = target_path.parent / f".tmp_{target_path.name}_{os.getpid()}_{time.time_ns()}"
     try:
         tmp_path.write_bytes(data)
+        if os.name != "nt":
+            try:
+                os.chmod(tmp_path, 0o600)
+            except OSError:
+                pass
         os.replace(str(tmp_path), str(target_path))
     finally:
         if tmp_path.exists():
@@ -370,10 +375,17 @@ def tool_stiefel_project(args: dict) -> dict:
 
 
 def _resolve_suite_file(filename: str) -> Path | None:
+    if not filename or "\x00" in filename:
+        return None
     here = Path(__file__).resolve().parent
     for base in [p for p in (here, here.parent, Path(os.environ["POLYDIM_SUITE_ROOT"]) if os.environ.get("POLYDIM_SUITE_ROOT") else None, Path(os.environ["POLYDIM_EINSOF_ROOT"]) if os.environ.get("POLYDIM_EINSOF_ROOT") else None) if p is not None]:
-        cand = base / filename
-        if cand.exists():
+        base_resolved = base.resolve(strict=False)
+        cand = (base_resolved / filename).resolve(strict=False)
+        try:
+            cand.relative_to(base_resolved)
+        except ValueError:
+            continue
+        if cand.is_file():
             return cand
     return None
 
@@ -1011,6 +1023,20 @@ def tool_cag_truth_gate(args: dict) -> dict:
             }
             if exe not in allowed_exes:
                 return None, f"Ejecutable no permitido por allowlist fail-closed: {exe!r}"
+            allow_unsafe_exec = os.environ.get("POLYDIM_ALLOW_MCP_EXEC") == "1"
+            interpreters = {
+                "python", "python.exe", "python3", "python3.exe", "py", "py.exe",
+                "node", "node.exe", "npm", "npm.cmd", "cargo", "cargo.exe", "rustc", "rustc.exe",
+            }
+            if exe in interpreters and not allow_unsafe_exec:
+                forbidden_flags = {"-c", "-e", "--eval", "--exec", "-r", "--require", "--import", "-m"}
+                for arg_tok in argv[1:]:
+                    if arg_tok in forbidden_flags or arg_tok.startswith(("--eval=", "--exec=", "-c", "-e")):
+                        return None, f"Flag inline prohibido en {exe!r} sin POLYDIM_ALLOW_MCP_EXEC=1: {arg_tok!r}"
+                # Exige que cualquier script objetivo exista dentro del workspace autorizado
+                if len(argv) >= 2 and not argv[1].startswith("-"):
+                    if _resolve_suite_file(argv[1]) is None:
+                        return None, f"Objetivo fuera de la suite o inexistente (fail-closed): {argv[1]!r}"
             return argv, ""
 
         cmd_argv, cmd_err = _parse_safe_argv(command)
@@ -1291,9 +1317,21 @@ def send_jsonrpc_response(req_id, result=None, error=None):
 
 
 def handle_request(req: dict):
+    if not isinstance(req, dict) or req.get("jsonrpc") != "2.0":
+        req_id_err = req.get("id") if isinstance(req, dict) else None
+        send_jsonrpc_response(req_id_err, error={"code": -32600, "message": "Invalid Request: requiere objeto JSON-RPC 2.0"})
+        return
     method = req.get("method", "")
     req_id = req.get("id")
-    params = req.get("params", {}) or {}
+    raw_params = req.get("params")
+    if raw_params is None:
+        params = {}
+    elif isinstance(raw_params, dict):
+        params = raw_params
+    else:
+        if req_id is not None:
+            send_jsonrpc_response(req_id, error={"code": -32602, "message": "Invalid params: debe ser un objeto"})
+        return
 
     if req_id is None:
         return

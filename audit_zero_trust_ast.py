@@ -18,7 +18,7 @@ import platform
 
 # Hashes canónicos POSIX (LF) universales (independientes de CRLF / git autocrlf)
 CANONICAL_LF_HASHES = {
-    "mthc.py": "ceb72e60c1db5fbed0511574cb9b7f1f013a8350b4bb64c012a3a45693e78bdf",
+    "mthc.py": "74b1dde5821642a8453dc7c4738de58cfdb97c10c47fc7fbb3792b8ab6635602",
     "setup_mathesis.py": "3c8c793c1bb6aed3a79a323c77d5d10d77d8339b741757a01c480b019d96d531",
     "tests/test_mthc_hardening_kit.py": "fece4ed7c06718e05a657c048e64fcf45294bd656e776ba649dafc041f1787f7",
     "primer_ejecutable.mth": "e9ab5569f8c54cdb6a193678bbe64d43e7be77fc2a0860183a6c60201ed8986d"

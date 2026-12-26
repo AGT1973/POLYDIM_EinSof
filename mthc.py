@@ -29,9 +29,35 @@ import sys
 import os
 import math
 import struct
+import tempfile
 from enum import IntEnum, auto
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Tuple, Any
+
+
+def _atomic_write_bytes(path: str, data: bytes, mode: Optional[int] = None) -> None:
+    """Escritura atómica via archivo temporal en el mismo directorio + os.replace."""
+    abs_path = os.path.abspath(path)
+    out_dir = os.path.dirname(abs_path) or "."
+    os.makedirs(out_dir, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".mthc_tmp_", dir=out_dir)
+    try:
+        with os.fdopen(fd, "wb") as fp:
+            fp.write(data)
+            fp.flush()
+        if mode is not None and os.name != "nt":
+            try:
+                os.chmod(tmp_path, mode)
+            except OSError:
+                pass
+        os.replace(tmp_path, abs_path)
+    except Exception:
+        try:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 # ============================================================================
 # FASE 1: LEXER (ANALIZADOR LÉXICO SOBERANO)
@@ -133,6 +159,8 @@ class Lexer:
             num_str += self.advance()
             while self.pos < len(self.source) and self.source[self.pos] in '0123456789abcdefABCDEF':
                 num_str += self.advance()
+            if len(num_str) <= 2:
+                self.error("Literal hexadecimal vacío tras '0x'")
             return Token(TokenType.HEX, int(num_str, 16), start_line, start_col)
 
         is_float = False
@@ -172,6 +200,8 @@ class Lexer:
         while self.pos < len(self.source) and self.source[self.pos] != quote:
             if self.source[self.pos] == '\\':
                 self.advance()
+                if self.pos >= len(self.source):
+                    self.error("String sin cerrar tras escape '\\'")
                 ch = self.advance()
                 escape_map = {'n': '\n', 't': '\t', 'r': '\r', '\\': '\\', '"': '"', "'": "'"}
                 s += escape_map.get(ch, ch)
@@ -1996,6 +2026,8 @@ def validate_program_static_bounds(ast: ASTNode) -> Dict[str, Any]:
             "inst": idx,
             "op": op,
             "dest_id": dest,
+            "src_a_id": src_a,
+            "src_b_id": src_b,
             "dest_slot": d_idx,
             "src_a_slot": a_idx,
             "src_b_slot": b_idx,
@@ -2026,7 +2058,7 @@ def validate_program_static_bounds(ast: ASTNode) -> Dict[str, Any]:
         slot = distinct_slabs.index(sid)
         req["slot"] = slot
         for r in op_records:
-            if r["dest_id"] == sid:
+            if sid in (r["dest_id"], r.get("src_a_id"), r.get("src_b_id")):
                 if r["bytes"] > req["max_bytes"]:
                     raise ValueError(
                         f"ContractViolationError (REQUIRES): inst {r['inst']} ({r['op']}) usa {r['bytes']} B > MAX_BYTES={req['max_bytes']}"
@@ -2194,8 +2226,7 @@ end Mathesis.PCC
     out_dir = os.path.dirname(os.path.abspath(lean_path))
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
-    with open(lean_path, "w", encoding="utf-8") as lf:
-        lf.write(lean_src)
+    _atomic_write_bytes(lean_path, lean_src.encode("utf-8"))
 
     lean_exit = None
     lean_ms = 0.0
@@ -2256,8 +2287,10 @@ def _emit_elf64_program(
     opcode_count = 0
     for stmt in ast.children:
         if stmt.type == ASTNodeType.OPCODE_STMT:
-            opcode_count += 1
             op = stmt.attrs.get('opcode', 'OPCODE')
+            if op in ('REQUIRES', 'ENSURES'):
+                continue
+            opcode_count += 1
             dest = _strict_attr_int(stmt.attrs, 'DEST', 0)
             src_a = _strict_attr_int(stmt.attrs, 'A', 0)
             src_b = _strict_attr_int(stmt.attrs, 'B', 0)
@@ -2289,6 +2322,8 @@ def _emit_elf64_program(
                     emitter.emit_init_slab(dest_vaddr, dim, dest, k_cols=k_cols, zero_fill=zero_fill)
                 if repeat_n > 1:
                     emitter.code.extend(b'\x41\x56')  # push r14
+                    if repeat_n > 0xFFFFFFFF:
+                        raise ValueError(f"StaticBoundsError: REPEAT={repeat_n} excede uint32 (2^32-1)")
                     emitter.code.extend(b'\x41\xBE' + struct.pack('<I', repeat_n))  # mov r14d, repeat_n
                     loop_off = len(emitter.code)
                     fixups.extend(emitter.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True))
@@ -2391,6 +2426,9 @@ def _emit_elf64_program(
                 log = f"[+] Inst {opcode_count:02d} (NEUMAIER_REDUCE): Suma Compensada R^({dim}*{k_cols}) Slab 0x{src_a:X} -> 0x{dest:X} PASS\n"
                 fixups.append(emitter.emit_print_string(log))
 
+            else:
+                raise ValueError(f"UnsupportedAotOpcodeError: opcode '{op}' no tiene emisor nativo en linux_elf64")
+
     footer = (
         "================================================================\n"
         "[+] ESTADO DE SILICIO: INVARIANTES VERIFICADOS (EXIT CODE 0)\n"
@@ -2445,8 +2483,10 @@ def _emit_win64_program(
     opcode_count = 0
     for stmt in ast.children:
         if stmt.type == ASTNodeType.OPCODE_STMT:
-            opcode_count += 1
             op = stmt.attrs.get('opcode', 'OPCODE')
+            if op in ('REQUIRES', 'ENSURES'):
+                continue
+            opcode_count += 1
             dest = _strict_attr_int(stmt.attrs, 'DEST', 0)
             src_a = _strict_attr_int(stmt.attrs, 'A', 0)
             src_b = _strict_attr_int(stmt.attrs, 'B', 0)
@@ -2478,6 +2518,8 @@ def _emit_win64_program(
                     gen.emit_init_slab(dest_vaddr, dim, dest, k_cols=k_cols, zero_fill=zero_fill)
                 if repeat_n > 1:
                     gen.code.extend(b'\x41\x56')  # push r14
+                    if repeat_n > 0xFFFFFFFF:
+                        raise ValueError(f"StaticBoundsError: REPEAT={repeat_n} excede uint32 (2^32-1)")
                     gen.code.extend(b'\x41\xBE' + struct.pack('<I', repeat_n))  # mov r14d, repeat_n
                     loop_off = len(gen.code)
                     gen.emit_stiefel_retraction(dest_vaddr, dim, k_cols=k_cols, verify_hw=True)
@@ -2569,6 +2611,9 @@ def _emit_win64_program(
                 gen.emit_neumaier_reduce(dest_vaddr, src_a_vaddr, dim, k_cols=k_cols)
                 log = f"[+] Inst {opcode_count:02d} (NEUMAIER_REDUCE): Suma Compensada R^({dim}*{k_cols}) Slab 0x{src_a:X} -> 0x{dest:X} PASS\r\n"
                 gen.emit_print_string(log)
+
+            else:
+                raise ValueError(f"UnsupportedAotOpcodeError: opcode '{op}' no tiene emisor nativo en win64")
 
     footer = (
         "================================================================\r\n"
@@ -2687,13 +2732,7 @@ def compile_mathesis(
         code_bytes = len(gen.code)
         rdata_bytes = len(gen.rdata)
 
-    with open(output_path, 'wb') as f:
-        f.write(binary_bytes)
-    if is_linux and not is_obj:
-        try:
-            os.chmod(output_path, 0o755)
-        except OSError:
-            pass
+    _atomic_write_bytes(output_path, binary_bytes, mode=(0o755 if is_linux and not is_obj else None))
 
     cert_path = None
     if pcc_receipt is not None:
@@ -2716,8 +2755,7 @@ def compile_mathesis(
             },
             "pcc": pcc_receipt,
         }
-        with open(cert_path, 'w', encoding='utf-8') as cf:
-            json.dump(cert_payload, cf, indent=2)
+        _atomic_write_bytes(cert_path, json.dumps(cert_payload, indent=2).encode('utf-8'))
 
     result = {
         'target': 'linux_elf64' if is_linux else 'win64',
