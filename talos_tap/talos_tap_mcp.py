@@ -691,10 +691,26 @@ def _send(req_id: Any, result: Any = None, error: Any = None) -> None:
     sys.stdout.flush()
 
 
-def handle_request(req: Dict[str, Any]) -> None:
-    method = req.get("method")
+def handle_request(req: Any) -> None:
+    if not isinstance(req, dict):
+        _send(None, error={"code": -32600, "message": "Invalid Request: JSON root must be an object"})
+        return
     req_id = req.get("id")
-    params = req.get("params") or {}
+    if req_id is not None and (isinstance(req_id, bool) or not isinstance(req_id, (str, int))):
+        _send(None, error={"code": -32600, "message": "Invalid Request: id must be string, integer, or null"})
+        return
+    method = req.get("method")
+    if not isinstance(method, str) or not method:
+        _send(req_id, error={"code": -32600, "message": "Invalid Request: method must be a non-empty string"})
+        return
+    raw_params = req.get("params")
+    if raw_params is None:
+        params: Dict[str, Any] = {}
+    elif isinstance(raw_params, dict):
+        params = raw_params
+    else:
+        _send(req_id, error={"code": -32602, "message": "Invalid params: params must be an object"})
+        return
 
     if method == "initialize":
         _send(
@@ -716,7 +732,17 @@ def handle_request(req: Dict[str, Any]) -> None:
         return
     if method == "tools/call":
         name = params.get("name")
-        arguments = params.get("arguments") or {}
+        if not isinstance(name, str) or not name:
+            _send(req_id, error={"code": -32602, "message": "Invalid params: tool name must be a non-empty string"})
+            return
+        raw_arguments = params.get("arguments")
+        if raw_arguments is None:
+            arguments: Dict[str, Any] = {}
+        elif isinstance(raw_arguments, dict):
+            arguments = raw_arguments
+        else:
+            _send(req_id, error={"code": -32602, "message": "Invalid params: arguments must be an object"})
+            return
         if name not in _DISPATCH:
             _send(req_id, error={"code": -32601, "message": f"Unknown tool: {name!r}"})
             return
@@ -730,13 +756,16 @@ def handle_request(req: Dict[str, Any]) -> None:
                 },
             )
         except Exception as exc:
+            from talos_tap._security import MAX_MCP_ERROR_CHARS, redact_secrets
+
+            safe_msg = redact_secrets(f"{type(exc).__name__}: {exc}", max_chars=MAX_MCP_ERROR_CHARS)
             _send(
                 req_id,
                 {
                     "content": [
                         {
                             "type": "text",
-                            "text": json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False),
+                            "text": json.dumps({"ok": False, "error": safe_msg}, ensure_ascii=False),
                         }
                     ],
                     "isError": True,

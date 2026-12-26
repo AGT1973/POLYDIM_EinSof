@@ -9,6 +9,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 import socket
 import stat
 import urllib.error
@@ -20,8 +21,40 @@ from urllib.parse import urlsplit
 MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB cumulative ceiling
 MAX_HTTP_ERROR_BYTES = 4096
 MAX_SOURCE_FILE_BYTES = 16 * 1024 * 1024  # 16 MiB
+MAX_MCP_ERROR_CHARS = 500
 _READ_CHUNK_BYTES = 65536
 _SUITE_ROOT = Path(__file__).resolve().parent.parent
+
+_REDACT_SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)"),
+    re.compile(r"\bAIza[0-9A-Za-z\-_]{20,}\b"),
+    re.compile(r"\bsk-or-v1-[0-9A-Za-z]{20,}\b"),
+    re.compile(r"\bsk-[0-9A-Za-z\-_]{20,}\b"),
+    re.compile(r"\bGOCSPX-[0-9A-Za-z\-_]{16,}\b"),
+    re.compile(r"\bAQ\.[0-9A-Za-z\-_]{20,}\b"),
+    re.compile(r"\bgh[pousr]_[0-9A-Za-z]{20,}\b"),
+    re.compile(r"\bgithub_pat_[0-9A-Za-z_]{20,}\b"),
+    re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    re.compile(r"\bhf_[0-9A-Za-z]{20,}\b"),
+    re.compile(r"\bxox[baprs]-[0-9A-Za-z\-]{10,}\b"),
+    re.compile(r"\bglpat-[0-9A-Za-z\-_]{20,}\b"),
+    re.compile(r"\bpplx-[0-9A-Za-z]{20,}\b"),
+    re.compile(r"\bgsk_[0-9A-Za-z]{20,}\b"),
+    re.compile(r"\bcsk-[0-9A-Za-z]{20,}\b"),
+    re.compile(r"\bKGAT_[0-9A-Za-z]{20,}\b"),
+    re.compile(r"\b[0-9a-f]{32}\.[0-9A-Za-z]{14,}\b"),
+    re.compile(r"\bBearer\s+[0-9A-Za-z\.\-_]{24,}\b", re.IGNORECASE),
+)
+
+
+def redact_secrets(text: str, *, max_chars: Optional[int] = None) -> str:
+    """Redact known credential patterns from logs, HTTP errors, and MCP error replies."""
+    out = str(text)
+    for pat in _REDACT_SECRET_PATTERNS:
+        out = pat.sub("[REDACTED_SECRET]", out)
+    if max_chars is not None and len(out) > max_chars:
+        out = out[:max_chars] + "...[truncated]"
+    return out
 
 
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -189,7 +222,7 @@ def read_bounded_error(exc: urllib.error.HTTPError, max_bytes: int = MAX_HTTP_ER
         return f"<error body exceeded {max_bytes} bytes>"
     except OSError:
         return "<unreadable error body>"
-    return raw.decode("utf-8", errors="replace")[:400]
+    return redact_secrets(raw.decode("utf-8", errors="replace"), max_chars=400)
 
 
 def get_allowed_source_roots(extra_roots: Optional[Sequence[Path]] = None) -> List[Path]:

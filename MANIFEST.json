@@ -69,7 +69,7 @@
   },
   "files": {
     "ENTRY_CONTRACT.yaml": {
-      "sha256_lf": "f0fdb7e3ac662cd9f0bbafccdf94f9ae12ccca432e544f45befe2e3ee2c18993",
+      "sha256_lf": "d6cbe316d94332f80b3d691ff27cf91f0bf8d90792df8cd889e90afbf24bdcd8",
       "bytes": 3051
     },
     "README.md": {
@@ -445,8 +445,8 @@
       "bytes": 21526
     },
     "talos_tap/talos_tap_mcp.py": {
-      "sha256_lf": "1f0b2c6042fbb090cff1c59f67d989fa92772832cb24d71c4f7718722ecf0887",
-      "bytes": 31748
+      "sha256_lf": "b2baf9aaaf43cdcc7ae9ebbc945ed130d13360176a5b5cb1f5ba6f0654a209b4",
+      "bytes": 33187
     },
     "tools/kag_graphrag_latent_enricher.py": {
       "sha256_lf": "69e31343e01e27fb5b0df8a50a84fdfc072d7046245a4d3aea87d27851f9aa43",
@@ -469,20 +469,20 @@
       "bytes": 85799
     },
     "pytest.ini": {
-      "sha256_lf": "4d2771cc364e1e9cc8aa196fdd8fac7e2623e23874cc803964f187d6d09b8afc",
-      "bytes": 115
+      "sha256_lf": "8b08b3f6a506c8302f3429fce9dfc1d2ae11cf6e1816a5f83a1c8cb941f7ac6f",
+      "bytes": 187
     },
     "tests/test_talos_p0_security.py": {
-      "sha256_lf": "d0e491a8cb73175112bb388c9216bd7fa500cb5515296fe10989c46ab4d44084",
-      "bytes": 13624
+      "sha256_lf": "905235b7154fc144f054958391707d7e658bf54165eba036291460a071306c9a",
+      "bytes": 13710
     },
     "talos_tap/__init__.py": {
       "sha256_lf": "4f0989325587963c6c2d4f133a45b8f8d242daf847816aefd2ab334b29cab46c",
       "bytes": 884
     },
     "talos_tap/_security.py": {
-      "sha256_lf": "2707a1baeade98758e40e2803ef22c6b64ef1f9392a9a95e01f54dcc449d4491",
-      "bytes": 11335
+      "sha256_lf": "e55738ed779e5b29236517d792402ec30d902837950032f51dc2f641928130f0",
+      "bytes": 12780
     },
     "talos_tap/adapters.py": {
       "sha256_lf": "9bcdeadae606111139b12ed98df7c446336612a196a2c5179a4fa8c15b7a3b04",
@@ -531,6 +531,11 @@
     "talos_tap/vector_ensemble_router.py": {
       "sha256_lf": "489e390315f1dbe93f5f121e9f44a9a3adb9365ea8210a8f427808e59fc31dcd",
       "bytes": 24859
+    },
+    "tests/test_talos_tap_hardening_p1.py": {
+      "sha256_lf": "9dd81a6de8b9d9de41b6321de2263cde4194526136a7eb050e886a6ddc421b39",
+      "bytes": 13314
     }
-  }
+  },
+  "file_count": 117
 }

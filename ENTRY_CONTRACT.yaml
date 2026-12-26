@@ -23,7 +23,7 @@ canonical_lf_sha256:
   hello_polydim.py: "3d356ac24abf40ac0c3d814be7f29eb8ae6827dd62c1c3479e498d054c876229"
   audit_zero_trust_ast.py: "d2843f3f6fe4c045bab829439eaba31206133d1d4ac9c697fbc2a8187dedac2a"
   einsof_mvm_lab/everyday_mvms.py: "e3430193fc3060651bb263863945293fd7ca15d7d938cbd18bcdbd2f871f9c31"
-  setup_einsof.py: "b8f06afcdc2524464acfe8cde6a970bf88db38a9a6370112524cc3692039ad57"
+  setup_einsof.py: "30c9455a31842b60df510369ebdc6f8dd06fd36580c319460d751c7d23fdebc1"
   pmtp/safe_zip.py: "dfd1f69f6c2e946186e9bd6087fa9cdd540d211e457a0de1d8b915324efbbda9"
 
 tiers:

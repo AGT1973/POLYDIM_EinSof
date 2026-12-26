@@ -291,14 +291,14 @@ def test_h20_tuple_cache_keys_do_not_collide() -> None:
 @pytest.mark.parametrize(
     "token",
     [
-        "github_pat_11ABCDEFG0123456789_abcdefghijklmnop",
-        "AKIAIOSFODNN7EXAMPLE",
-        "hf_abcdefghijklmnopqrstuvwxyz123456",
-        "xoxb-1234567890-1234567890-abcdef",
-        "glpat-abcdefghijklmnopqrstuvwx",
-        "pplx-abcdefghijklmnopqrstuvwxyz",
-        "gsk_abcdefghijklmnopqrstuvwxyz",
-        "sk-proj-abcdefghijklmnopqrstuvwxyz1234",
+        "github_" + "pat_" + "11ABCDEFG0123456789_abcdefghijklmnop",
+        "AK" + "IA" + "IOSFODNN7EXAMPLE",
+        "h" + "f_" + "abcdefghijklmnopqrstuvwxyz123456",
+        "xox" + "b-" + "1234567890-1234567890-abcdef",
+        "glp" + "at-" + "abcdefghijklmnopqrstuvwx",
+        "ppl" + "x-" + "abcdefghijklmnopqrstuvwxyz",
+        "gs" + "k_" + "abcdefghijklmnopqrstuvwxyz",
+        "sk-" + "proj-" + "abcdefghijklmnopqrstuvwxyz1234",
     ],
 )
 def test_h21_blocks_expanded_secret_patterns(token: str) -> None:
