@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-POLYDIM-EINSOF — Instalador Soberano de 1-Clic para Antigravity IDE (v2.0 Hardened)
+POLYDIM-EINSOF — Instalador Soberano de 1-Clic para Antigravity IDE (v2.2 Hardened)
 ====================================================================================
 Sello de Calibración: 19.11.2026 | Ecosistema POLYDIM-EINSOF | Ariel García Traba
 Configura y verifica en silicio el entorno EINSOF-II + Mathesis PMTP:
@@ -36,7 +36,7 @@ DEFAULT_ALADIN_IP = os.environ.get("ALADIN_HOST", "").strip()
 def print_banner():
     print("""
 ======================================================================
-  POLYDIM-EINSOF — INSTALADOR SOBERANO ANTIGRAVITY (v2.0 HARDENED)
+  POLYDIM-EINSOF — INSTALADOR SOBERANO ANTIGRAVITY (v2.2 HARDENED)
   Investigacion Independiente | Ariel Garcia Traba | Estandar 2030
   Sello de Calibracion: 19.11.2026
 ======================================================================

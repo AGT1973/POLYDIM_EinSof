@@ -57,15 +57,25 @@ MAX_DIM_D = 16384
 
 
 def _candidate_ollama_hosts() -> list[str]:
-    env_host = os.environ.get("OLLAMA_HOST", "").strip()
-    candidates = []
-    if env_host:
+    from urllib.parse import urlparse
+    candidates: list[str] = []
+    for var_name in ("OLLAMA_HOST", "ALADIN_OLLAMA_HOST"):
+        env_host = os.environ.get(var_name, "").strip()
+        if not env_host:
+            continue
         if not env_host.startswith(("http://", "https://")):
             env_host = f"http://{env_host}"
-        candidates.append(env_host.rstrip("/"))
-    for fallback in ("http://127.0.0.1:11434", "http://192.168.100.21:11434"):
-        if fallback not in candidates:
-            candidates.append(fallback)
+        parsed = urlparse(env_host)
+        if parsed.scheme in ("http", "https") and parsed.netloc and not parsed.username and not parsed.password:
+            norm = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+            if norm not in candidates:
+                candidates.append(norm)
+    if "http://127.0.0.1:11434" not in candidates:
+        candidates.append("http://127.0.0.1:11434")
+    if os.environ.get("POLYDIM_ENABLE_LAN_FALLBACK", "").strip() == "1":
+        lan_host = "http://192.168.100.21:11434"
+        if lan_host not in candidates:
+            candidates.append(lan_host)
     return candidates
 
 
@@ -389,7 +399,7 @@ def call_cerebras_generate(prompt: str, model: str = "qwen-3.8-27b", temp: float
 
 _CAROUSEL_STATE_PATH = Path(os.environ.get(
     "MCP_CAROUSEL_STATE",
-    r"C:\Users\eluithi\.gemini\config\mcp_carousel_state.json",
+    str(Path.home() / ".gemini" / "config" / "mcp_carousel_state.json"),
 ))
 
 _PROVIDER_DEFAULTS = {
@@ -435,7 +445,17 @@ def _load_carousel_matrix() -> dict:
 def _save_carousel_matrix(matrix: dict) -> None:
     try:
         _CAROUSEL_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        _CAROUSEL_STATE_PATH.write_text(json.dumps(matrix, indent=2), encoding="utf-8")
+        tmp_path = _CAROUSEL_STATE_PATH.with_suffix(_CAROUSEL_STATE_PATH.suffix + ".tmp")
+        tmp_path.write_text(json.dumps(matrix, indent=2), encoding="utf-8")
+        try:
+            os.chmod(tmp_path, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp_path, _CAROUSEL_STATE_PATH)
+        try:
+            os.chmod(_CAROUSEL_STATE_PATH, 0o600)
+        except OSError:
+            pass
     except Exception:
         pass
 
@@ -691,7 +711,7 @@ def list_student_api_pool(provider: str = "") -> dict:
                 "last_reason": entry.get("ultimo_motivo_paro", ""),
             })
     return {
-        "state_file": str(_CAROUSEL_STATE_PATH),
+        "state_file": _CAROUSEL_STATE_PATH.name,
         "total_keys": len(items),
         "ready_keys": ready_count,
         "keys": items,
@@ -839,11 +859,35 @@ def handle_json_rpc(line: str):
     try:
         req = json.loads(line)
     except Exception:
+        send_response({
+            "jsonrpc": "2.0",
+            "id": None,
+            "error": {"code": -32700, "message": "Parse error: JSON invalido"}
+        })
+        return
+
+    if not isinstance(req, dict):
+        send_response({
+            "jsonrpc": "2.0",
+            "id": None,
+            "error": {"code": -32600, "message": "Invalid Request: el mensaje debe ser un objeto JSON"}
+        })
         return
 
     req_id = req.get("id")
     method = req.get("method")
-    params = req.get("params", {}) or {}
+    raw_params = req.get("params")
+    if raw_params is None:
+        params = {}
+    elif isinstance(raw_params, dict):
+        params = raw_params
+    else:
+        send_response({
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": {"code": -32602, "message": "Invalid params: params debe ser un objeto JSON"}
+        })
+        return
 
     if method == "initialize":
         send_response({
@@ -864,7 +908,18 @@ def handle_json_rpc(line: str):
         send_response({"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}})
     elif method == "tools/call":
         tool_name = params.get("name")
-        args = params.get("arguments", {}) or {}
+        raw_args = params.get("arguments")
+        if raw_args is None:
+            args = {}
+        elif isinstance(raw_args, dict):
+            args = raw_args
+        else:
+            send_response({
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": "Invalid params: arguments debe ser un objeto JSON"}
+            })
+            return
         is_error = False
 
         if tool_name == "ask_einsof":
@@ -920,7 +975,8 @@ def handle_json_rpc(line: str):
                 defect = float(np.max(np.abs((w.T @ w) - i_k)))
                 lat_ms = round((time.perf_counter() - t0) * 1000.0, 3)
                 data = {
-                    "status": "CERTIFIED_PROCRUSTES_UNDER_50MS" if (defect <= 1e-15 and lat_ms < 50.0) else "OK",
+                    "status": "SYNTHETIC_BENCHMARK_UNDER_50MS" if (defect <= 1e-15 and lat_ms < 50.0) else "SYNTHETIC_BENCHMARK_OK",
+                    "synthetic_probe": True,
                     "exit_code": 0,
                     "manifold": f"St({k}, {d})",
                     "num_anchors": n_anc,

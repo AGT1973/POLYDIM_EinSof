@@ -67,6 +67,9 @@ class NF4Linear(nn.Module):
     @torch.no_grad()
     def from_linear(cls, linear: nn.Linear, blocksize: int = 64) -> "NF4Linear":
         w = linear.weight.detach().to(torch.float32).contiguous()
+        w = linear.weight.detach().to(torch.float32)
+        if not torch.isfinite(w).all():
+            raise ValueError("Non-finite weights (NaN/Inf) detected in NF4Linear.from_linear")
         out_f, in_f = w.shape
         flat = w.view(-1)
         orig_numel = flat.numel()
@@ -78,6 +81,8 @@ class NF4Linear(nn.Module):
 
         blocks = flat.view(-1, bs)
         absmax = blocks.abs().amax(dim=1).clamp(min=1e-8)
+        if not torch.isfinite(absmax).all() or float(absmax.max().item()) > 65504.0:
+            raise ValueError("NF4 absmax overflows float16 range (>65504.0) or is non-finite")
         normed = blocks / absmax.unsqueeze(1)
         idx = torch.bucketize(normed.contiguous(), _NF4_MIDPOINTS_F32.to(normed.device)).to(torch.uint8)
         idx_flat = idx.view(-1)

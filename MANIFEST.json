@@ -55,117 +55,17 @@
     ]
   },
   "files": {
+    "ENTRY_CONTRACT.yaml": {
+      "sha256_lf": "8033e08371f8c8b33135ebe589a317421a555a7398629de4521376d1a81609d5",
+      "bytes": 3051
+    },
     "README.md": {
       "sha256_lf": "50729db48efb8d18723f03f09aa3138d712c0c6d2a310808496066e2d6574952",
       "bytes": 8127
     },
-    "ENTRY_CONTRACT.yaml": {
-      "sha256_lf": "138ea445986d3aa2badf5f724a0ad77da3007c4598a76359416aad30adbb51d9",
-      "bytes": 3051
-    },
-    "hello_polydim.py": {
-      "sha256_lf": "3d356ac24abf40ac0c3d814be7f29eb8ae6827dd62c1c3479e498d054c876229",
-      "bytes": 2901
-    },
     "audit_zero_trust_ast.py": {
       "sha256_lf": "23e80e40e5319ff288b7c1051bd6ac3215a964402ea5d772deae62677c641db3",
-      "bytes": 6922
-    },
-    "mthc.py": {
-      "sha256_lf": "2c624b7257e294a9ba8a12f6cda171a946f66a8759ee6f2b89b33ca8f1aa0e3a",
-      "bytes": 152290
-    },
-    "setup_einsof.py": {
-      "sha256_lf": "dd5265bcf5342de145d4c4001c0fb10adfcabc5df78d11cb5792c94cf9751d5e",
-      "bytes": 34949
-    },
-    "examples/contract_stiefel_option_y.mth": {
-      "sha256_lf": "fe5e27b9e09d337799aafc4af8af9ab2efb888371cfd6b7bbcebbf40f18f8839",
-      "bytes": 650
-    },
-    "einsof_mvm_lab/mathesis_duck_vm.py": {
-      "sha256_lf": "7b3a7b76daf19c1c3771a69b48858e46b90152fff672cbda577952f506c0a001",
-      "bytes": 37058
-    },
-    "einsof_mvm_lab/everyday_mvms.py": {
-      "sha256_lf": "62149372659670a6c5d0710a4a5ae7595e03070642e563043cdb8acddeed58e2",
-      "bytes": 53285
-    },
-    "pmtp/pmtp_shm_bus.py": {
-      "sha256_lf": "b9617f1ecdaecbd7717d009b664db258c48955bb71a4e9e3f333c47f9382fb8a",
-      "bytes": 81426
-    },
-    "pmtp/pmtp_stiefel.py": {
-      "sha256_lf": "d8ad9ee569deb2d2e56069afbf9ec43d471bab46b6a46e4f849f9f9a1ea593dd",
-      "bytes": 27037
-    },
-    "pmtp/pmtp_admissibility.py": {
-      "sha256_lf": "5fae1fe428037b6bd8f18f367e20603cc69cfdc5d22517590f7789c83de2f04a",
-      "bytes": 17447
-    },
-    "pmtp/safe_zip.py": {
-      "sha256_lf": "dfd1f69f6c2e946186e9bd6087fa9cdd540d211e457a0de1d8b915324efbbda9",
-      "bytes": 18770
-    },
-    "pmtp/sota_dec2026/test_all_af.py": {
-      "sha256_lf": "396eb8b7817289abfd727c379398144db35450b86f35ff92c8e556935d99a973",
-      "bytes": 1982
-    },
-    "talos_tap/talos_tap_mcp.py": {
-      "sha256_lf": "0841b6a681e5de21b765770a81c40e87105ce1f3380a92a07994352480aa80cd",
-      "bytes": 30896
-    },
-    "talos_tap/talos_ir.py": {
-      "sha256_lf": "ecefbdadf224efeb63c964814c420ebd0071cf194b596e71b2c55ee855bc0539",
-      "bytes": 9893
-    },
-    "talos_tap/talos_isa_v2_gate.py": {
-      "sha256_lf": "a54fa4fb43e0f2bcf898e30073e190032e91feef1447a9a768391e6b759c0ebd",
-      "bytes": 21178
-    },
-    "talos_tap/gemini_interactions_cache_bridge.py": {
-      "sha256_lf": "8cbbbdb3ff71793e9842a7289fe5e11a170f5997549c258bc2ea7427fbe35863",
-      "bytes": 19645
-    },
-    "mcp_servers/polydim_einsof_mcp.py": {
-      "sha256_lf": "0d22c00019bbb1c10cb023bb1744f42813ad7e76f6e19b6f89a8ee6e8a74f222",
-      "bytes": 46890
-    },
-    "mcp_servers/mathesis_mcp_server.py": {
-      "sha256_lf": "96b9dd6dff4fecfa3e672360a7c5f047cdfe8ee330ea67c0f654d3421291c71b",
-      "bytes": 63745
-    },
-    "mcp_servers/everyday_mvm_mcp.py": {
-      "sha256_lf": "7f373f090bbc8f9474e1f5cb1a6278c3d891339348ecb7264fb4b5d708a5a923",
-      "bytes": 42541
-    },
-    "tools/setup_pgvector_graphrag.py": {
-      "sha256_lf": "3bf183bb72d96d41d246db64a1a1587a3a8bcf9ec64964b0d8adf392fee544f7",
-      "bytes": 16220
-    },
-    "tools/kag_graphrag_latent_enricher.py": {
-      "sha256_lf": "69e31343e01e27fb5b0df8a50a84fdfc072d7046245a4d3aea87d27851f9aa43",
-      "bytes": 23119
-    },
-    "tools/migrate_markdown_to_graphrag.py": {
-      "sha256_lf": "0127221108d0a8924759f80bdf697bb7f2b971f10847ec230f3f06c8b13ff5c8",
-      "bytes": 12239
-    },
-    "ui/atelier_co_working_studio.html": {
-      "sha256_lf": "3d2cf8d590d9028be8bf19c5f920867967bef1cedd136fb3c0b83ee41ecd4cc6",
-      "bytes": 71814
-    },
-    "ui/suite_cockpit.html": {
-      "sha256_lf": "2efde723fd04f250f14ea832a59edc1c56c23972e6f873ec2e7b3ca0ba193faa",
-      "bytes": 85799
-    },
-    "docs/feed.xml": {
-      "sha256_lf": "3f699c3db84715cad452cde913273a6f60fad71e649bade621fdf824ab4fe7a2",
-      "bytes": 3717
-    },
-    "docs/TESIS_DOCTORAL_TOMO_COMPLETO.md": {
-      "sha256_lf": "3859d143d2cb769758fe3e31413915cfee727afaf7ddb16d045cf34d0fe5d8a4",
-      "bytes": 272207
+      "bytes": 11195
     },
     "docs/POLYDIM_EINSOFOS_ENTERPRISE_WHITEBOOK_V1550.md": {
       "sha256_lf": "c0fbddd2a75e8678c3292f6eb24ce272880016c2cc2f3cd3cce8e66405577719",
@@ -175,13 +75,81 @@
       "sha256_lf": "1f9b04c4b349fd1e22dece1ea2712f475c81e3f1338a8d70dde550fb806f94dd",
       "bytes": 94900
     },
+    "docs/TESIS_DOCTORAL_TOMO_COMPLETO.md": {
+      "sha256_lf": "3859d143d2cb769758fe3e31413915cfee727afaf7ddb16d045cf34d0fe5d8a4",
+      "bytes": 272207
+    },
+    "docs/feed.xml": {
+      "sha256_lf": "3f699c3db84715cad452cde913273a6f60fad71e649bade621fdf824ab4fe7a2",
+      "bytes": 3717
+    },
+    "einsof_mvm_lab/everyday_mvms.py": {
+      "sha256_lf": "62149372659670a6c5d0710a4a5ae7595e03070642e563043cdb8acddeed58e2",
+      "bytes": 53694
+    },
+    "einsof_mvm_lab/mathesis_duck_vm.py": {
+      "sha256_lf": "7b3a7b76daf19c1c3771a69b48858e46b90152fff672cbda577952f506c0a001",
+      "bytes": 38552
+    },
+    "examples/contract_stiefel_option_y.mth": {
+      "sha256_lf": "fe5e27b9e09d337799aafc4af8af9ab2efb888371cfd6b7bbcebbf40f18f8839",
+      "bytes": 650
+    },
+    "hello_polydim.py": {
+      "sha256_lf": "3d356ac24abf40ac0c3d814be7f29eb8ae6827dd62c1c3479e498d054c876229",
+      "bytes": 2901
+    },
+    "mcp_servers/everyday_mvm_mcp.py": {
+      "sha256_lf": "7f373f090bbc8f9474e1f5cb1a6278c3d891339348ecb7264fb4b5d708a5a923",
+      "bytes": 42541
+    },
+    "mcp_servers/mathesis_mcp_server.py": {
+      "sha256_lf": "96b9dd6dff4fecfa3e672360a7c5f047cdfe8ee330ea67c0f654d3421291c71b",
+      "bytes": 63794
+    },
+    "mcp_servers/polydim_einsof_mcp.py": {
+      "sha256_lf": "3114d1032ccf0e9ef46aea320c36080f802a8c7ef453661b2f34a82bed890515",
+      "bytes": 48912
+    },
+    "mthc.py": {
+      "sha256_lf": "2c624b7257e294a9ba8a12f6cda171a946f66a8759ee6f2b89b33ca8f1aa0e3a",
+      "bytes": 152290
+    },
+    "ollama_models/Modelfile.deepseek-r1-pmtp": {
+      "sha256_lf": "954a523ba158f1f6dafaa3ce87ae49c551da71a3faa7560e9450ed367c93395b",
+      "bytes": 1505
+    },
+    "ollama_models/Modelfile.gemma2-9b-pmtp": {
+      "sha256_lf": "915349d6ac8aab817e5c94221e323db41158c3a1579db5f800c66415045b553d",
+      "bytes": 1495
+    },
+    "ollama_models/Modelfile.hermes3-8b-pmtp": {
+      "sha256_lf": "27e46ea6c76aa44b42dc32f6bbb6c78dfdd1b2edcbe8cb3e3982b041c3e989fa",
+      "bytes": 1516
+    },
+    "ollama_models/Modelfile.llama3.1-8b-pmtp": {
+      "sha256_lf": "46669b754b9e4ac0ee38e9843ca8242fb82bee20a2492136694e4e74f5fe1604",
+      "bytes": 1502
+    },
+    "ollama_models/Modelfile.qwen2.5-coder-pmtp": {
+      "sha256_lf": "b85ae08d00cf976fea824944bffde496fc60454b06162f15080c5f0a2e64744a",
+      "bytes": 1501
+    },
     "pmtp/__init__.py": {
       "sha256_lf": "ab6daf7ea81ba1f4171045235a99270a4f30369103783954f056df7c7a458c74",
       "bytes": 13512
     },
+    "pmtp/atelier_siphash.rs": {
+      "sha256_lf": "1239b1d86c888836998cce1ab46c660576369748ae720ccef3fd0bf3339ba90f",
+      "bytes": 2741
+    },
     "pmtp/native_loader.py": {
       "sha256_lf": "cb570104f4a77bcbc108936700cefa63e7c1bc38a3d393fd0468c30ba9435ff5",
       "bytes": 9698
+    },
+    "pmtp/pmtp_admissibility.py": {
+      "sha256_lf": "5fae1fe428037b6bd8f18f367e20603cc69cfdc5d22517590f7789c83de2f04a",
+      "bytes": 17447
     },
     "pmtp/pmtp_aladin.py": {
       "sha256_lf": "e9cbb55ae2ad37d3d0a7cd77df43f7ac0649fbc1aabcfcd067efdb7211d23fa4",
@@ -255,6 +223,10 @@
       "sha256_lf": "b718f7c4dc6cb536553f0586e16994e4f45ca784c8463d8b0131dbffaeede410",
       "bytes": 23584
     },
+    "pmtp/pmtp_shm_bus.py": {
+      "sha256_lf": "b9617f1ecdaecbd7717d009b664db258c48955bb71a4e9e3f333c47f9382fb8a",
+      "bytes": 84778
+    },
     "pmtp/pmtp_sota_20261222.py": {
       "sha256_lf": "77789f8baddef1d782f3976e3b57783fc56adb9ded5aee90bb4d83e40341d3f2",
       "bytes": 22097
@@ -262,6 +234,10 @@
     "pmtp/pmtp_sota_operators.py": {
       "sha256_lf": "adf817836efbcedb19af0667b16f3c00e4d336f2141c3a07171da9d646849a3d",
       "bytes": 22128
+    },
+    "pmtp/pmtp_stiefel.py": {
+      "sha256_lf": "d8ad9ee569deb2d2e56069afbf9ec43d471bab46b6a46e4f849f9f9a1ea593dd",
+      "bytes": 27037
     },
     "pmtp/pmtp_stiefel_attention.py": {
       "sha256_lf": "156671ad56e267e826d5a9ee31b663cf427b95563ea5d694344423c64f950df4",
@@ -290,6 +266,10 @@
     "pmtp/polydim_anchors.py": {
       "sha256_lf": "57db7cfa91cb135739402c6fdad767ce199ac490a316973a49cfda2451d436eb",
       "bytes": 3622
+    },
+    "pmtp/safe_zip.py": {
+      "sha256_lf": "dfd1f69f6c2e946186e9bd6087fa9cdd540d211e457a0de1d8b915324efbbda9",
+      "bytes": 18770
     },
     "pmtp/sota_dec2026/__init__.py": {
       "sha256_lf": "3471204c83da4b1dcca782464ca2306300f91c5fecaeb8351410e6cf6416a262",
@@ -323,13 +303,157 @@
       "sha256_lf": "caff73c4882ff6d244841210339059cf0f422c3ec1e6244da95357d90e26ef9c",
       "bytes": 9666
     },
+    "pmtp/sota_dec2026/test_all_af.py": {
+      "sha256_lf": "396eb8b7817289abfd727c379398144db35450b86f35ff92c8e556935d99a973",
+      "bytes": 1982
+    },
     "pmtp/symplectic_minkowski.py": {
       "sha256_lf": "72bd5cde77e1f592f897d63e0f2ae36c2eb3865aa549b127fec39197bbcc3496",
       "bytes": 10488
     },
-    "pmtp/atelier_siphash.rs": {
-      "sha256_lf": "1239b1d86c888836998cce1ab46c660576369748ae720ccef3fd0bf3339ba90f",
-      "bytes": 2741
+    "qlora_2027_core/FORENSIC_TRUTH_MATRIX.json": {
+      "sha256_lf": "943a886eb369c51f55185b91b961fe3b26c7c5a7f565d58f552ac7915e6a2c0d",
+      "bytes": 4893
+    },
+    "qlora_2027_core/README.md": {
+      "sha256_lf": "c0e123de58c21dd8d613feaf44beb00c773a726145493118b66335996b787dba",
+      "bytes": 3131
+    },
+    "qlora_2027_core/__init__.py": {
+      "sha256_lf": "4ddb12e42c3676910c84cb2f53d7c8add731e73caf03af43d6201abd60f5a846",
+      "bytes": 441
+    },
+    "qlora_2027_core/catalog/__init__.py": {
+      "sha256_lf": "fefdc21f4af3bf4099f856e65d61d9407e6f9c52836373ef6900d8538551fe0b",
+      "bytes": 511
+    },
+    "qlora_2027_core/catalog/einsof3_kaggle_fleet_spec.json": {
+      "sha256_lf": "4e0ac2122e26cad4c8609c5bd73d901f75e2cfcff7e392acb00205871f0d1bb2",
+      "bytes": 2310
+    },
+    "qlora_2027_core/catalog/model_catalog.py": {
+      "sha256_lf": "3485d49697c944d7e10e737f8ffa4c389c9d78c3150c62dd22a170b71900d724",
+      "bytes": 30555
+    },
+    "qlora_2027_core/core/__init__.py": {
+      "sha256_lf": "73d9eb344eefdd11a713674389e3e42a6eba9f2e52a91b78047da2ad15bd584e",
+      "bytes": 2157
+    },
+    "qlora_2027_core/core/cag_activation_hook.py": {
+      "sha256_lf": "d4b6fc92ae3409f1a0313dc7a0ada18dd548a93f8c7cf1ded729fff33dbea5f6",
+      "bytes": 11065
+    },
+    "qlora_2027_core/core/einsof3_pmtp_mvm_runtime.py": {
+      "sha256_lf": "c2f60623247ac15bd90ab2814d103cdc52c0f48b64512f44f90b6701d99bb791",
+      "bytes": 16583
+    },
+    "qlora_2027_core/core/helena_carrier_bridge.py": {
+      "sha256_lf": "8f1dbbdc1e7394d87bc7e4f8d6a9f67e5b0737613f0007b1d3961aaa08556e7a",
+      "bytes": 6238
+    },
+    "qlora_2027_core/core/kv_cache_bridge.py": {
+      "sha256_lf": "effc48c0230d639d099ae5299f1e9cd4363839d7bc9e9a3e1d9b344d8541b343",
+      "bytes": 10024
+    },
+    "qlora_2027_core/core/nf4_engine.py": {
+      "sha256_lf": "31d45581d1e8b437c4c4209cb42d386b12ad5e82eacd7a3a81d70263c7fb5aa6",
+      "bytes": 5041
+    },
+    "qlora_2027_core/core/procrustes_splice.py": {
+      "sha256_lf": "fadc39314d3fa3abd31030bad2f01bb1b08743bfd43a75354e7038430f248e83",
+      "bytes": 20474
+    },
+    "qlora_2027_core/core/stiefel_riemannian.py": {
+      "sha256_lf": "44b3a151218de9b17ba07b2d681d0fc19dcf7336afc10b472b43aca9b066e45a",
+      "bytes": 13703
+    },
+    "qlora_2027_core/data/einsof3_gemma4_v5_train.jsonl": {
+      "sha256_lf": "854a4a605b11b6053153184d07aa1fe7e3effef8e6ce2fbfe8455c9addbd5e20",
+      "bytes": 180827
+    },
+    "qlora_2027_core/data/einsof3_gemma4_v5_unseen_probes.json": {
+      "sha256_lf": "df671e4314f304cb69f370c27999aaf7b3717cd2083f702576ebeb3dcbe16d0b",
+      "bytes": 1915
+    },
+    "qlora_2027_core/data/einsof3_sft_holdout_eval.jsonl": {
+      "sha256_lf": "af762fdf75d559e187baf4779c221457c6c8b1739d4f263e718ee5d5cca4d5b1",
+      "bytes": 7796
+    },
+    "qlora_2027_core/data/einsof3_sft_merged_train.jsonl": {
+      "sha256_lf": "9e368a39112b7edf208ff68fd30af6b2ecf324d12b174275fc63d00c7ba37d1c",
+      "bytes": 1338793
+    },
+    "qlora_2027_core/einsof3_pmtp_mvm_invariants.mth": {
+      "sha256_lf": "11afd6a41f07e6f3f8c74da4e9ed07f1eca07fd1618774db83d8692eaf8acfd9",
+      "bytes": 887
+    },
+    "qlora_2027_core/hf_32_full_integration_report.json": {
+      "sha256_lf": "3583e2a36ad96ab0e9b76da1134f807c45e5c12033683af50c71c4a8bd04715d",
+      "bytes": 12981
+    },
+    "qlora_2027_core/hf_32_remediation_report.json": {
+      "sha256_lf": "a1cfbc3b199c220d8cefb4a7a60d1e9f775a757684f10dd461e205a7bf9cc81e",
+      "bytes": 8319
+    },
+    "qlora_2027_core/mathesis_qlora_invariants.mth": {
+      "sha256_lf": "999d2bb98799617c989bd57ea5ec45a0f277a8c8f44f2e5ad30356cf20b22bb9",
+      "bytes": 1107
+    },
+    "qlora_2027_core/qlora_fleet_manifest.json": {
+      "sha256_lf": "e3e18ca9ba8723e5618109ae83f41faf783803600b74d842f5ae142b487f5e53",
+      "bytes": 11300
+    },
+    "qlora_2027_core/training/__init__.py": {
+      "sha256_lf": "8bdc3bf64f57b9ab3024c9ce518d87cc91772985cd8fc9d3324c5a4989406b2d",
+      "bytes": 322
+    },
+    "qlora_2027_core/training/einsof_qlora_2027_trainer.py": {
+      "sha256_lf": "8bf175dedea8102bc59e01d6e979d720b14c3e4c458df195cf8342d2dfb8e589",
+      "bytes": 12867
+    },
+    "qlora_2027_core/triad_evaluation_results.json": {
+      "sha256_lf": "82f2341b232383febb44ae06269efb9c90beef3a0dbcb6e6e3bb0566ad285ef5",
+      "bytes": 1520
+    },
+    "setup_einsof.py": {
+      "sha256_lf": "b8f06afcdc2524464acfe8cde6a970bf88db38a9a6370112524cc3692039ad57",
+      "bytes": 34949
+    },
+    "talos_tap/gemini_interactions_cache_bridge.py": {
+      "sha256_lf": "8cbbbdb3ff71793e9842a7289fe5e11a170f5997549c258bc2ea7427fbe35863",
+      "bytes": 19645
+    },
+    "talos_tap/talos_ir.py": {
+      "sha256_lf": "ecefbdadf224efeb63c964814c420ebd0071cf194b596e71b2c55ee855bc0539",
+      "bytes": 9893
+    },
+    "talos_tap/talos_isa_v2_gate.py": {
+      "sha256_lf": "a54fa4fb43e0f2bcf898e30073e190032e91feef1447a9a768391e6b759c0ebd",
+      "bytes": 21178
+    },
+    "talos_tap/talos_tap_mcp.py": {
+      "sha256_lf": "0841b6a681e5de21b765770a81c40e87105ce1f3380a92a07994352480aa80cd",
+      "bytes": 30896
+    },
+    "tools/kag_graphrag_latent_enricher.py": {
+      "sha256_lf": "69e31343e01e27fb5b0df8a50a84fdfc072d7046245a4d3aea87d27851f9aa43",
+      "bytes": 23119
+    },
+    "tools/migrate_markdown_to_graphrag.py": {
+      "sha256_lf": "0127221108d0a8924759f80bdf697bb7f2b971f10847ec230f3f06c8b13ff5c8",
+      "bytes": 12239
+    },
+    "tools/setup_pgvector_graphrag.py": {
+      "sha256_lf": "3bf183bb72d96d41d246db64a1a1587a3a8bcf9ec64964b0d8adf392fee544f7",
+      "bytes": 16220
+    },
+    "ui/atelier_co_working_studio.html": {
+      "sha256_lf": "3d2cf8d590d9028be8bf19c5f920867967bef1cedd136fb3c0b83ee41ecd4cc6",
+      "bytes": 71814
+    },
+    "ui/suite_cockpit.html": {
+      "sha256_lf": "2efde723fd04f250f14ea832a59edc1c56c23972e6f873ec2e7b3ca0ba193faa",
+      "bytes": 85799
     }
   }
 }
