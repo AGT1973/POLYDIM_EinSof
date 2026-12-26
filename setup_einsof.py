@@ -350,8 +350,8 @@ def configure_antigravity_mcp(
                         shutil.copy2(extra_cfg, extra_cfg.with_suffix(extra_cfg.suffix + ".bak"))
                     extra_cfg.write_text(new_ext_text, encoding="utf-8")
                     print(f"  [OK] Configuracion MCP sincronizada en: {extra_cfg}")
-            except Exception:
-                pass
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                print(f"  [WARN] No se pudo sincronizar MCP {extra_cfg}: {exc}", file=sys.stderr)
 
     print(f"       -> polydim_einsof: {einsof_mcp}")
     if mathesis_mcp:
@@ -599,8 +599,8 @@ def setup_pgvector_graphrag_and_rules(assume_yes: bool = False) -> tuple[bool, s
                 rf.parent.mkdir(parents=True, exist_ok=True)
                 rf.write_text(rules_content, encoding="utf-8")
                 written_rules += 1
-        except Exception:
-            pass
+        except OSError as exc:
+            print(f"  [WARN] No se pudo escribir regla constitucional {rf}: {exc}", file=sys.stderr)
     print(f"  [OK] Reglas Constitucionales revisadas ({written_rules} archivo(s) actualizado(s)).")
 
     setup_db_script = SUITE_DIR / "tools" / "setup_pgvector_graphrag.py"

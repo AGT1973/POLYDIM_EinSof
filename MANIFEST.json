@@ -1,8 +1,8 @@
 {
   "version": "V2026_12_25_UNIFIED_11_PIECES",
-  "timestamp": "2026-12-25T19:17:04-03:00",
+  "timestamp": "2026-12-26T20:19:18Z",
   "author": "Ariel H. Garcia Traba (ORCID: 0009-0001-2787-6067)",
-  "note": "Refreshed from live files covering all 11 POLYDIM architectural pieces + sota_dec2026 (A-F) + talos_tap. | V-04 hardened: all 43 pmtp/*.py + atelier_siphash.rs + README/ENTRY_CONTRACT LF SHA-256 synced.",
+  "note": "P0 security hardening (H-01, H-02, H-03, H-04, H-06, H-20, H-21, E-01, T-01) + complete talos_tap coverage.",
   "pieces": {
     "1_einsof": [
       "setup_einsof.py",
@@ -25,11 +25,24 @@
     ],
     "5_talos_in": [
       "talos_tap/talos_ir.py",
-      "talos_tap/talos_isa_v2_gate.py"
+      "talos_tap/talos_isa_codec.py",
+      "talos_tap/talos_isa_prefix.md",
+      "talos_tap/talos_isa_v2_gate.py",
+      "talos_tap/talos_isa_v2_prefix.md",
+      "talos_tap/TALOS_SPEC_v1.md"
     ],
     "6_talos_tap": [
       "talos_tap/talos_tap_mcp.py",
-      "talos_tap/gemini_interactions_cache_bridge.py"
+      "talos_tap/_security.py",
+      "talos_tap/adapters.py",
+      "talos_tap/gemini_interactions_cache_bridge.py",
+      "talos_tap/persona_mathesis_canonical_prefix.md",
+      "talos_tap/einsof2_vector_adapter.py",
+      "talos_tap/einsof3_vector_adapter.py",
+      "talos_tap/vector_ensemble_router.py",
+      "talos_tap/sovereign_1p5b_engine.py",
+      "talos_tap/test_talos_tap.py",
+      "talos_tap/test_talos_tap_mcp.py"
     ],
     "7_atelier": [
       "ui/atelier_co_working_studio.html",
@@ -108,8 +121,8 @@
       "bytes": 63794
     },
     "mcp_servers/polydim_einsof_mcp.py": {
-      "sha256_lf": "8e4da3469c7c940043274b8856338515db78dab8a9d82118cbdb4369a6b8a033",
-      "bytes": 49822
+      "sha256_lf": "37d3a45cc9aac8962f77f161a2e75ee0b88daa914c8f3d8b28f0499b8b18f842",
+      "bytes": 50222
     },
     "mthc.py": {
       "sha256_lf": "e5613f2103bb6a0860db4caa52f20a1e12be1391663eef4347873c068d273629",
@@ -416,24 +429,24 @@
       "bytes": 1520
     },
     "setup_einsof.py": {
-      "sha256_lf": "b8f06afcdc2524464acfe8cde6a970bf88db38a9a6370112524cc3692039ad57",
-      "bytes": 34949
+      "sha256_lf": "30c9455a31842b60df510369ebdc6f8dd06fd36580c319460d751c7d23fdebc1",
+      "bytes": 35156
     },
     "talos_tap/gemini_interactions_cache_bridge.py": {
-      "sha256_lf": "8cbbbdb3ff71793e9842a7289fe5e11a170f5997549c258bc2ea7427fbe35863",
-      "bytes": 19645
+      "sha256_lf": "e69ec53be6ce4e763464857de3f1d7cbbc0b7d5da972bf1791d36a618f548c80",
+      "bytes": 20026
     },
     "talos_tap/talos_ir.py": {
       "sha256_lf": "ecefbdadf224efeb63c964814c420ebd0071cf194b596e71b2c55ee855bc0539",
       "bytes": 9893
     },
     "talos_tap/talos_isa_v2_gate.py": {
-      "sha256_lf": "a54fa4fb43e0f2bcf898e30073e190032e91feef1447a9a768391e6b759c0ebd",
-      "bytes": 21178
+      "sha256_lf": "49193357c3e91c7fbbbac26ba39c6ea74f17a4ccd2d269f7ba9abd8818855120",
+      "bytes": 21526
     },
     "talos_tap/talos_tap_mcp.py": {
-      "sha256_lf": "0841b6a681e5de21b765770a81c40e87105ce1f3380a92a07994352480aa80cd",
-      "bytes": 30896
+      "sha256_lf": "1f0b2c6042fbb090cff1c59f67d989fa92772832cb24d71c4f7718722ecf0887",
+      "bytes": 31748
     },
     "tools/kag_graphrag_latent_enricher.py": {
       "sha256_lf": "69e31343e01e27fb5b0df8a50a84fdfc072d7046245a4d3aea87d27851f9aa43",
@@ -454,6 +467,70 @@
     "ui/suite_cockpit.html": {
       "sha256_lf": "2efde723fd04f250f14ea832a59edc1c56c23972e6f873ec2e7b3ca0ba193faa",
       "bytes": 85799
+    },
+    "pytest.ini": {
+      "sha256_lf": "4d2771cc364e1e9cc8aa196fdd8fac7e2623e23874cc803964f187d6d09b8afc",
+      "bytes": 115
+    },
+    "tests/test_talos_p0_security.py": {
+      "sha256_lf": "d0e491a8cb73175112bb388c9216bd7fa500cb5515296fe10989c46ab4d44084",
+      "bytes": 13624
+    },
+    "talos_tap/__init__.py": {
+      "sha256_lf": "4f0989325587963c6c2d4f133a45b8f8d242daf847816aefd2ab334b29cab46c",
+      "bytes": 884
+    },
+    "talos_tap/_security.py": {
+      "sha256_lf": "2707a1baeade98758e40e2803ef22c6b64ef1f9392a9a95e01f54dcc449d4491",
+      "bytes": 11335
+    },
+    "talos_tap/adapters.py": {
+      "sha256_lf": "9bcdeadae606111139b12ed98df7c446336612a196a2c5179a4fa8c15b7a3b04",
+      "bytes": 18489
+    },
+    "talos_tap/einsof2_vector_adapter.py": {
+      "sha256_lf": "1c00a1a67e3af85278e19eb3896d33a16e1dff7910d10a47d2d9e50b08d91d48",
+      "bytes": 19318
+    },
+    "talos_tap/einsof3_vector_adapter.py": {
+      "sha256_lf": "0b610b0d4a2bc3d91d90a31f40a509330cce7ccca1d12c570a3f17f2f656005b",
+      "bytes": 6211
+    },
+    "talos_tap/persona_mathesis_canonical_prefix.md": {
+      "sha256_lf": "9509ddfbf9728a1aec7816d4e425ac571d5a6a8ba07789f912cab95e770c4260",
+      "bytes": 24948
+    },
+    "talos_tap/sovereign_1p5b_engine.py": {
+      "sha256_lf": "8a00ff95c8d30f4d86181a9a93e2c9dcd62a63e1ba1d76d6141e93f97d31958d",
+      "bytes": 34841
+    },
+    "talos_tap/talos_isa_codec.py": {
+      "sha256_lf": "5f5b1850c725645df2e63224e08bd3d37c946e90ff126681d803f1a44e48ff9c",
+      "bytes": 12702
+    },
+    "talos_tap/talos_isa_prefix.md": {
+      "sha256_lf": "da2920e0d829a6a0e901b083272384ed7cb7af52f7d81042b88b2a92b9c1ad9e",
+      "bytes": 18204
+    },
+    "talos_tap/talos_isa_v2_prefix.md": {
+      "sha256_lf": "728d0b33aec2a348fe4e72fc720a14c838b7ccc2dbcc2ad403a88f0b2b564689",
+      "bytes": 20867
+    },
+    "talos_tap/TALOS_SPEC_v1.md": {
+      "sha256_lf": "5e964f6033188682512d92020803ad03cfcda7b667144010d6b3dbe1337f877a",
+      "bytes": 9295
+    },
+    "talos_tap/test_talos_tap.py": {
+      "sha256_lf": "948c0d99de06cbd260a3d2a44b0bf5ef3fb8f384197a77ed5ab47a7c11233fd1",
+      "bytes": 7095
+    },
+    "talos_tap/test_talos_tap_mcp.py": {
+      "sha256_lf": "52fcdbd18f7d4f5246decb0623ad28582adca8428568cbac2c34734e9fa49f6d",
+      "bytes": 6263
+    },
+    "talos_tap/vector_ensemble_router.py": {
+      "sha256_lf": "489e390315f1dbe93f5f121e9f44a9a3adb9365ea8210a8f427808e59fc31dcd",
+      "bytes": 24859
     }
   }
 }

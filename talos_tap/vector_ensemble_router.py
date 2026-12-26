@@ -97,8 +97,9 @@ def _unload_model(ollama_url: str, model: str) -> None:
             {"model": model, "keep_alive": 0},
             timeout_s=15.0,
         )
-    except Exception:
-        pass
+    except (OSError, RuntimeError, ValueError) as exc:
+        import sys as _sys
+        print(f"[vector_ensemble_router] model unload skipped: {type(exc).__name__}", file=_sys.stderr)
 
 
 def load_source_chunks_aware(source_path: str, max_chunks: int = 60, chunk_chars: int = 900) -> Tuple[List[str], str, int]:
@@ -164,7 +165,7 @@ def _extract_first_json(text: str) -> Optional[Dict[str, Any]]:
     try:
         obj = json.loads(raw)
         return obj if isinstance(obj, dict) else None
-    except Exception:
+    except json.JSONDecodeError:
         pass
     m = _JSON_BLOCK_RE.search(raw)
     if not m:

@@ -20,8 +20,8 @@ try:  # [API_USAGE_LEDGER] registro real de uso de API keys -> PG16 api_usage_le
         _l_sys.path.insert(0, _ledger_dir)
     import api_usage_ledger as _l_ledger
     _l_ledger.install()
-except Exception:
-    pass
+except Exception as _l_exc:
+    print(f"[polydim_einsof_mcp] api_usage_ledger disabled: {type(_l_exc).__name__}", file=_l_sys.stderr)
 import sys
 import os
 import json
@@ -117,8 +117,8 @@ def _resolve_cerebras_key() -> str:
         conn.close()
         if row and row[0]:
             return str(row[0]).strip()
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[polydim_einsof_mcp] vault lookup failed: {type(exc).__name__}", file=sys.stderr)
     return ""
 
 
@@ -464,10 +464,10 @@ def _save_carousel_matrix(matrix: dict) -> None:
         os.replace(tmp_path, _CAROUSEL_STATE_PATH)
         try:
             os.chmod(_CAROUSEL_STATE_PATH, 0o600)
-        except OSError:
-            pass
-    except Exception:
-        pass
+        except OSError as exc:
+            print(f"[polydim_einsof_mcp] carousel chmod failed: {exc}", file=sys.stderr)
+    except (OSError, TypeError, ValueError) as exc:
+        print(f"[polydim_einsof_mcp] carousel state save failed: {type(exc).__name__}", file=sys.stderr)
 
 
 def _resolve_pool_candidates(provider: str, student_alias: str = "", explicit_key: str = "") -> list[tuple[str, str, str]]:

@@ -76,7 +76,8 @@ _SLABS: Dict[str, Tuple[TalosIR, np.ndarray]] = {}
 # Bounded in-memory raw UTF-8 text backing for lossless Gate-1 sideband recall
 _SLAB_TEXTS: Dict[str, str] = {}
 # Bounded in-memory stateful Gemini Interactions cache sessions: session_id -> session
-_GEMINI_SESSIONS: Dict[str, GeminiInteractionsCacheSession] = {}
+_GEMINI_SESSIONS: Dict[Tuple[str, str, str], GeminiInteractionsCacheSession] = {}
+_GEMINI_LEDGERS: Dict[Tuple[str, str, str], Any] = {}
 
 
 def _deterministic_byte_carrier(raw_bytes: bytes, dim_d: int, rank_k: int) -> np.ndarray:
@@ -312,7 +313,14 @@ def tool_talos_persona_chat(args: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
     model = str(args.get("model", DEFAULT_PERSONA_MODEL)).strip() or DEFAULT_PERSONA_MODEL
-    ollama_url = str(args.get("ollama_url", DEFAULT_OLLAMA_URL)).rstrip("/")
+    from talos_tap._security import (
+        build_no_redirect_opener,
+        read_bounded_error,
+        read_bounded_http_json,
+        validate_ollama_url,
+    )
+
+    ollama_url = validate_ollama_url(str(args.get("ollama_url", DEFAULT_OLLAMA_URL)))
     temperature = float(args.get("temperature", 0.0))
     num_predict = int(args.get("num_predict", 160))
     timeout_s = float(args.get("timeout_s", 120.0))
@@ -360,10 +368,11 @@ def tool_talos_persona_chat(args: Dict[str, Any]) -> Dict[str, Any]:
     )
     t0 = time.perf_counter()
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
+        opener = build_no_redirect_opener()
+        with opener.open(req, timeout=timeout_s) as resp:
+            body = read_bounded_http_json(resp)
     except urllib.error.HTTPError as exc:
-        err_txt = exc.read().decode("utf-8", errors="replace")[:400]
+        err_txt = read_bounded_error(exc)
         return {
             "ok": False,
             "error": f"Ollama HTTP {exc.code}: {err_txt}",
@@ -394,6 +403,10 @@ def tool_talos_persona_chat(args: Dict[str, Any]) -> Dict[str, Any]:
 
 def tool_talos_gemini_cached_ask(args: Dict[str, Any]) -> Dict[str, Any]:
     """Stateful Gemini Interactions API call with >=4096-tok byte-identical implicit caching (95% discount on hits)."""
+    if "evidence_ledger" in args and args.get("evidence_ledger") is not None:
+        raise ValueError("Client-supplied evidence_ledger is forbidden; ledger is server-side only")
+    if "strict_isa" in args and args.get("strict_isa") is not True:
+        raise ValueError("Disabling strict_isa is forbidden; strict ISA verification is mandatory")
     prompt = args.get("prompt")
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
@@ -430,25 +443,27 @@ def tool_talos_gemini_cached_ask(args: Dict[str, Any]) -> Dict[str, Any]:
 
     # Optional prefix_mode='talos_isa_v1'|'talos_isa_v2' (default stays backwards-compatible)
     prefix_mode = str(args.get("prefix_mode", "default")).strip() or "default"
-    cache_key = session_id if prefix_mode == "default" else f"{session_id}::{prefix_mode}"
+    if prefix_mode not in ("default", "talos_isa_v1", "talos_isa_v2"):
+        raise ValueError(
+            f"Unsupported prefix_mode={prefix_mode!r}; expected 'default', 'talos_isa_v1', or 'talos_isa_v2'"
+        )
+    effective_model = str(model_override).strip() if model_override else model
+    cache_key = (session_id, prefix_mode, effective_model)
 
     session = _GEMINI_SESSIONS.get(cache_key)
     if session is None:
         if prefix_mode == "talos_isa_v1":
             from talos_tap.talos_isa_codec import PREFIX_PATH as _ISA_PREFIX_PATH
-            session = GeminiInteractionsCacheSession(model=model, prefix_path=_ISA_PREFIX_PATH)
+            session = GeminiInteractionsCacheSession(model=effective_model, prefix_path=_ISA_PREFIX_PATH)
         elif prefix_mode == "talos_isa_v2":
             from talos_tap.talos_isa_v2_gate import PREFIX_V2_PATH as _ISA_V2_PREFIX_PATH
-            session = GeminiInteractionsCacheSession(model=model, prefix_path=_ISA_V2_PREFIX_PATH)
-        elif prefix_mode == "default":
-            session = GeminiInteractionsCacheSession(model=model)
+            session = GeminiInteractionsCacheSession(model=effective_model, prefix_path=_ISA_V2_PREFIX_PATH)
         else:
-            raise ValueError(
-                f"Unsupported prefix_mode={prefix_mode!r}; expected 'default', 'talos_isa_v1', or 'talos_isa_v2'"
-            )
+            session = GeminiInteractionsCacheSession(model=effective_model)
         if len(_GEMINI_SESSIONS) >= 32:
             oldest = next(iter(_GEMINI_SESSIONS))
             _GEMINI_SESSIONS.pop(oldest, None)
+            _GEMINI_LEDGERS.pop(oldest, None)
         _GEMINI_SESSIONS[cache_key] = session
 
     reply, m = session.ask(
@@ -462,8 +477,10 @@ def tool_talos_gemini_cached_ask(args: Dict[str, Any]) -> Dict[str, Any]:
     if prefix_mode == "talos_isa_v2":
         from talos_tap.talos_isa_v2_gate import EvidenceLedger, verify_isa_output
 
-        raw_ledger = args.get("evidence_ledger")
-        ledger = EvidenceLedger.from_dict(raw_ledger if isinstance(raw_ledger, dict) else None)
+        ledger = _GEMINI_LEDGERS.get(cache_key)
+        if ledger is None:
+            ledger = EvidenceLedger()
+            _GEMINI_LEDGERS[cache_key] = ledger
         # Auto-anchor actual live Gemini usage metadata from this turn
         ledger.add_kv(
             "GEM",
@@ -482,8 +499,7 @@ def tool_talos_gemini_cached_ask(args: Dict[str, Any]) -> Dict[str, Any]:
                 s_ir.sideband.raw_sha256[:12],
                 "SB",
             )
-        strict_isa = bool(args.get("strict_isa", True))
-        gate_rep = verify_isa_output(reply, ledger, strict_mode=strict_isa)
+        gate_rep = verify_isa_output(reply, ledger, strict_mode=True)
         isa_gate_out = gate_rep.to_dict()
         # Fail-closed downstream: callers receive quarantined safe_reply when any line is blocked
         out_reply = gate_rep.safe_reply
@@ -608,8 +624,6 @@ TOOLS_SCHEMA = [
                 "raw_context": {"type": "string"},
                 "distill_local": {"type": "boolean", "default": False},
                 "prefix_mode": {"type": "string", "enum": ["default", "talos_isa_v1", "talos_isa_v2"], "default": "default"},
-                "strict_isa": {"type": "boolean", "default": True},
-                "evidence_ledger": {"type": "object"},
             },
             "required": ["prompt"],
         },
@@ -636,12 +650,19 @@ TOOLS_SCHEMA = [
 ]
 
 def tool_talos_einsof2_vector_roundtrip(args: Dict[str, Any]) -> Dict[str, Any]:
+    from talos_tap._security import validate_ollama_url, validate_source_path
+
+    safe_ollama_url = validate_ollama_url(str(args.get("ollama_url") or DEFAULT_OLLAMA_URL))
+    raw_source = args.get("source_path")
+    safe_source: str | None = None
+    if raw_source is not None and str(raw_source).strip():
+        safe_source = str(validate_source_path(str(raw_source)))
     return run_vector_roundtrip(
         query=str(args.get("query") or ""),
-        source_path=str(args["source_path"]) if args.get("source_path") else None,
+        source_path=safe_source,
         top_k=int(args.get("top_k", 3)),
         max_chunks=int(args.get("max_chunks", 60)),
-        ollama_url=str(args.get("ollama_url") or DEFAULT_OLLAMA_URL),
+        ollama_url=safe_ollama_url,
         gen_model=str(args.get("gen_model") or DEFAULT_EINSOF2_GEN_MODEL),
         embed_model=str(args.get("embed_model") or DEFAULT_EINSOF2_EMBED_MODEL),
         num_predict=int(args.get("num_predict", 160)),

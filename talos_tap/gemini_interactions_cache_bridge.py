@@ -215,15 +215,23 @@ def local_aladin_distill(
             },
         }
     ).encode("utf-8")
+    from talos_tap._security import (
+        build_no_redirect_opener,
+        read_bounded_http_json,
+        validate_ollama_url,
+    )
+
+    safe_base = validate_ollama_url(ollama_url)
     req = urllib.request.Request(
-        f"{ollama_url.rstrip('/')}/api/chat",
+        f"{safe_base}/api/chat",
         data=payload,
         headers={"Content-Type": "application/json"},
         method="POST",
     )
     t0 = time.perf_counter()
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-        d = json.loads(resp.read().decode("utf-8"))
+    opener = build_no_redirect_opener()
+    with opener.open(req, timeout=timeout_s) as resp:
+        d = read_bounded_http_json(resp)
     summary = ((d.get("message") or {}).get("content") or "").strip()
     done_reason = str(d.get("done_reason") or "")
     in_bytes = len(raw_text.encode("utf-8"))
@@ -291,11 +299,18 @@ class GeminiInteractionsCacheSession:
                 headers={"Content-Type": "application/json", "x-goog-api-key": self._api_key},
                 method="POST",
             )
+            from talos_tap._security import (
+                build_no_redirect_opener,
+                read_bounded_error,
+                read_bounded_http_json,
+            )
+
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
-                    return json.loads(resp.read().decode("utf-8"))
+                opener = build_no_redirect_opener()
+                with opener.open(req, timeout=self.timeout_s) as resp:
+                    return read_bounded_http_json(resp)
             except urllib.error.HTTPError as exc:
-                err_body = exc.read().decode("utf-8", errors="replace")[:350]
+                err_body = read_bounded_error(exc)[:350]
                 last_err = RuntimeError(f"HTTP {exc.code}: {err_body}")
                 if exc.code in (429, 500, 503) and attempt < retries:
                     time.sleep(2.0 * (attempt + 1))

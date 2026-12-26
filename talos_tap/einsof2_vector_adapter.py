@@ -113,14 +113,24 @@ def stiefel_polar_retract_order4(X: np.ndarray, max_iter: int = 24, tol: float =
 
 
 def _ollama_post(base_url: str, path: str, payload: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
+    from talos_tap._security import (
+        build_no_redirect_opener,
+        read_bounded_http_json,
+        validate_ollama_api_path,
+        validate_ollama_url,
+    )
+
+    safe_base = validate_ollama_url(base_url)
+    safe_path = validate_ollama_api_path(path)
     req = urllib.request.Request(
-        f"{base_url.rstrip('/')}{path}",
+        f"{safe_base}{safe_path}",
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-        return json.loads(resp.read().decode("utf-8", errors="replace"))
+    opener = build_no_redirect_opener()
+    with opener.open(req, timeout=timeout_s) as resp:
+        return read_bounded_http_json(resp)
 
 
 def _load_embed_cache() -> Dict[str, List[float]]:
@@ -191,12 +201,17 @@ def embed_texts(
     return mat, cache_hits, api_embedded, (time.perf_counter() - t0) * 1000.0
 
 
-def load_source_chunks(source_path: str, max_chunks: int = 80, chunk_chars: int = 700) -> Tuple[List[str], str, int]:
+def load_source_chunks(
+    source_path: str,
+    max_chunks: int = 80,
+    chunk_chars: int = 700,
+    *,
+    allowed_roots: Optional[List[Path]] = None,
+) -> Tuple[List[str], str, int]:
     """Load file losslessly as SHA-256-tracked chunks (JSONL line-aware or paragraph/fixed)."""
-    p = Path(source_path)
-    if not p.is_file():
-        raise FileNotFoundError(f"source_path not found: {source_path}")
-    raw_bytes = p.read_bytes()
+    from talos_tap._security import read_regular_file_bytes
+
+    p, raw_bytes = read_regular_file_bytes(source_path, allowed_roots=allowed_roots)
     src_sha = _sha256_bytes(raw_bytes)
     text = raw_bytes.decode("utf-8", errors="replace")
 
