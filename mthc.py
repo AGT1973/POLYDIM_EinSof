@@ -1811,8 +1811,8 @@ class PmtpMthcBridge:
                 buf = PmtpSeqlockBuffer(tagname=tag, dimension=dim, is_producer=True)
                 buf.write_tensor(np.zeros(dim, dtype=np.float64))
                 self._buffers[s] = buf
-            except Exception:
-                pass
+            except (OSError, ValueError, AttributeError, RuntimeError) as _exc:
+                _ = _exc  # best-effort runtime cleanup/stream config
             self._arrays[s] = np.zeros(dim, dtype=np.float64)
 
     def publish_seed_tensor(self, slab_id: int, tensor):
@@ -1838,15 +1838,15 @@ class PmtpMthcBridge:
         for buf in self._buffers.values():
             try:
                 buf.close()
-            except Exception:
-                pass
+            except (OSError, ValueError, AttributeError, RuntimeError) as _exc:
+                _ = _exc  # best-effort runtime cleanup/stream config
         self._buffers.clear()
         self._arrays.clear()
         if self._bus is not None:
             try:
                 self._bus.release_all()
-            except Exception:
-                pass
+            except (OSError, ValueError, AttributeError, RuntimeError) as _exc:
+                _ = _exc  # best-effort runtime cleanup/stream config
             self._bus = None
 
 
@@ -2907,8 +2907,8 @@ def main():
         if hasattr(_stream, "reconfigure"):
             try:
                 _stream.reconfigure(encoding="utf-8", errors="replace")
-            except Exception:
-                pass
+            except (OSError, ValueError, AttributeError, RuntimeError) as _exc:
+                _ = _exc  # best-effort runtime cleanup/stream config
     ap = argparse.ArgumentParser(
         prog='mthc',
         description='MATHESIS Native Vector Compiler v1.4 — .mth -> x86_64 Machine Code (V_k(R^D) + Hardware Gate)'

@@ -56,7 +56,7 @@
   },
   "files": {
     "ENTRY_CONTRACT.yaml": {
-      "sha256_lf": "8033e08371f8c8b33135ebe589a317421a555a7398629de4521376d1a81609d5",
+      "sha256_lf": "f0fdb7e3ac662cd9f0bbafccdf94f9ae12ccca432e544f45befe2e3ee2c18993",
       "bytes": 3051
     },
     "README.md": {
@@ -64,7 +64,7 @@
       "bytes": 8127
     },
     "audit_zero_trust_ast.py": {
-      "sha256_lf": "23e80e40e5319ff288b7c1051bd6ac3215a964402ea5d772deae62677c641db3",
+      "sha256_lf": "d2843f3f6fe4c045bab829439eaba31206133d1d4ac9c697fbc2a8187dedac2a",
       "bytes": 11195
     },
     "docs/POLYDIM_EINSOFOS_ENTERPRISE_WHITEBOOK_V1550.md": {
@@ -84,8 +84,8 @@
       "bytes": 3717
     },
     "einsof_mvm_lab/everyday_mvms.py": {
-      "sha256_lf": "62149372659670a6c5d0710a4a5ae7595e03070642e563043cdb8acddeed58e2",
-      "bytes": 53694
+      "sha256_lf": "e3430193fc3060651bb263863945293fd7ca15d7d938cbd18bcdbd2f871f9c31",
+      "bytes": 54026
     },
     "einsof_mvm_lab/mathesis_duck_vm.py": {
       "sha256_lf": "7b3a7b76daf19c1c3771a69b48858e46b90152fff672cbda577952f506c0a001",
@@ -108,16 +108,16 @@
       "bytes": 63794
     },
     "mcp_servers/polydim_einsof_mcp.py": {
-      "sha256_lf": "3114d1032ccf0e9ef46aea320c36080f802a8c7ef453661b2f34a82bed890515",
-      "bytes": 48912
+      "sha256_lf": "8e4da3469c7c940043274b8856338515db78dab8a9d82118cbdb4369a6b8a033",
+      "bytes": 49822
     },
     "mthc.py": {
-      "sha256_lf": "2c624b7257e294a9ba8a12f6cda171a946f66a8759ee6f2b89b33ca8f1aa0e3a",
-      "bytes": 152290
+      "sha256_lf": "e5613f2103bb6a0860db4caa52f20a1e12be1391663eef4347873c068d273629",
+      "bytes": 152686
     },
     "ollama_models/Modelfile.deepseek-r1-pmtp": {
-      "sha256_lf": "954a523ba158f1f6dafaa3ce87ae49c551da71a3faa7560e9450ed367c93395b",
-      "bytes": 1505
+      "sha256_lf": "b4b0619393c5f10b1a769261ef1a28f2d93c38b561bdb28b278f12dfa25a3230",
+      "bytes": 1507
     },
     "ollama_models/Modelfile.gemma2-9b-pmtp": {
       "sha256_lf": "915349d6ac8aab817e5c94221e323db41158c3a1579db5f800c66415045b553d",
@@ -132,8 +132,8 @@
       "bytes": 1502
     },
     "ollama_models/Modelfile.qwen2.5-coder-pmtp": {
-      "sha256_lf": "b85ae08d00cf976fea824944bffde496fc60454b06162f15080c5f0a2e64744a",
-      "bytes": 1501
+      "sha256_lf": "76826d0e4a92766b1a743dc644dfc782a8a96d9a75edd1660c750be5f4d6ad69",
+      "bytes": 1533
     },
     "pmtp/__init__.py": {
       "sha256_lf": "ab6daf7ea81ba1f4171045235a99270a4f30369103783954f056df7c7a458c74",
@@ -224,8 +224,8 @@
       "bytes": 23584
     },
     "pmtp/pmtp_shm_bus.py": {
-      "sha256_lf": "b9617f1ecdaecbd7717d009b664db258c48955bb71a4e9e3f333c47f9382fb8a",
-      "bytes": 84778
+      "sha256_lf": "e1b80b8db18f869aa94671fd17a710146bb9f99383cb6536f1041379c1d00479",
+      "bytes": 86502
     },
     "pmtp/pmtp_sota_20261222.py": {
       "sha256_lf": "77789f8baddef1d782f3976e3b57783fc56adb9ded5aee90bb4d83e40341d3f2",
@@ -312,8 +312,8 @@
       "bytes": 10488
     },
     "qlora_2027_core/FORENSIC_TRUTH_MATRIX.json": {
-      "sha256_lf": "943a886eb369c51f55185b91b961fe3b26c7c5a7f565d58f552ac7915e6a2c0d",
-      "bytes": 4893
+      "sha256_lf": "41c54115a34f6f72352b5fae8cd923e4a7729768f4fcfa62dcfae4a0dee54d35",
+      "bytes": 4858
     },
     "qlora_2027_core/README.md": {
       "sha256_lf": "c0e123de58c21dd8d613feaf44beb00c773a726145493118b66335996b787dba",
@@ -400,16 +400,16 @@
       "bytes": 1107
     },
     "qlora_2027_core/qlora_fleet_manifest.json": {
-      "sha256_lf": "e3e18ca9ba8723e5618109ae83f41faf783803600b74d842f5ae142b487f5e53",
-      "bytes": 11300
+      "sha256_lf": "d7ba7bd7f7a6d851b8d52afa15f2b4fbb9d1425c606de8cd2e52808eca032387",
+      "bytes": 11301
     },
     "qlora_2027_core/training/__init__.py": {
       "sha256_lf": "8bdc3bf64f57b9ab3024c9ce518d87cc91772985cd8fc9d3324c5a4989406b2d",
       "bytes": 322
     },
     "qlora_2027_core/training/einsof_qlora_2027_trainer.py": {
-      "sha256_lf": "8bf175dedea8102bc59e01d6e979d720b14c3e4c458df195cf8342d2dfb8e589",
-      "bytes": 12867
+      "sha256_lf": "d8c8a4dd98dca745b15cdfe41bd4be71d3ba67219de9a3e095167b70e370a320",
+      "bytes": 13205
     },
     "qlora_2027_core/triad_evaluation_results.json": {
       "sha256_lf": "82f2341b232383febb44ae06269efb9c90beef3a0dbcb6e6e3bb0566ad285ef5",

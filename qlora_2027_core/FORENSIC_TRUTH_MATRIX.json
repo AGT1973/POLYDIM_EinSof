@@ -21,7 +21,7 @@
       "base_model": "moonshotai/Moonlight-16B-A3B-Instruct",
       "size_mb": 7.61,
       "lora_tensors": 108,
-      "local_path": "E:\\POLYDIM_EINSOF\\harvest_kimi_complete\\einsof2_kimi_stiefel_adapter",
+      "local_path": "<LOCAL_CACHE>/harvest_kimi_complete/einsof2_kimi_stiefel_adapter",
       "can_load_with_peft": true
     },
     {
@@ -30,7 +30,7 @@
       "base_model": "THUDM/glm-4-9b-chat",
       "size_mb": 80.83,
       "lora_tensors": 320,
-      "local_path": "E:\\POLYDIM_EINSOF\\harvest_glm4_complete\\einsof2_glm4_stiefel_adapter",
+      "local_path": "<LOCAL_CACHE>/harvest_glm4_complete/einsof2_glm4_stiefel_adapter",
       "gguf_repo": "Polydim-Einsof/einsof2-glm4-9b-stiefel-gguf",
       "can_load_with_peft": true
     },
@@ -40,7 +40,7 @@
       "base_model": "deepseek-ai/DeepSeek-Coder-V2-Lite-Instruct",
       "size_mb": 10.2,
       "lora_tensors": 162,
-      "local_path": "E:\\POLYDIM_EINSOF\\harvest_deepseek_complete\\einsof2_deepseek_v4_stiefel_adapter",
+      "local_path": "<LOCAL_CACHE>/harvest_deepseek_complete/einsof2_deepseek_v4_stiefel_adapter",
       "can_load_with_peft": true
     },
     {
@@ -49,7 +49,7 @@
       "base_model": "deepseek-ai/DeepSeek-Prover-V2-7B",
       "size_mb": 71.54,
       "lora_tensors": 420,
-      "local_path": "E:\\POLYDIM_EINSOF\\kaggle_output_deepseek_prover\\einsof2-deepseek-prover-v2-stiefel_adapter",
+      "local_path": "<LOCAL_CACHE>/kaggle_output_deepseek_prover/einsof2-deepseek-prover-v2-stiefel_adapter",
       "gguf_repo": "Polydim-Einsof/einsof2-deepseek-prover-v2-stiefel-gguf",
       "can_load_with_peft": true
     },
@@ -59,7 +59,7 @@
       "base_model": "google/gemma-4-31B-it",
       "size_mb": 233.63,
       "lora_tensors": 820,
-      "local_path": "E:\\POLYDIM_EINSOF\\downloaded_gemma4_adapter\\einsof2-gemma4-31b-stiefel_adapter",
+      "local_path": "<LOCAL_CACHE>/downloaded_gemma4_adapter/einsof2-gemma4-31b-stiefel_adapter",
       "can_load_with_peft": true
     },
     {

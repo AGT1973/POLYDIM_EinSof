@@ -16,13 +16,13 @@ release_verification:
   safe_extractor_module: "pmtp/safe_zip.py"
 
 canonical_lf_sha256:
-  mthc.py: "2c624b7257e294a9ba8a12f6cda171a946f66a8759ee6f2b89b33ca8f1aa0e3a"
+  mthc.py: "e5613f2103bb6a0860db4caa52f20a1e12be1391663eef4347873c068d273629"
   setup_mathesis.py: "3c8c793c1bb6aed3a79a323c77d5d10d77d8339b741757a01c480b019d96d531"
   tests/test_mthc_hardening_kit.py: "fece4ed7c06718e05a657c048e64fcf45294bd656e776ba649dafc041f1787f7"
   primer_ejecutable.mth: "e9ab5569f8c54cdb6a193678bbe64d43e7be77fc2a0860183a6c60201ed8986d"
   hello_polydim.py: "3d356ac24abf40ac0c3d814be7f29eb8ae6827dd62c1c3479e498d054c876229"
-  audit_zero_trust_ast.py: "23e80e40e5319ff288b7c1051bd6ac3215a964402ea5d772deae62677c641db3"
-  einsof_mvm_lab/everyday_mvms.py: "62149372659670a6c5d0710a4a5ae7595e03070642e563043cdb8acddeed58e2"
+  audit_zero_trust_ast.py: "d2843f3f6fe4c045bab829439eaba31206133d1d4ac9c697fbc2a8187dedac2a"
+  einsof_mvm_lab/everyday_mvms.py: "e3430193fc3060651bb263863945293fd7ca15d7d938cbd18bcdbd2f871f9c31"
   setup_einsof.py: "b8f06afcdc2524464acfe8cde6a970bf88db38a9a6370112524cc3692039ad57"
   pmtp/safe_zip.py: "dfd1f69f6c2e946186e9bd6087fa9cdd540d211e457a0de1d8b915324efbbda9"
 

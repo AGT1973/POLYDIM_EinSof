@@ -63,7 +63,12 @@ def resolve_hf_token() -> str:
     try:
         import psycopg2
         conn = psycopg2.connect(
-            dbname="polydim_active_db", user="postgres", host="localhost", port=5432, connect_timeout=3
+            dbname=os.environ.get("PGDATABASE", "polydim_active_db"),
+            user=os.environ.get("PGUSER", "postgres"),
+            host=os.environ.get("PGHOST", "localhost"),
+            port=int(os.environ.get("PGPORT", "5432")),
+            sslmode=os.environ.get("PGSSLMODE", "prefer"),
+            connect_timeout=3,
         )
         cur = conn.cursor()
         cur.execute("SELECT value FROM active_vault WHERE key_name = 'HuggingFace_Polydim_Einsof' LIMIT 1;")
@@ -72,8 +77,9 @@ def resolve_hf_token() -> str:
         conn.close()
         if row and row[0]:
             return str(row[0]).strip()
-    except Exception:
-        pass
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning("Optional PG16 HF token lookup unavailable: %s", exc)
     return ""
 
 

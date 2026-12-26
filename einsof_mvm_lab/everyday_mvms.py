@@ -512,8 +512,8 @@ class EverydayMvmSwarm:
                     try:
                         existing["shm"].close()
                         existing["shm"].unlink()
-                    except Exception:
-                        pass
+                    except (OSError, FileNotFoundError, RuntimeError) as _cleanup_exc:
+                        _ = _cleanup_exc  # non-fatal teardown
                 self.bus.slabs.pop(slab_id, None)
                 self.bus.allocate_tensor_slab(slab_id=slab_id, num_elements=flat.size, dtype=np.float64)
 
@@ -581,22 +581,22 @@ class EverydayMvmSwarm:
     def close(self) -> None:
         try:
             self.bus.stop_watchdog()
-        except Exception:
-            pass
+        except (OSError, FileNotFoundError, RuntimeError) as _cleanup_exc:
+            _ = _cleanup_exc  # non-fatal teardown
         for sid in list(self.bus.slabs.keys()):
             try:
                 shm = self.bus.slabs[sid]["shm"]
                 shm.close()
                 shm.unlink()
-            except Exception:
-                pass
+            except (OSError, FileNotFoundError, RuntimeError) as _cleanup_exc:
+                _ = _cleanup_exc  # non-fatal teardown
         self.bus.slabs.clear()
         try:
             import shutil as _shutil
             if getattr(self, "_work_dir", None) and self._work_dir.exists():
                 _shutil.rmtree(self._work_dir, ignore_errors=True)
-        except Exception:
-            pass
+        except (OSError, FileNotFoundError, RuntimeError) as _cleanup_exc:
+            _ = _cleanup_exc  # non-fatal teardown
 
 
 _EXCLUSION_CLAUSE_RE = re.compile(

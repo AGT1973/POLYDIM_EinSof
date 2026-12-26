@@ -124,19 +124,19 @@ class _MemfdShmAdapter:
             if getattr(self, "buf", None) is not None:
                 self.buf.release()
                 self.buf = None
-        except Exception:
-            pass
+        except (OSError, BufferError, KeyError, ValueError, RuntimeError) as _cleanup_exc:
+            logger.debug("PMTP release/teardown ignored: %s", _cleanup_exc)
         try:
             if getattr(self, "_mmap", None) is not None:
                 self._mmap.close()
                 self._mmap = None
-        except Exception:
-            pass
+        except (OSError, BufferError, KeyError, ValueError, RuntimeError) as _cleanup_exc:
+            logger.debug("PMTP release/teardown ignored: %s", _cleanup_exc)
         if getattr(self, "fd", -1) >= 0:
             try:
                 os.close(self.fd)
-            except Exception:
-                pass
+            except (OSError, FileNotFoundError, KeyError, ValueError) as _cleanup_exc:
+                logger.debug("PMTP cleanup ignored: %s", _cleanup_exc)
             self.fd = -1
 
     def unlink(self) -> None:
@@ -307,8 +307,8 @@ class PmtpLeasedArray(np.ndarray):
                         if b is not None:
                             try:
                                 b.release_reader_lease(slab_id, slot)
-                            except Exception:
-                                pass
+                            except (OSError, BufferError, KeyError, ValueError, RuntimeError) as _cleanup_exc:
+                                logger.debug("PMTP release/teardown ignored: %s", _cleanup_exc)
 
                 buf = shm.buf
                 if buf is None:
@@ -673,8 +673,8 @@ class PmtpShmBus:
                         logger.warning("PMTP reap close failed for slab_id=%s: %s", hex(sid), c_exc)
                     try:
                         shm.unlink()
-                    except Exception:
-                        pass
+                    except (OSError, FileNotFoundError, KeyError, ValueError) as _cleanup_exc:
+                        logger.debug("PMTP cleanup ignored: %s", _cleanup_exc)
                 self._close_lock_fd(cur_info, unlink_lock=True)
 
     def stop_watchdog(self) -> None:
@@ -1209,8 +1209,8 @@ class PmtpShmBus:
         if bus is not None:
             try:
                 bus.release_reader_lease(slab_id, slot)
-            except Exception:
-                pass
+            except (OSError, BufferError, KeyError, ValueError, RuntimeError) as _cleanup_exc:
+                logger.debug("PMTP release/teardown ignored: %s", _cleanup_exc)
 
     def get_zero_copy_dlpack_tensor(self, slab_id: int, verify_mac: bool = True):
         """Soporte nativo DLPack Zero-Copy read-only bajo Lease Atómico y verificación SipHash-2-4."""
@@ -1274,8 +1274,8 @@ class PmtpShmBus:
                     shm = info["shm"]
                     try:
                         self._safe_close_shm(shm)
-                    except Exception:
-                        pass
+                    except (OSError, FileNotFoundError, KeyError, ValueError) as _cleanup_exc:
+                        logger.debug("PMTP cleanup ignored: %s", _cleanup_exc)
                     self._close_lock_fd(info, unlink_lock=False)
                     self.slabs.pop(sid, None)
                     continue
@@ -1310,8 +1310,8 @@ class PmtpShmBus:
                         hdr = self.read_header(sid)
                         destroy_sr = hdr.state_and_readers | (1 << 63)
                         shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
-                    except Exception:
-                        pass
+                    except (OSError, BufferError, KeyError, ValueError, RuntimeError) as _cleanup_exc:
+                        logger.debug("PMTP release/teardown ignored: %s", _cleanup_exc)
 
                     if has_active:
                         logger.warning(
@@ -1322,17 +1322,17 @@ class PmtpShmBus:
                     else:
                         try:
                             self._zeroize_shm(shm)
-                        except Exception:
-                            pass
+                        except (OSError, BufferError, KeyError, ValueError, RuntimeError) as _cleanup_exc:
+                            logger.debug("PMTP release/teardown ignored: %s", _cleanup_exc)
                     try:
                         self._safe_close_shm(shm)
-                    except Exception:
-                        pass
+                    except (OSError, FileNotFoundError, KeyError, ValueError) as _cleanup_exc:
+                        logger.debug("PMTP cleanup ignored: %s", _cleanup_exc)
                     if not has_active:
                         try:
                             shm.unlink()
-                        except Exception:
-                            pass
+                        except (OSError, FileNotFoundError, KeyError, ValueError) as _cleanup_exc:
+                            logger.debug("PMTP cleanup ignored: %s", _cleanup_exc)
                     self._close_lock_fd(cur_info, unlink_lock=(not has_active))
                     self.slabs.pop(sid, None)
 
@@ -1409,8 +1409,8 @@ class PmtpShmBus:
                             try:
                                 destroy_sr = cur_hdr.state_and_readers | (1 << 63)
                                 cur_info["shm"].buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", destroy_sr)
-                            except Exception:
-                                pass
+                            except (OSError, BufferError, KeyError, ValueError, RuntimeError) as _cleanup_exc:
+                                logger.debug("PMTP release/teardown ignored: %s", _cleanup_exc)
                 old_info = self.slabs.pop(sid)
                 old_shm = old_info["shm"]
                 if not old_info.get("is_attached", False):
@@ -1419,8 +1419,8 @@ class PmtpShmBus:
                     self._safe_close_shm(old_shm)
                     if not old_info.get("is_attached", False):
                         old_shm.unlink()
-                except Exception:
-                    pass
+                except (OSError, FileNotFoundError, KeyError, ValueError) as _cleanup_exc:
+                    logger.debug("PMTP cleanup ignored: %s", _cleanup_exc)
                 self._close_lock_fd(old_info, unlink_lock=(not old_info.get("is_attached", False)))
             self.allocate_tensor_slab(sid, arr.size, dtype=np.float64, scale=1.0)
             ok = self.publish_snapshot_atomic(sid, arr)
@@ -1451,8 +1451,8 @@ class PmtpShmBus:
                     from multiprocessing import resource_tracker
                     rname = getattr(shm, "_name", f"/{shm_name.lstrip('/')}")
                     resource_tracker.unregister(rname, "shared_memory")
-                except Exception:
-                    pass
+                except (OSError, FileNotFoundError, KeyError, ValueError) as _cleanup_exc:
+                    logger.debug("PMTP cleanup ignored: %s", _cleanup_exc)
             return shm
 
     def attach_slab(
@@ -1659,8 +1659,8 @@ class PmtpShmBus:
                         logger.warning("PMTP reap close failed for slab_id=%s: %s", hex(sid), c_exc)
                     try:
                         shm.unlink()
-                    except Exception:
-                        pass
+                    except (OSError, FileNotFoundError, KeyError, ValueError) as _cleanup_exc:
+                        logger.debug("PMTP cleanup ignored: %s", _cleanup_exc)
                 self._close_lock_fd(cur_info, unlink_lock=True)
                 reaped += 1
         return reaped

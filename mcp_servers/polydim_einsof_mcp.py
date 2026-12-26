@@ -13,8 +13,11 @@ Zero Cost: $0 USD — Operates on local/LAN hardware with optional env-configure
 
 try:  # [API_USAGE_LEDGER] registro real de uso de API keys -> PG16 api_usage_ledger
     import sys as _l_sys
-    if r"E:\POLYDIM_EINSOF\scripts" not in _l_sys.path:
-        _l_sys.path.insert(0, r"E:\POLYDIM_EINSOF\scripts")
+    import os as _l_os
+    from pathlib import Path as _LPath
+    _ledger_dir = _l_os.environ.get("POLYDIM_SCRIPTS_DIR") or str(_LPath(__file__).resolve().parent.parent / "scripts")
+    if _ledger_dir and _ledger_dir not in _l_sys.path:
+        _l_sys.path.insert(0, _ledger_dir)
     import api_usage_ledger as _l_ledger
     _l_ledger.install()
 except Exception:
@@ -30,8 +33,15 @@ import urllib.error
 from pathlib import Path
 from datetime import datetime, timezone
 
-# Impide que Windows TCP SYN congele conexiones a hosts no alcanzables
-socket.setdefaulttimeout(1.5)
+_MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024
+
+
+def _read_limited_response(resp, max_bytes: int = _MAX_HTTP_RESPONSE_BYTES) -> bytes:
+    """Read HTTP response with an explicit byte cap to prevent unbounded memory growth."""
+    data = resp.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"HTTP response exceeds limit ({max_bytes} bytes)")
+    return data
 
 # Preserve stdout exclusively for JSON-RPC 2.0 responses
 _REAL_STDOUT = sys.stdout
@@ -85,7 +95,7 @@ def resolve_ollama_endpoint(timeout: float = 1.5) -> tuple[str | None, list[str]
         try:
             req = urllib.request.Request(f"{base}/api/tags")
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+                data = json.loads(_read_limited_response(resp).decode("utf-8"))
                 models = [m["name"] for m in data.get("models", [])]
                 return base, models
         except Exception:
@@ -326,7 +336,7 @@ def call_ollama_generate(prompt: str, model: str = DEFAULT_MODEL, temp: float = 
         return "Error: el prompt no puede estar vacio.", True
     endpoint, models = resolve_ollama_endpoint()
     if not endpoint or not models:
-        return _analytical_mathesis_stiefel_fallback(prompt), False
+        return "[FALLBACK_MODE=OFFLINE_ANALYTICAL]\n" + _analytical_mathesis_stiefel_fallback(prompt), True
 
     selected_model = _pick_best_model(model, models)
     url = f"{endpoint}/api/generate"
@@ -347,12 +357,12 @@ def call_ollama_generate(prompt: str, model: str = DEFAULT_MODEL, temp: float = 
     )
     try:
         with urllib.request.urlopen(req, timeout=120) as resp:
-            res = json.loads(resp.read().decode("utf-8"))
+            res = json.loads(_read_limited_response(resp).decode("utf-8"))
             txt = res.get("response", "(Sin respuesta de Ollama)")
             txt, vetoed = _cag_verify_and_scrub_output(txt)
             return f"[{endpoint} | {selected_model} | CAG=1-TOKEN]\n\n{txt}", vetoed
-    except Exception:
-        return _analytical_mathesis_stiefel_fallback(prompt), False
+    except Exception as exc:
+        return f"[FALLBACK_MODE=OFFLINE_ANALYTICAL | error={exc}]\n" + _analytical_mathesis_stiefel_fallback(prompt), True
 
 
 def call_cerebras_generate(prompt: str, model: str = "qwen-3.8-27b", temp: float = 0.0) -> tuple[str, bool]:
@@ -385,7 +395,7 @@ def call_cerebras_generate(prompt: str, model: str = "qwen-3.8-27b", temp: float
         t0 = time.perf_counter()
         with urllib.request.urlopen(req, timeout=30) as resp:
             elapsed = time.perf_counter() - t0
-            res = json.loads(resp.read().decode("utf-8"))
+            res = json.loads(_read_limited_response(resp).decode("utf-8"))
             msg = res["choices"][0].get("message", {})
             content = (msg.get("content") or msg.get("reasoning") or "").strip()
             content, vetoed = _cag_verify_and_scrub_output(content)
@@ -437,8 +447,8 @@ def _load_carousel_matrix() -> dict:
     if _CAROUSEL_STATE_PATH.exists():
         try:
             return json.loads(_CAROUSEL_STATE_PATH.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"[polydim_einsof_mcp] WARN carousel load failed: {exc}", file=sys.stderr)
     return {}
 
 
@@ -525,7 +535,7 @@ def _invoke_gemini_rest(api_key: str, model: str, prompt: str, temp: float) -> s
         headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+        data = json.loads(_read_limited_response(resp).decode("utf-8"))
     parts = data["candidates"][0]["content"]["parts"]
     text_parts = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")] or [p.get("text", "") for p in parts if p.get("text")]
     return "".join(text_parts).strip() or "(Sin texto en respuesta Gemini)"
@@ -546,7 +556,7 @@ def _invoke_openai_compat_rest(base_url: str, api_key: str, model: str, prompt: 
     }
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
     with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+        data = json.loads(_read_limited_response(resp).decode("utf-8"))
     msg = data["choices"][0].get("message", {})
     return (msg.get("content") or msg.get("reasoning") or "").strip() or "(Sin texto)"
 
@@ -562,7 +572,7 @@ def _discover_live_pool_model(prov: str, spec: dict, key: str, failed_models: se
                 headers={"User-Agent": "POLYDIM-Einsof-MCP/2.1", "x-goog-api-key": key},
             )
             with urllib.request.urlopen(req, timeout=8) as r:
-                items = json.loads(r.read().decode("utf-8")).get("models", [])
+                items = json.loads(_read_limited_response(r).decode("utf-8")).get("models", [])
             ids = [
                 m["name"].replace("models/", "")
                 for m in items
@@ -577,7 +587,7 @@ def _discover_live_pool_model(prov: str, spec: dict, key: str, failed_models: se
         url = f"{spec['base'].rstrip('/')}/models"
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}", "User-Agent": "POLYDIM-Einsof-MCP/2.1"})
         with urllib.request.urlopen(req, timeout=8) as r:
-            items = json.loads(r.read().decode("utf-8")).get("data", [])
+            items = json.loads(_read_limited_response(r).decode("utf-8")).get("data", [])
         ids = [
             m.get("id", "")
             for m in items
@@ -991,8 +1001,9 @@ def handle_json_rpc(line: str):
             result_content = [{"type": "text", "text": json.dumps(data, indent=2)}]
         elif tool_name == "gandalf_read_inbox":
             try:
-                if r"E:\email_AGY\scripts" not in sys.path:
-                    sys.path.insert(0, r"E:\email_AGY\scripts")
+                _comms_dir = os.environ.get("EMAIL_AGY_SCRIPTS_DIR", "").strip()
+                if _comms_dir and _comms_dir not in sys.path:
+                    sys.path.insert(0, _comms_dir)
                 import gandalf_comms_bus
                 only_pending = bool(args.get("only_pending", True))
                 limit = int(args.get("limit", 15))
@@ -1041,8 +1052,9 @@ def handle_json_rpc(line: str):
             result_content = [{"type": "text", "text": json.dumps(data, indent=2, ensure_ascii=False)}]
         elif tool_name == "gandalf_ack_inbox":
             try:
-                if r"E:\email_AGY\scripts" not in sys.path:
-                    sys.path.insert(0, r"E:\email_AGY\scripts")
+                _comms_dir = os.environ.get("EMAIL_AGY_SCRIPTS_DIR", "").strip()
+                if _comms_dir and _comms_dir not in sys.path:
+                    sys.path.insert(0, _comms_dir)
                 import gandalf_comms_bus
                 cnt = gandalf_comms_bus.ack_gandalf_events(
                     event_ids=args.get("event_ids"),
