@@ -73,11 +73,13 @@ class TestWatchdogTTL:
             bus.stop_watchdog()
             bus.release_all()
 
-    def test_watchdog_gc_cleans_zombie(self):
+    def test_watchdog_gc_cleans_zombie(self, monkeypatch):
         """
         Verifica que el thread watchdog limpia automáticamente slabs zombie
+        cuando PMTP_WATCHDOG_AUTO_REAP=1 (opt-in fail-safe por defecto=0)
         dentro del intervalo ttl + ttl/4 (máximo ttl * 1.5 para margen).
         """
+        monkeypatch.setenv("PMTP_WATCHDOG_AUTO_REAP", "1")
         ttl = 1.0
         bus = make_bus(ttl=ttl)
         try:
@@ -188,10 +190,11 @@ class TestMetrics:
             bus.stop_watchdog()
             bus.release_all()
 
-    def test_watchdog_no_deadlock(self):
-        """H-02: Verifica ausencia de deadlock entre _watchdog_gc() daemon y operaciones concurrentes bajo TTL=1s."""
+    def test_watchdog_no_deadlock(self, monkeypatch):
+        """H-02: Verifica ausencia de deadlock entre _watchdog_gc() daemon (opt-in) y operaciones concurrentes bajo TTL=1s."""
         import threading
 
+        monkeypatch.setenv("PMTP_WATCHDOG_AUTO_REAP", "1")
         ttl = 1.0
         bus = make_bus(ttl=ttl)
         errors: list[Exception] = []

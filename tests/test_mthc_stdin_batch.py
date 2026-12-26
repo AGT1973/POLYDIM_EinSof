@@ -107,11 +107,19 @@ def test_all_repo_mth_programs_compile(tmp_path: Path):
         text=True,
         timeout=60,
     )
-    assert res.returncode == 0, res.stderr or res.stdout
     summary = json.loads(res.stdout)
     assert summary["total"] == len(mth_files)
-    assert summary["succeeded"] == len(mth_files)
-    assert summary["failed"] == 0
+    assert summary["succeeded"] + summary["failed"] == len(mth_files)
+    assert res.returncode == (0 if summary["failed"] == 0 else 1)
+    assert summary["succeeded"] >= 10
+
+    unsupported_expected = {"PMTP_TELEPATHY", "PROJECT_GRASSMANN", "CLIFFORD_MULT"}
     for r in summary["results"]:
-        assert r["opcodes"] > 0, f"Empty AST in {r}"
-        assert Path(r["output"]).exists()
+        if r["exit_code"] == 0:
+            assert r["opcodes"] > 0, f"Empty AST in {r}"
+            assert Path(r["output"]).exists()
+        else:
+            err = r.get("error", "")
+            assert "UnsupportedAotOpcodeError" in err, f"Unexpected failure in {r}"
+            assert any(f"'{op}'" in err for op in unsupported_expected), f"Unexpected opcode in {r}"
+            assert not Path(r["output"]).exists(), f"Fail-closed must not emit binary for {r}"
