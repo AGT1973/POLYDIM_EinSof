@@ -507,9 +507,10 @@ def tool_transpile_mathesis_polyglot(args: dict) -> dict:
     if transpiler_path is None:
         return {"status": "ERROR", "exit_code": 1, "error": "mathesis_universal_transpiler.py no encontrado."}
 
+    import hmac as _hmac
     _PINNED_TRANSPILER_SHA256_LF = "3ef009fb4bee9094a02b5621984c7e0051c93e052479a2b9791a4d22f9994cd6"
     actual_sha = hashlib.sha256(transpiler_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-    if actual_sha != _PINNED_TRANSPILER_SHA256_LF:
+    if not _hmac.compare_digest(actual_sha, _PINNED_TRANSPILER_SHA256_LF):
         return {
             "status": "ERROR",
             "exit_code": 1,

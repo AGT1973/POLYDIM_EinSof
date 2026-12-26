@@ -422,8 +422,65 @@ class PmtpShmBus:
         self._watchdog_thread.start()
 
     @staticmethod
-    def _open_lock_fd(shm_name: str) -> Tuple[int, str]:
-        """Abre/crea el archivo lock dedicado (1 byte) para exclusión mutua cross-process."""
+    def _is_pid_alive(pid: int) -> bool:
+        """Cross-platform fail-closed PID liveness probe (H-04)."""
+        if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+            return False
+        if os.name == "nt":
+            try:
+                import ctypes
+                kernel32 = ctypes.windll.kernel32
+                PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                STILL_ACTIVE = 259
+                h = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+                if not h:
+                    # Access denied (err 5) means process exists under another token -> fail-closed alive
+                    return ctypes.GetLastError() == 5
+                try:
+                    code = ctypes.c_ulong(0)
+                    if not kernel32.GetExitCodeProcess(h, ctypes.byref(code)):
+                        return True
+                    return code.value == STILL_ACTIVE
+                finally:
+                    kernel32.CloseHandle(h)
+            except Exception:
+                return True
+        try:
+            os.kill(int(pid), 0)
+            return True
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        except OSError:
+            return True
+
+    @staticmethod
+    def _read_lock_owner_pid(lock_path: str) -> Optional[int]:
+        """Reads optional ASCII PID recorded at byte offset >= 1 in a PMTP lock file (byte 0 is lock sentinel)."""
+        try:
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            fd = os.open(lock_path, flags)
+            try:
+                raw = os.read(fd, 64)
+            finally:
+                os.close(fd)
+            if len(raw) <= 1:
+                return None
+            txt = raw[1:].decode("ascii", errors="ignore").strip()
+            if not txt:
+                return None
+            pid_str = txt.splitlines()[0].strip()
+            if pid_str.isdigit():
+                val = int(pid_str)
+                return val if val > 0 else None
+            return None
+        except OSError:
+            return None
+
+    @staticmethod
+    def _open_lock_fd(shm_name: str, write_owner_pid: bool = False) -> Tuple[int, str]:
+        """Abre/crea el archivo lock dedicado (byte 0 lock + PID creador opcional en offset 1) para exclusión mutua."""
         uid_tag = f"_{os.getuid()}" if hasattr(os, "getuid") else ""
         lock_dir = os.path.join(tempfile.gettempdir(), f"pmtp_shm_locks{uid_tag}")
         os.makedirs(lock_dir, mode=0o700, exist_ok=True)
@@ -449,6 +506,14 @@ class PmtpShmBus:
         try:
             if os.fstat(fd).st_size == 0:
                 os.write(fd, b"\x00")
+            if write_owner_pid:
+                pid_payload = f"{os.getpid()}\n".encode("ascii")
+                os.ftruncate(fd, 1)
+                if hasattr(os, "pwrite"):
+                    os.pwrite(fd, pid_payload, 1)
+                else:
+                    os.lseek(fd, 1, os.SEEK_SET)
+                    os.write(fd, pid_payload)
         except OSError:
             pass
         return fd, lock_path
@@ -600,12 +665,12 @@ class PmtpShmBus:
                 if shm is not None:
                     try:
                         self._zeroize_shm(shm)
-                    except Exception:
-                        pass
+                    except Exception as z_exc:
+                        logger.warning("PMTP reap zeroize failed for slab_id=%s: %s", hex(sid), z_exc)
                     try:
                         self._safe_close_shm(shm)
-                    except Exception:
-                        pass
+                    except Exception as c_exc:
+                        logger.warning("PMTP reap close failed for slab_id=%s: %s", hex(sid), c_exc)
                     try:
                         shm.unlink()
                     except Exception:
@@ -816,7 +881,7 @@ class PmtpShmBus:
 
         now_mono = time.monotonic()
         now_ns = time.time_ns()
-        lock_fd, lock_path = self._open_lock_fd(name)
+        lock_fd, lock_path = self._open_lock_fd(name, write_owner_pid=True)
         self.slabs[slab_id] = {
             "shm": shm,
             "num_elements": num_elements,
@@ -1586,12 +1651,12 @@ class PmtpShmBus:
                 if shm is not None:
                     try:
                         self._zeroize_shm(shm)
-                    except Exception:
-                        pass
+                    except Exception as z_exc:
+                        logger.warning("PMTP reap zeroize failed for slab_id=%s: %s", hex(sid), z_exc)
                     try:
                         self._safe_close_shm(shm)
-                    except Exception:
-                        pass
+                    except Exception as c_exc:
+                        logger.warning("PMTP reap close failed for slab_id=%s: %s", hex(sid), c_exc)
                     try:
                         shm.unlink()
                     except Exception:
@@ -1638,6 +1703,15 @@ class PmtpShmBus:
                 except OSError:
                     if lock_probe_fd is not None:
                         os.close(lock_probe_fd)
+                    continue
+                owner_pid = self._read_lock_owner_pid(lock_p)
+                if owner_pid is not None and owner_pid != os.getpid() and self._is_pid_alive(owner_pid):
+                    try:
+                        import fcntl as _fcntl
+                        _fcntl.flock(lock_probe_fd, _fcntl.LOCK_UN)
+                    except OSError:
+                        pass
+                    os.close(lock_probe_fd)
                     continue
                 try:
                     shm = self._open_shm_readonly_attached(fname)

@@ -60,7 +60,7 @@
       "bytes": 8127
     },
     "ENTRY_CONTRACT.yaml": {
-      "sha256_lf": "94e5c579217b611d2b278ce2861b0095b55aa469486fd1219e14e101b5a5b9e4",
+      "sha256_lf": "138ea445986d3aa2badf5f724a0ad77da3007c4598a76359416aad30adbb51d9",
       "bytes": 3051
     },
     "hello_polydim.py": {
@@ -68,7 +68,7 @@
       "bytes": 2901
     },
     "audit_zero_trust_ast.py": {
-      "sha256_lf": "8b87a4f4886123c4a5d76e1373f2c1a541a91dc7c6574af7a5250408cfefae7e",
+      "sha256_lf": "23e80e40e5319ff288b7c1051bd6ac3215a964402ea5d772deae62677c641db3",
       "bytes": 6922
     },
     "mthc.py": {
@@ -84,7 +84,7 @@
       "bytes": 650
     },
     "einsof_mvm_lab/mathesis_duck_vm.py": {
-      "sha256_lf": "be256905b2bd4566aead89cad5c0c865452a34b4e60748d2cca483e3a1a7f955",
+      "sha256_lf": "7b3a7b76daf19c1c3771a69b48858e46b90152fff672cbda577952f506c0a001",
       "bytes": 37058
     },
     "einsof_mvm_lab/everyday_mvms.py": {
@@ -92,7 +92,7 @@
       "bytes": 53285
     },
     "pmtp/pmtp_shm_bus.py": {
-      "sha256_lf": "ff0ac37824723b40390344bfa80299bf3530ca8e0660d88515a5abd016a48f78",
+      "sha256_lf": "b9617f1ecdaecbd7717d009b664db258c48955bb71a4e9e3f333c47f9382fb8a",
       "bytes": 81426
     },
     "pmtp/pmtp_stiefel.py": {
@@ -132,7 +132,7 @@
       "bytes": 46890
     },
     "mcp_servers/mathesis_mcp_server.py": {
-      "sha256_lf": "188f5d0a8d3155a8ffcf3820897cf29f4bfd06909f4a22b586aa00ef9543a439",
+      "sha256_lf": "96b9dd6dff4fecfa3e672360a7c5f047cdfe8ee330ea67c0f654d3421291c71b",
       "bytes": 63745
     },
     "mcp_servers/everyday_mvm_mcp.py": {

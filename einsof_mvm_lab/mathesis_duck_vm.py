@@ -362,11 +362,25 @@ class MathesisDuckVM:
     manejada por MVMs sin necesidad de compilar binarios PE32+/ELF64.
     """
 
-    def __init__(self, max_steps: int = MAX_STEPS, session_salt: str = "mathesis_duck_v2") -> None:
+    def __init__(
+        self,
+        max_steps: int = MAX_STEPS,
+        session_salt: str = "mathesis_duck_v2",
+        max_wall_seconds: float = 10.0,
+    ) -> None:
         if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps < 1 or max_steps > 4096:
             raise DuckVmTypeError(f"Invalid max_steps={max_steps!r}")
+        if (
+            isinstance(max_wall_seconds, bool)
+            or not isinstance(max_wall_seconds, (int, float))
+            or not math.isfinite(float(max_wall_seconds))
+            or float(max_wall_seconds) <= 0.0
+            or float(max_wall_seconds) > 60.0
+        ):
+            raise DuckVmTypeError(f"Invalid max_wall_seconds={max_wall_seconds!r}")
         self.max_steps = max_steps
         self.session_salt = str(session_salt)
+        self.max_wall_seconds = float(max_wall_seconds)
 
     @staticmethod
     def _reg_key(val: Any) -> str:
@@ -427,8 +441,22 @@ class MathesisDuckVM:
         control_bus: Optional[Any] = None,
         control_slab_id: Optional[int] = None,
         steer_callback: Optional[Any] = None,
+        max_wall_seconds: Optional[float] = None,
     ) -> Tuple[Dict[str, np.ndarray], DuckVmReceipt]:
         t0 = time.perf_counter()
+        if max_wall_seconds is None:
+            wall_limit = self.max_wall_seconds
+        else:
+            if (
+                isinstance(max_wall_seconds, bool)
+                or not isinstance(max_wall_seconds, (int, float))
+                or not math.isfinite(float(max_wall_seconds))
+                or float(max_wall_seconds) <= 0.0
+                or float(max_wall_seconds) > 60.0
+            ):
+                raise DuckVmTypeError(f"Invalid max_wall_seconds={max_wall_seconds!r}")
+            wall_limit = float(max_wall_seconds)
+        deadline = time.monotonic() + wall_limit
         _validate_bounds_dk(default_d, default_k, ctx="eval_mth(defaults)")
         if not isinstance(source, str):
             raise DuckVmTypeError("Mathesis source must be a UTF-8 string")
@@ -532,6 +560,13 @@ class MathesisDuckVM:
         first_halt_line = min(halt_lines) if halt_lines else None
 
         for node in ops:
+            if time.monotonic() > deadline:
+                raise DuckVmRuntimeError(
+                    f"Wall-clock execution limit exceeded ({wall_limit:.3f}s) before step {executed + 1} ({node.value})",
+                    code="WALL_TIMEOUT",
+                    line=node.line,
+                    opcode=str(node.value).upper(),
+                )
             if control_bus is not None and control_slab_id is not None:
                 preempt_sig, steer_sig, destroy_sig = control_bus.poll_control_signals(control_slab_id)
                 if preempt_sig or destroy_sig:
