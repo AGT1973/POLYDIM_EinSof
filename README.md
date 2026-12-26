@@ -4,6 +4,16 @@
 > **Canonical Entry Point (Human + AI):** `README.md` + machine-readable [`ENTRY_CONTRACT.yaml`](ENTRY_CONTRACT.yaml)  
 > **Author:** Ariel H. García Traba ([ORCID 0009-0001-2787-6067](https://orcid.org/0009-0001-2787-6067)) — `MIT` License — *Independent Research Prototype (not peer-reviewed).*
 
+### 30-Second Dev Quickstart (Pure Python + NumPy)
+
+```bash
+git clone https://github.com/AGT1973/POLYDIM_EinSof.git && cd POLYDIM_EinSof
+pip install numpy
+python hello_polydim.py
+```
+
+*(Runs local `PmtpShmBus` zero-copy IPC + `St(k, D)` polar retraction + `MathesisDuckVM` fail-closed checks with zero external servers or API keys. For non-CLI students/users, see Section 4 below.)*
+
 ---
 
 ## 1. What POLYDIM Is For (¿Para qué sirve?)
