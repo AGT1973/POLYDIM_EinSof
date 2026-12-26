@@ -31,6 +31,7 @@ from everyday_mvms import (  # noqa: E402
 
 
 def test_all_10_everyday_mvms_individually():
+    native_exec_supported = sys.platform == "win32" or sys.platform.startswith("linux")
     swarm = EverydayMvmSwarm(shm_prefix="t_indiv")
     try:
         assert len(EVERYDAY_MVM_SPECS) == 10
@@ -41,8 +42,13 @@ def test_all_10_everyday_mvms_individually():
                 assert rcpt.admitted is True
                 assert rcpt.inter_mvm_tokens == 0
                 assert rcpt.stiefel_defect <= 1e-12
-                assert rcpt.mathesis_compiled is True
-                assert rcpt.mathesis_exit_code == 0
+                if native_exec_supported:
+                    assert rcpt.mathesis_compiled is True
+                    assert rcpt.mathesis_exit_code == 0
+                else:
+                    # Honest non-execution on OS without native Mach-O emitter (e.g., macOS)
+                    assert rcpt.mathesis_compiled is False
+                    assert rcpt.mathesis_exit_code == -1
                 assert rcpt.decision_label == expected_label
                 assert rcpt.confidence >= 0.999
                 assert float(np.max(np.abs(rec - vec))) == 0.0
@@ -51,13 +57,17 @@ def test_all_10_everyday_mvms_individually():
 
 
 def test_10_mvm_zero_token_chain_end_to_end():
+    native_exec_supported = sys.platform == "win32" or sys.platform.startswith("linux")
     swarm = EverydayMvmSwarm(shm_prefix="t_chain")
     try:
         receipts = swarm.run_10_mvm_zero_token_chain(initial_class_idx=1)
         assert len(receipts) == 10
         assert sum(r.inter_mvm_tokens for r in receipts) == 0
         assert all(r.admitted for r in receipts)
-        assert all(r.mathesis_compiled and r.mathesis_exit_code == 0 for r in receipts)
+        if native_exec_supported:
+            assert all(r.mathesis_compiled and r.mathesis_exit_code == 0 for r in receipts)
+        else:
+            assert all((not r.mathesis_compiled) and r.mathesis_exit_code == -1 for r in receipts)
         assert all(r.stiefel_defect <= 1e-12 for r in receipts)
         assert len({r.slab_id for r in receipts}) == 10
     finally:

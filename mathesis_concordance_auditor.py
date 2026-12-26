@@ -161,7 +161,13 @@ def audit_lean_concordance(mth_source: str, lean_source: str) -> ConcordanceVerd
         return ConcordanceVerdict(False, f"ABORT_MTH_STATIC_INVALID:{exc}", True, (), 0, 0, 3)
 
     expected_ops = [
-        (int(r["dest_slot"]), int(r["bytes"]))
+        (
+            int(r["dest_slot"]),
+            int(r.get("src_a_slot", r["dest_slot"])),
+            int(r.get("src_b_slot", r["dest_slot"])),
+            int(r.get("k", 1)),
+            int(r["bytes"]),
+        )
         for r in static_info["op_records"]
     ]
     if len(expected_ops) == 0:
@@ -198,16 +204,42 @@ def audit_lean_concordance(mth_source: str, lean_source: str) -> ConcordanceVerd
     if not ops_block_m:
         return ConcordanceVerdict(False, "ABORT_MISSING_PROGRAM_OPS_LIST", True, (), len(expected_ops), 0, 3)
 
-    lean_ops = [
-        (int(m.group(1)), int(m.group(2)))
-        for m in re.finditer(r"\{\s*destSlot\s*:=\s*(\d+)\s*,\s*payloadBytes\s*:=\s*(\d+)\s*\}", ops_block_m.group(1))
-    ]
+    op_pat = re.compile(
+        r"\{\s*destSlot\s*:=\s*(\d+)\s*,"
+        r"\s*srcASlot\s*:=\s*(\d+)\s*,"
+        r"\s*srcBSlot\s*:=\s*(\d+)\s*,"
+        r"\s*rank\s*:=\s*(\d+)\s*,"
+        r"\s*payloadBytes\s*:=\s*(\d+)\s*\}"
+    )
+    ops_raw = ops_block_m.group(1)
+    lean_ops = [tuple(int(g) for g in m.groups()) for m in op_pat.finditer(ops_raw)]
     if len(lean_ops) == 0:
         return ConcordanceVerdict(False, "ABORT_VACUOUS_LEAN_OPS_LIST", True, (), len(expected_ops), 0, 3)
+    leftover = re.sub(r"[\s,]+", "", op_pat.sub("", ops_raw))
+    if leftover:
+        return ConcordanceVerdict(
+            False,
+            f"ABORT_MALFORMED_PROGRAM_OPS_LIST:{leftover[:64]}",
+            True,
+            (),
+            len(expected_ops),
+            len(lean_ops),
+            3,
+        )
     if lean_ops != expected_ops:
         return ConcordanceVerdict(
             False,
             f"ABORT_PROGRAM_OPS_BISIMULATION_MISMATCH:lean_len={len(lean_ops)},ast_len={len(expected_ops)}",
+            True,
+            (),
+            len(expected_ops),
+            len(lean_ops),
+            3,
+        )
+    if not re.search(r"theorem\s+slots_disjoint_ok\s*:\s*allSlotsDisjoint\s*=\s*true\s*:=", clean_code):
+        return ConcordanceVerdict(
+            False,
+            "ABORT_MISSING_OR_WEAKENED_SLOTS_DISJOINT_THEOREM",
             True,
             (),
             len(expected_ops),

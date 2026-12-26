@@ -1059,6 +1059,7 @@ def run_self_test() -> Dict[str, Any]:
     import json
     t0 = time.perf_counter()
     swarm = EverydayMvmSwarm(shm_prefix="selftest_10_mvms")
+    native_exec_supported = sys.platform == "win32" or sys.platform.startswith("linux")
     try:
         # 1. All 10 MVMs x all 4 intents
         indiv_count = 0
@@ -1068,7 +1069,10 @@ def run_self_test() -> Dict[str, Any]:
                 vec = swarm.encode_edge_for_intent(spec.mvm_id, c_idx)
                 rec, rcpt = swarm.relay_vector_slab(spec.mvm_id, vec, reference=vec, mode="basis_fixed")
                 assert rcpt.admitted and rcpt.inter_mvm_tokens == 0
-                assert rcpt.mathesis_compiled and rcpt.mathesis_exit_code == 0
+                if native_exec_supported:
+                    assert rcpt.mathesis_compiled and rcpt.mathesis_exit_code == 0
+                else:
+                    assert (not rcpt.mathesis_compiled) and rcpt.mathesis_exit_code == -1
                 assert rcpt.decision_label == expected and rcpt.confidence >= 0.999
                 assert float(np.max(np.abs(rec - vec))) == 0.0
                 max_defect = max(max_defect, rcpt.stiefel_defect)
@@ -1077,7 +1081,10 @@ def run_self_test() -> Dict[str, Any]:
         # 2. End-to-end 10-MVM zero-token chain
         chain = swarm.run_10_mvm_zero_token_chain(initial_class_idx=1)
         assert len(chain) == 10 and sum(r.inter_mvm_tokens for r in chain) == 0
-        assert all(r.admitted and r.mathesis_exit_code == 0 for r in chain)
+        if native_exec_supported:
+            assert all(r.admitted and r.mathesis_exit_code == 0 for r in chain)
+        else:
+            assert all(r.admitted and (not r.mathesis_compiled) and r.mathesis_exit_code == -1 for r in chain)
 
         # 3. Control-X falsification
         spec0 = EVERYDAY_MVM_SPECS[0]
