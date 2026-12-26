@@ -30,13 +30,20 @@ fn read_le_u64(slice: &[u8]) -> u64 {
     ])
 }
 
+/// # Safety
+/// - `key_ptr` must be non-null and valid for reads of 16 bytes.
+/// - If `data_len > 0`, `data_ptr` must be non-null and valid for reads of `data_len` bytes.
+/// - `data_len` must be `<= isize::MAX as usize` (enforced fail-closed below).
 #[no_mangle]
 pub unsafe extern "C" fn pmtp_siphash24_u64(
     key_ptr: *const u8,
     data_ptr: *const u8,
     data_len: usize,
 ) -> u64 {
-    if key_ptr.is_null() || (data_ptr.is_null() && data_len > 0) {
+    if key_ptr.is_null()
+        || data_len > isize::MAX as usize
+        || (data_ptr.is_null() && data_len > 0)
+    {
         return 0;
     }
     let key = std::slice::from_raw_parts(key_ptr, 16);
@@ -81,6 +88,9 @@ pub unsafe extern "C" fn pmtp_siphash24_u64(
     (v0 ^ v1) ^ (v2 ^ v3)
 }
 
+/// # Safety
+/// Same preconditions as [`pmtp_siphash24_u64`], plus `out_tag` must be non-null
+/// and valid for writes of `size_of::<u64>()` bytes (alignment not required).
 #[no_mangle]
 pub unsafe extern "C" fn pmtp_siphash24_u64_checked(
     key_ptr: *const u8,
@@ -88,9 +98,13 @@ pub unsafe extern "C" fn pmtp_siphash24_u64_checked(
     data_len: usize,
     out_tag: *mut u64,
 ) -> i32 {
-    if key_ptr.is_null() || out_tag.is_null() || (data_ptr.is_null() && data_len > 0) {
+    if key_ptr.is_null()
+        || out_tag.is_null()
+        || data_len > isize::MAX as usize
+        || (data_ptr.is_null() && data_len > 0)
+    {
         return -1;
     }
-    *out_tag = pmtp_siphash24_u64(key_ptr, data_ptr, data_len);
+    out_tag.write_unaligned(pmtp_siphash24_u64(key_ptr, data_ptr, data_len));
     0
 }

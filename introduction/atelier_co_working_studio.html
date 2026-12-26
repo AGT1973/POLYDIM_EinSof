@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src http://127.0.0.1:8766 http://localhost:8766; img-src 'self' data:; base-uri 'none'; form-action 'none';">
     <title>Atelier Co-Working Studio 2030 — IDE Soberano de Mathesis</title>
     <style>
         :root {
@@ -1535,6 +1536,59 @@ end`
         const ATELIER_API_BASE = (window.location.protocol.startsWith("http") && window.location.port === "8766")
             ? ""
             : "http://127.0.0.1:8766";
+        const ATELIER_FETCH_TIMEOUT_MS = 15000;
+        const ATELIER_MAX_RESPONSE_BYTES = 1024 * 1024;
+
+        function _makeSafeNodeId() {
+            const bytes = new Uint8Array(6);
+            if (window.crypto && window.crypto.getRandomValues) {
+                window.crypto.getRandomValues(bytes);
+            } else {
+                for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+            }
+            return "card_" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+        }
+
+        async function _safeFetchJson(url, options, timeoutMs = ATELIER_FETCH_TIMEOUT_MS, maxBytes = ATELIER_MAX_RESPONSE_BYTES) {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+            try {
+                const resp = await fetch(url, { ...options, signal: ctrl.signal });
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}`);
+                }
+                const declared = Number(resp.headers.get("content-length") || "0");
+                if (declared > maxBytes) {
+                    throw new Error(`Respuesta excede limite (${maxBytes} B)`);
+                }
+                if (resp.body && resp.body.getReader) {
+                    const reader = resp.body.getReader();
+                    const chunks = [];
+                    let total = 0;
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        total += value.byteLength;
+                        if (total > maxBytes) {
+                            await reader.cancel();
+                            throw new Error(`Respuesta streaming excede limite (${maxBytes} B)`);
+                        }
+                        chunks.push(value);
+                    }
+                    const buf = new Uint8Array(total);
+                    let off = 0;
+                    for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+                    return JSON.parse(new TextDecoder("utf-8").decode(buf));
+                }
+                const text = await resp.text();
+                if (text.length > maxBytes) {
+                    throw new Error(`Respuesta excede limite (${maxBytes} B)`);
+                }
+                return JSON.parse(text);
+            } finally {
+                clearTimeout(timer);
+            }
+        }
 
         function _getActiveMathesisCode() {
             const ed = document.getElementById("codeViewArea");
@@ -1548,7 +1602,7 @@ end`
             log("\n--- [FASE 1: EVALUAR POR IA (EINSOF-II SOTA)] ---");
             document.querySelectorAll(".node-card").forEach(c => c.classList.add("ai-optimized"));
             try {
-                const resp = await fetch(`${ATELIER_API_BASE}/api/ai/chat`, {
+                const data = await _safeFetchJson(`${ATELIER_API_BASE}/api/ai/chat`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({
@@ -1559,7 +1613,6 @@ end`
                         turing_t: 10
                     })
                 });
-                const data = await resp.json();
                 if (data.success) {
                     log(`[IA REAL | ${data.provider}] Dictamen recibido:`);
                     (data.reply || "").split("\n").slice(0, 6).forEach(ln => { if (ln.trim()) log(`  ${ln}`); });
@@ -1579,7 +1632,7 @@ end`
         async function runInterpreter() {
             log("\n--- [FASE 2: INTERPRETAR Y EJECUTAR EN SILICIO (/api/execute)] ---");
             try {
-                const resp = await fetch(`${ATELIER_API_BASE}/api/execute`, {
+                const res = await _safeFetchJson(`${ATELIER_API_BASE}/api/execute`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({
@@ -1589,7 +1642,6 @@ end`
                         turing_t: 10
                     })
                 });
-                const res = await resp.json();
                 log(`[SILICIO REAL] Exit Code: ${res.exit_code} | Latencia: ${res.latency_us} µs | Instrucciones: ${res.num_instructions} (${res.binary_size_bytes} B)`);
                 log(`[STIEFEL FP64] Deriva Neumaier medida: ||W^T W - I|| = ${res.neumaier_deriv} | Pixel MMIO: ${res.pixel_hex}`);
                 if (res.stdout) {
@@ -1621,20 +1673,18 @@ end`
             closeCompileModal();
             log("\n--- [FASE 3: COMPILAR Y TRANSPILAR EN SILICIO (/api/execute + /api/transpile)] ---");
             try {
-                const [execResp, trResp] = await Promise.all([
-                    fetch(`${ATELIER_API_BASE}/api/execute`, {
+                const [execData, trData] = await Promise.all([
+                    _safeFetchJson(`${ATELIER_API_BASE}/api/execute`, {
                         method: "POST",
                         headers: {"Content-Type": "application/json"},
                         body: JSON.stringify({code: _getActiveMathesisCode(), mode: "mathesis"})
                     }),
-                    fetch(`${ATELIER_API_BASE}/api/transpile`, {
+                    _safeFetchJson(`${ATELIER_API_BASE}/api/transpile`, {
                         method: "POST",
                         headers: {"Content-Type": "application/json"},
                         body: JSON.stringify({target: "all", k: 16, D: 1024})
                     })
                 ]);
-                const execData = await execResp.json();
-                const trData = await trResp.json();
                 log(`[SILICON COMPILER] Exit Code: ${execData.exit_code} | Binario emitido: ${execData.binary_size_bytes} B en ${execData.latency_us} µs | Deriva: ${execData.neumaier_deriv}`);
                 if (trData.success && trData.artifacts) {
                     const files = Object.keys(trData.artifacts);
@@ -1649,26 +1699,50 @@ end`
 
         function insertStep(afterCardId) {
             const afterCard = document.getElementById(afterCardId);
-            const newId = "card_" + Math.random().toString(36).substr(2, 6);
+            if (!afterCard || !afterCard.parentNode) return;
+            const newId = _makeSafeNodeId();
             const divider = document.createElement("div");
             divider.className = "insert-divider";
-            divider.innerHTML = `<button class="insert-btn" onclick="insertStep('${newId}')">+ Intercalar Proceso en el Medio</button>`;
+            const insertBtn = document.createElement("button");
+            insertBtn.className = "insert-btn";
+            insertBtn.textContent = "+ Intercalar Proceso en el Medio";
+            insertBtn.addEventListener("click", () => insertStep(newId));
+            divider.appendChild(insertBtn);
 
             const newCard = document.createElement("div");
             newCard.className = "node-card";
             newCard.id = newId;
-            newCard.innerHTML = `
-                <div class="node-top">
-                    <div class="node-title">
-                        <span>Paso Intercalado</span>
-                        <span class="node-type-pill">CUSTOM</span>
-                    </div>
-                    <button onclick="deleteNode('${newId}')" class="btn-ui" style="padding: 1px 6px;">✕</button>
-                </div>
-                <textarea class="node-editor"># Lógica matemática tensorial intermedia
-output_data = [x * 2.0 for x in input_data]</textarea>
-            `;
-            afterCard.parentNode.insertBefore(newCard, afterCard.nextSibling.nextSibling);
+
+            const top = document.createElement("div");
+            top.className = "node-top";
+            const title = document.createElement("div");
+            title.className = "node-title";
+            const labelSpan = document.createElement("span");
+            labelSpan.textContent = "Paso Intercalado";
+            const pillSpan = document.createElement("span");
+            pillSpan.className = "node-type-pill";
+            pillSpan.textContent = "CUSTOM";
+            title.appendChild(labelSpan);
+            title.appendChild(pillSpan);
+
+            const delBtn = document.createElement("button");
+            delBtn.className = "btn-ui";
+            delBtn.style.padding = "1px 6px";
+            delBtn.textContent = "✕";
+            delBtn.addEventListener("click", () => deleteNode(newId));
+
+            top.appendChild(title);
+            top.appendChild(delBtn);
+
+            const editor = document.createElement("textarea");
+            editor.className = "node-editor";
+            editor.value = "# Lógica matemática tensorial intermedia\noutput_data = [x * 2.0 for x in input_data]";
+
+            newCard.appendChild(top);
+            newCard.appendChild(editor);
+
+            const ref = afterCard.nextSibling ? afterCard.nextSibling.nextSibling : null;
+            afterCard.parentNode.insertBefore(newCard, ref);
             afterCard.parentNode.insertBefore(divider, newCard);
             log(`[GRAPH] Nuevo nodo intercalado tras '${afterCardId}'.`);
         }

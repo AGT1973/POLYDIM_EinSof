@@ -9,19 +9,19 @@
 Para garantizar soberanía computacional, cero cajas negras y erradicación total de conflictos con Windows Defender o Gatekeeper:
 
 ### 1. 📖 Código Fuente Abierto y Auditable
-* **C++20 ISO Nativo:** [`atelier_stiefel.cpp`](file:///E:/SUITE/tools/atelier_kernel/atelier_stiefel.cpp) — Retracción polar Newton-Schulz Ord. 10 con acumuladores Neumaier y mapeo de memoria compartida Windows Zero-Copy (`Local\PMTP_ATELIER_SLAB`).
-* **Rust Soberano:** [`atelier_stiefel.rs`](file:///E:/SUITE/tools/atelier_kernel/atelier_stiefel.rs) — Implementación en Rust puro (`std` nativo, cero dependencias `Cargo.lock` externas).
+* **C++20 ISO Nativo:** [`atelier_stiefel.cpp`](./atelier_stiefel.cpp) — Retracción polar Newton-Schulz Ord. 10 con acumuladores Neumaier y mapeo de memoria compartida Windows Zero-Copy (`Local\PMTP_ATELIER_SLAB`).
+* **Rust Soberano:** [`atelier_stiefel.rs`](./atelier_stiefel.rs) — Implementación en Rust puro (`std` nativo, cero dependencias `Cargo.lock` externas).
 
 ### 2. 🛠️ Instrucciones de Compilación Local en Silicio
 Para compilar localmente en tu propia máquina:
-* **Rust:**
+* **Rust (overflow-checks activos):**
   ```cmd
-  rustc -O atelier_stiefel.rs -o atelier_stiefel_rs.exe
+  rustc -O -C overflow-checks=yes -D warnings atelier_stiefel.rs -o atelier_stiefel_rs.exe
   ```
-* **C++20 (MSVC x64 con vectorización AVX):**
+* **C++20 (MSVC x64 con vectorización AVX y hardening):**
   ```cmd
-  call "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-  cl.exe /std:c++20 /O2 /arch:AVX /EHsc /utf-8 atelier_stiefel.cpp /Fe:atelier_stiefel_cpp.exe
+  call "%VSWHERE_PATH%\VC\Auxiliary\Build\vcvars64.bat"
+  cl.exe /nologo /std:c++20 /O2 /arch:AVX /EHsc /utf-8 /GS /guard:cf /sdl /W4 atelier_stiefel.cpp /Fe:atelier_stiefel_cpp.exe /link /DYNAMICBASE /NXCOMPAT /GUARD:CF
   ```
 * **Script Automático Unificado:**
   ```cmd

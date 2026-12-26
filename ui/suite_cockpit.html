@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none';">
   <title>POLYDIM SUITE — Sovereign AI Cockpit & Atelier IDE</title>
   <style>
     :root {
@@ -1088,7 +1089,7 @@ pipeline main() {
    vmovupd zmm0, [r15 + rax]
    vfmadd231pd zmm0, zmm1, zmm2
    vmovupd [r15 + rax], zmm0
-[OK] Compilado exitoso: E:\SUITE\bin\kernel.exe (4.6 KB)
+[OK] Compilado exitoso: <suite_root>/bin/kernel.exe (4.6 KB)
               </pre>
             </div>
           </div>
@@ -1538,7 +1539,11 @@ Lee https://github.com/AGT1973/polydim-suite/blob/main/INSTALL_FOR_AI.md, evalú
         dTag.innerText = "MODO BULLDOG QUIRÚRGICO (CERO PALABRERÍO)";
         dTag.style.background = "rgba(244, 63, 94, 0.2)";
         dTag.style.color = "#f43f5e";
-        dText.innerHTML = "<strong>Directiva Crítica:</strong> Prohibidas disculpas condescendientes. Respuestas de < 3 líneas, solución de código directa con Exit Code 0 y mínima latencia.";
+        dText.textContent = "";
+        const stCrit = document.createElement("strong");
+        stCrit.textContent = "Directiva Crítica: ";
+        dText.appendChild(stCrit);
+        dText.appendChild(document.createTextNode("Prohibidas disculpas condescendientes. Respuestas de < 3 líneas, solución de código directa con Exit Code 0 y mínima latencia."));
       } else if (affectState.mood === "anxiety") {
         badge.innerText = "ANSIEDAD / DESESPERACIÓN";
         badge.className = "status-badge amber-glow";
@@ -1549,7 +1554,11 @@ Lee https://github.com/AGT1973/polydim-suite/blob/main/INSTALL_FOR_AI.md, evalú
         dTag.innerText = "DESCOMPOSICIÓN ATÓMICA DE BAJA CARGA";
         dTag.style.background = "rgba(245, 158, 11, 0.2)";
         dTag.style.color = "#f59e0b";
-        dText.innerHTML = "<strong>Directiva:</strong> Reducir la sobrecarga cognitiva. Dividir el problema en micro-pasos unarios verificables de confirmación inmediata.";
+        dText.textContent = "";
+        const stAnx = document.createElement("strong");
+        stAnx.textContent = "Directiva: ";
+        dText.appendChild(stAnx);
+        dText.appendChild(document.createTextNode("Reducir la sobrecarga cognitiva. Dividir el problema en micro-pasos unarios verificables de confirmación inmediata."));
       } else if (affectState.mood === "fatigue") {
         badge.innerText = "FATIGA / BLOQUEO COGNITIVO";
         badge.className = "status-badge";
@@ -1562,7 +1571,11 @@ Lee https://github.com/AGT1973/polydim-suite/blob/main/INSTALL_FOR_AI.md, evalú
         dTag.innerText = "AUTONOMÍA EN SILENCIO (BACKGROUND)";
         dTag.style.background = "rgba(148, 163, 184, 0.2)";
         dTag.style.color = "#94a3b8";
-        dText.innerHTML = "<strong>Directiva:</strong> Asumir tareas pesadas en segundo plano. Persistir checkpoints en PostgreSQL sin interrogar al humano.";
+        dText.textContent = "";
+        const stFat = document.createElement("strong");
+        stFat.textContent = "Directiva: ";
+        dText.appendChild(stFat);
+        dText.appendChild(document.createTextNode("Asumir tareas pesadas en segundo plano. Persistir checkpoints en PostgreSQL sin interrogar al humano."));
       } else if (affectState.mood === "flow") {
         badge.innerText = "FLOW / CO-CREACIÓN DE ÉLITE";
         badge.className = "status-badge emerald-glow";
@@ -1573,7 +1586,11 @@ Lee https://github.com/AGT1973/polydim-suite/blob/main/INSTALL_FOR_AI.md, evalú
         dTag.innerText = "MODO CO-CREACIÓN ACELERADO";
         dTag.style.background = "rgba(16, 185, 129, 0.2)";
         dTag.style.color = "#10b981";
-        dText.innerHTML = "<strong>Directiva:</strong> Máxima densidad técnica. Proponer extensiones de frontera y optimizaciones de silicio sin restricciones.";
+        dText.textContent = "";
+        const stFlow = document.createElement("strong");
+        stFlow.textContent = "Directiva: ";
+        dText.appendChild(stFlow);
+        dText.appendChild(document.createTextNode("Máxima densidad técnica. Proponer extensiones de frontera y optimizaciones de silicio sin restricciones."));
       } else {
         badge.innerText = "CALMA / FOCO ZEN";
         badge.className = "status-badge violet-glow";
@@ -1584,7 +1601,7 @@ Lee https://github.com/AGT1973/polydim-suite/blob/main/INSTALL_FOR_AI.md, evalú
         dTag.innerText = "MODO DIALÉCTICO EQUILIBRADO";
         dTag.style.background = "rgba(0, 229, 255, 0.15)";
         dTag.style.color = "#00e5ff";
-        dText.innerHTML = "Cadencia estándar, explicaciones densas y rigurosas con verificación simétrica.";
+        dText.textContent = "Cadencia estándar, explicaciones densas y rigurosas con verificación simétrica.";
       }
     }
 
@@ -1816,18 +1833,39 @@ pipeline main() {
     function simulateVaultSearch() {
       const q = document.getElementById('vault-query').value;
       const res = document.getElementById('vault-results');
-      res.innerHTML = `
-        <div class="terminal-header">
-          <span>Resultados Vectoriales para: "${q}"</span>
-          <span style="color: var(--accent-emerald);">Latencia: 0.7 ms</span>
-        </div>
-        <div style="font-size: 0.78rem; line-height: 1.6;">
-          <p>🔹 <strong style="color: var(--accent-cyan);">Embedding Match 99.8%:</strong> Stiefel Manifold Polar Retraction (Newton-Schulz FP64)</p>
-          <p>🔹 <strong style="color: var(--accent-emerald);">Graph Node:</strong> PMTP Shared Memory Core (64-byte Header & Arena R15)</p>
-          <p>🔹 <strong style="color: var(--accent-violet);">Cross-Reference:</strong> Edelman, Arias & Smith (1998) &bull; SOTA Benchmark 2026</p>
-          <p>🔹 <strong style="color: var(--accent-amber);">Hardware Proof:</strong> Kaggle Dual T4 & Google TPU v3-8 (Exit Code 0)</p>
-        </div>
-      `;
+      res.textContent = "";
+
+      const header = document.createElement("div");
+      header.className = "terminal-header";
+      const hLeft = document.createElement("span");
+      hLeft.textContent = `Resultados Vectoriales para: "${q}"`;
+      const hRight = document.createElement("span");
+      hRight.style.color = "var(--accent-emerald)";
+      hRight.textContent = "Latencia: 0.7 ms";
+      header.appendChild(hLeft);
+      header.appendChild(hRight);
+
+      const body = document.createElement("div");
+      body.style.fontSize = "0.78rem";
+      body.style.lineHeight = "1.6";
+      const rows = [
+        ["var(--accent-cyan)", "Embedding Match 99.8%:", " Stiefel Manifold Polar Retraction (Newton-Schulz FP64)"],
+        ["var(--accent-emerald)", "Graph Node:", " PMTP Shared Memory Core (64-byte Header & Arena R15)"],
+        ["var(--accent-violet)", "Cross-Reference:", " Edelman, Arias & Smith (1998) \u2022 SOTA Benchmark 2026"],
+        ["var(--accent-amber)", "Hardware Proof:", " Kaggle Dual T4 & Google TPU v3-8 (Exit Code 0)"],
+      ];
+      for (const [color, label, text] of rows) {
+        const p = document.createElement("p");
+        p.appendChild(document.createTextNode("🔹 "));
+        const strong = document.createElement("strong");
+        strong.style.color = color;
+        strong.textContent = label;
+        p.appendChild(strong);
+        p.appendChild(document.createTextNode(text));
+        body.appendChild(p);
+      }
+      res.appendChild(header);
+      res.appendChild(body);
     }
 
     // Initial run

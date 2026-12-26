@@ -39,6 +39,13 @@ _SUITE_ROOT = Path(__file__).resolve().parent.parent
 if str(_SUITE_ROOT) not in sys.path:
     sys.path.insert(0, str(_SUITE_ROOT))
 
+from talos_tap._security import (
+    MAX_MCP_ERROR_CHARS as _MAX_MCP_ERROR_CHARS,
+    build_no_redirect_opener as _build_no_redirect_opener,
+    read_bounded_http_json as _read_bounded_http_json,
+    redact_secrets as _redact_secrets,
+)
+
 from pmtp.pmtp_types import (
     PMTP_ABI_KIND_ATELIER,
     derive_pmtp_key16,
@@ -546,15 +553,22 @@ def tool_transpile_mathesis_polyglot(args: dict) -> dict:
 
 def tool_launch_atelier_studio(args: dict) -> dict:
     """Verifica o inicia el servidor AIIDE/Atelier Studio (aiide_server.py) en el puerto 8766 para programar Mathesis en vivo."""
-    import urllib.request
-    port = int(args.get("port", 8766))
+    raw_port = args.get("port", 8766)
+    if isinstance(raw_port, bool) or not isinstance(raw_port, int) or not (1024 <= raw_port <= 65535):
+        return {
+            "status": "ERROR",
+            "exit_code": 1,
+            "error": f"Puerto invalido: {raw_port!r}. Debe ser entero en [1024, 65535].",
+        }
+    port = raw_port
     status_url = f"http://127.0.0.1:{port}/api/status"
+    opener = _build_no_redirect_opener()
 
     def _probe() -> dict | None:
         try:
-            with urllib.request.urlopen(status_url, timeout=1.0) as r:
+            with opener.open(status_url, timeout=1.0) as r:
                 if r.status == 200:
-                    return json.loads(r.read().decode("utf-8"))
+                    return _read_bounded_http_json(r, max_bytes=256 * 1024)
         except Exception:
             return None
         return None
@@ -1334,10 +1348,18 @@ def send_jsonrpc_response(req_id, result=None, error=None):
 def handle_request(req: dict):
     if not isinstance(req, dict) or req.get("jsonrpc") != "2.0":
         req_id_err = req.get("id") if isinstance(req, dict) else None
+        if isinstance(req_id_err, bool) or not isinstance(req_id_err, (str, int, type(None))):
+            req_id_err = None
         send_jsonrpc_response(req_id_err, error={"code": -32600, "message": "Invalid Request: requiere objeto JSON-RPC 2.0"})
         return
-    method = req.get("method", "")
     req_id = req.get("id")
+    if isinstance(req_id, bool) or not isinstance(req_id, (str, int, type(None))):
+        send_jsonrpc_response(None, error={"code": -32600, "message": "Invalid Request: id invalido"})
+        return
+    method = req.get("method")
+    if not isinstance(method, str) or not method:
+        send_jsonrpc_response(req_id, error={"code": -32600, "message": "Invalid Request: method debe ser string no vacio"})
+        return
     raw_params = req.get("params")
     if raw_params is None:
         params = {}
@@ -1363,7 +1385,14 @@ def handle_request(req: dict):
         send_jsonrpc_response(req_id, {"tools": MCP_TOOLS})
     elif method == "tools/call":
         name = params.get("name")
-        args = params.get("arguments", {}) or {}
+        raw_args = params.get("arguments")
+        if raw_args is None:
+            args = {}
+        elif isinstance(raw_args, dict):
+            args = raw_args
+        else:
+            send_jsonrpc_response(req_id, error={"code": -32602, "message": "Invalid params: arguments debe ser un objeto"})
+            return
         try:
             if name == "stiefel_project_and_verify":
                 res = tool_stiefel_project(args)
@@ -1396,8 +1425,9 @@ def handle_request(req: dict):
                 "isError": res.get("exit_code", 0) != 0
             })
         except Exception as e:
+            safe_err = _redact_secrets(str(e), max_chars=_MAX_MCP_ERROR_CHARS)
             send_jsonrpc_response(req_id, {
-                "content": [{"type": "text", "text": json.dumps({"status": "EXCEPTION", "exit_code": 1, "error": str(e)})}],
+                "content": [{"type": "text", "text": json.dumps({"status": "EXCEPTION", "exit_code": 1, "error": safe_err})}],
                 "isError": True
             })
     else:
@@ -1411,9 +1441,14 @@ def main():
             continue
         try:
             req = json.loads(line)
+        except json.JSONDecodeError as e:
+            safe_err = _redact_secrets(str(e), max_chars=_MAX_MCP_ERROR_CHARS)
+            send_jsonrpc_response(None, error={"code": -32700, "message": f"Parse error: {safe_err}"})
+            continue
+        try:
             handle_request(req)
         except Exception as e:
-            sys.stderr.write(f"[MCP-STDERR] Error procesando entrada JSON-RPC: {e}\n")
+            sys.stderr.write(f"[MCP-STDERR] Error procesando entrada JSON-RPC: {_redact_secrets(str(e), max_chars=_MAX_MCP_ERROR_CHARS)}\n")
             sys.stderr.flush()
 
 

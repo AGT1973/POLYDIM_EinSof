@@ -54,6 +54,12 @@ _SUITE_ROOT = Path(__file__).resolve().parent.parent
 if str(_SUITE_ROOT) not in sys.path:
     sys.path.insert(0, str(_SUITE_ROOT))
 
+from talos_tap._security import (
+    MAX_MCP_ERROR_CHARS as _MAX_MCP_ERROR_CHARS,
+    read_bounded_error as _read_bounded_error,
+    redact_secrets as _redact_secrets,
+)
+
 try:
     from pmtp.pmtp_stiefel import PmtpStiefelAdapter
     _HAS_QDWH = True
@@ -652,7 +658,7 @@ def call_student_api_pool(
                     header = f"[API_POOL | {prov}:{m_try} | alias={alias} | {elapsed:.2f}s | OAuth=OFF]\n\n"
                     return header + txt, vetoed
                 except urllib.error.HTTPError as e:
-                    body = e.read().decode("utf-8", errors="replace")[:180]
+                    body = _read_bounded_error(e, max_bytes=4096)[:180]
                     errors.append(f"{prov}({alias}/{m_try}): HTTP {e.code}")
                     if e.code == 404 or (
                         e.code in (400, 404)
@@ -876,16 +882,35 @@ def handle_json_rpc(line: str):
         })
         return
 
-    if not isinstance(req, dict):
+    if not isinstance(req, dict) or req.get("jsonrpc") != "2.0":
+        req_id_err = req.get("id") if isinstance(req, dict) else None
+        if isinstance(req_id_err, bool) or not isinstance(req_id_err, (str, int, type(None))):
+            req_id_err = None
         send_response({
             "jsonrpc": "2.0",
-            "id": None,
-            "error": {"code": -32600, "message": "Invalid Request: el mensaje debe ser un objeto JSON"}
+            "id": req_id_err,
+            "error": {"code": -32600, "message": "Invalid Request: requiere objeto JSON-RPC 2.0"}
         })
         return
 
     req_id = req.get("id")
+    if isinstance(req_id, bool) or not isinstance(req_id, (str, int, type(None))):
+        send_response({
+            "jsonrpc": "2.0",
+            "id": None,
+            "error": {"code": -32600, "message": "Invalid Request: id invalido (no puede ser bool/objeto/array)"}
+        })
+        return
+
     method = req.get("method")
+    if not isinstance(method, str) or not method:
+        send_response({
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": {"code": -32600, "message": "Invalid Request: method debe ser string no vacio"}
+        })
+        return
+
     raw_params = req.get("params")
     if raw_params is None:
         params = {}
@@ -1047,7 +1072,7 @@ def handle_json_rpc(line: str):
                 data = {"status": "OK", "events": evs, "inbound_emails": mails, "aladin_states": aladin_states}
                 is_error = False
             except Exception as e:
-                data = {"status": "ERROR", "error": str(e)}
+                data = {"status": "ERROR", "error": _redact_secrets(str(e), max_chars=_MAX_MCP_ERROR_CHARS)}
                 is_error = True
             result_content = [{"type": "text", "text": json.dumps(data, indent=2, ensure_ascii=False)}]
         elif tool_name == "gandalf_ack_inbox":
@@ -1064,7 +1089,7 @@ def handle_json_rpc(line: str):
                 data = {"status": "OK", "acknowledged_count": cnt}
                 is_error = False
             except Exception as e:
-                data = {"status": "ERROR", "error": str(e)}
+                data = {"status": "ERROR", "error": _redact_secrets(str(e), max_chars=_MAX_MCP_ERROR_CHARS)}
                 is_error = True
             result_content = [{"type": "text", "text": json.dumps(data, indent=2, ensure_ascii=False)}]
         elif tool_name == "ask_student_api_pool":

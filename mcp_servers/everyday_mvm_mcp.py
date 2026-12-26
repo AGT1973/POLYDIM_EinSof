@@ -49,7 +49,7 @@ for _stream_name in ("stdin", "stdout", "stderr"):
     if _st is not None and hasattr(_st, "reconfigure"):
         try:
             _st.reconfigure(encoding="utf-8", errors="replace")
-        except Exception:
+        except (AttributeError, OSError, ValueError):
             pass
 _REAL_STDOUT = sys.stdout
 sys.stdout = sys.stderr
@@ -57,6 +57,13 @@ sys.stdout = sys.stderr
 SUITE_ROOT = Path(__file__).resolve().parent.parent
 if str(SUITE_ROOT) not in sys.path:
     sys.path.insert(0, str(SUITE_ROOT))
+
+from talos_tap._security import (
+    MAX_MCP_ERROR_CHARS as _MAX_MCP_ERROR_CHARS,
+    build_no_redirect_opener as _build_no_redirect_opener,
+    read_bounded_http_json as _read_bounded_http_json,
+    redact_secrets as _redact_secrets,
+)
 
 import mthc
 from einsof_mvm_lab.everyday_mvms import (
@@ -191,7 +198,7 @@ def _evict_oldest_slab_if_needed(swarm: EverydayMvmSwarm) -> None:
             try:
                 info["shm"].close()
                 info["shm"].unlink()
-            except Exception:
+            except OSError:
                 pass
 
 
@@ -247,8 +254,8 @@ def _fetch_nomic_embedding(prompt: str, timeout: float = 1.5) -> Optional[np.nda
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
+        with _build_no_redirect_opener().open(req, timeout=timeout) as resp:
+            payload = _read_bounded_http_json(resp, max_bytes=256 * 1024)
         emb = payload.get("embedding")
         if not isinstance(emb, list) or not emb:
             return None
@@ -999,9 +1006,29 @@ def send_jsonrpc_response(req_id: Any, result: Any = None, error: Any = None) ->
 
 
 def handle_request(req: dict) -> None:
-    method = req.get("method", "")
+    if not isinstance(req, dict) or req.get("jsonrpc") != "2.0":
+        req_id_err = req.get("id") if isinstance(req, dict) else None
+        if isinstance(req_id_err, bool) or not isinstance(req_id_err, (str, int, type(None))):
+            req_id_err = None
+        send_jsonrpc_response(req_id_err, error={"code": -32600, "message": "Invalid Request: requires JSON-RPC 2.0 object"})
+        return
     req_id = req.get("id")
-    params = req.get("params", {}) or {}
+    if isinstance(req_id, bool) or not isinstance(req_id, (str, int, type(None))):
+        send_jsonrpc_response(None, error={"code": -32600, "message": "Invalid Request: invalid id"})
+        return
+    method = req.get("method")
+    if not isinstance(method, str) or not method:
+        send_jsonrpc_response(req_id, error={"code": -32600, "message": "Invalid Request: method must be non-empty string"})
+        return
+    raw_params = req.get("params")
+    if raw_params is None:
+        params: Dict[str, Any] = {}
+    elif isinstance(raw_params, dict):
+        params = raw_params
+    else:
+        if req_id is not None:
+            send_jsonrpc_response(req_id, error={"code": -32602, "message": "Invalid params: must be an object"})
+        return
     if req_id is None:
         return
 
@@ -1017,7 +1044,14 @@ def handle_request(req: dict) -> None:
         send_jsonrpc_response(req_id, {"tools": MCP_TOOLS})
     elif method == "tools/call":
         name = params.get("name")
-        args = params.get("arguments", {}) or {}
+        raw_args = params.get("arguments")
+        if raw_args is None:
+            args: Dict[str, Any] = {}
+        elif isinstance(raw_args, dict):
+            args = raw_args
+        else:
+            send_jsonrpc_response(req_id, error={"code": -32602, "message": "Invalid params: arguments must be an object"})
+            return
         try:
             dispatch = {
                 "mvm_ingest_md": tool_mvm_ingest_md,
@@ -1037,7 +1071,7 @@ def handle_request(req: dict) -> None:
                 "isError": res.get("exit_code", 0) != 0,
             })
         except (Exception, ZeroTokenProtocolViolation) as e:
-            err_obj = {"status": "ERROR", "exit_code": 1, "error": str(e)}
+            err_obj = {"status": "ERROR", "exit_code": 1, "error": _redact_secrets(str(e), max_chars=_MAX_MCP_ERROR_CHARS)}
             send_jsonrpc_response(req_id, {
                 "content": [{"type": "text", "text": json.dumps(err_obj, ensure_ascii=False)}],
                 "structuredContent": err_obj,
@@ -1055,9 +1089,14 @@ def main() -> None:
                 continue
             try:
                 req = json.loads(line)
+            except json.JSONDecodeError as e:
+                safe_err = _redact_secrets(str(e), max_chars=_MAX_MCP_ERROR_CHARS)
+                send_jsonrpc_response(None, error={"code": -32700, "message": f"Parse error: {safe_err}"})
+                continue
+            try:
                 handle_request(req)
             except Exception as e:
-                sys.stderr.write(f"[MVM-MCP-STDERR] JSON-RPC error: {e}\n")
+                sys.stderr.write(f"[MVM-MCP-STDERR] JSON-RPC error: {_redact_secrets(str(e), max_chars=_MAX_MCP_ERROR_CHARS)}\n")
                 sys.stderr.flush()
     finally:
         if _SAFETY_GATE is not None:

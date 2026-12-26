@@ -1,6 +1,6 @@
 {
   "version": "V2026_12_25_UNIFIED_11_PIECES",
-  "timestamp": "2026-12-26T20:19:18Z",
+  "timestamp": "2026-12-26T21:19:15Z",
   "author": "Ariel H. Garcia Traba (ORCID: 0009-0001-2787-6067)",
   "note": "P0 security hardening (H-01, H-02, H-03, H-04, H-06, H-20, H-21, E-01, T-01) + complete talos_tap coverage.",
   "pieces": {
@@ -113,16 +113,16 @@
       "bytes": 2901
     },
     "mcp_servers/everyday_mvm_mcp.py": {
-      "sha256_lf": "7f373f090bbc8f9474e1f5cb1a6278c3d891339348ecb7264fb4b5d708a5a923",
-      "bytes": 42541
+      "sha256_lf": "63b4254bc7ca3c5f31437974a572cd9b3454bee3f8974d6e1ab361f7efeb51e3",
+      "bytes": 44577
     },
     "mcp_servers/mathesis_mcp_server.py": {
-      "sha256_lf": "96b9dd6dff4fecfa3e672360a7c5f047cdfe8ee330ea67c0f654d3421291c71b",
-      "bytes": 63794
+      "sha256_lf": "7d0ba2572255a2ca81553d6623d9f7bff88941e14fb440e9e2d74986d3b51ab4",
+      "bytes": 65524
     },
     "mcp_servers/polydim_einsof_mcp.py": {
-      "sha256_lf": "37d3a45cc9aac8962f77f161a2e75ee0b88daa914c8f3d8b28f0499b8b18f842",
-      "bytes": 50222
+      "sha256_lf": "8f95f30ccfc6b360dc3638bd2178c9888c77d4a8e22dc2a141bd1a3f67c24ade",
+      "bytes": 51274
     },
     "mthc.py": {
       "sha256_lf": "e5613f2103bb6a0860db4caa52f20a1e12be1391663eef4347873c068d273629",
@@ -153,8 +153,8 @@
       "bytes": 13512
     },
     "pmtp/atelier_siphash.rs": {
-      "sha256_lf": "1239b1d86c888836998cce1ab46c660576369748ae720ccef3fd0bf3339ba90f",
-      "bytes": 2741
+      "sha256_lf": "bc3290c6b87e58254875d308d883c0c0b8651ef27cebe1182109a7dcb0e7c970",
+      "bytes": 3298
     },
     "pmtp/native_loader.py": {
       "sha256_lf": "cb570104f4a77bcbc108936700cefa63e7c1bc38a3d393fd0468c30ba9435ff5",
@@ -461,12 +461,12 @@
       "bytes": 16220
     },
     "ui/atelier_co_working_studio.html": {
-      "sha256_lf": "3d2cf8d590d9028be8bf19c5f920867967bef1cedd136fb3c0b83ee41ecd4cc6",
-      "bytes": 71814
+      "sha256_lf": "58303b4ca840b83e25c9b4b538b056140eaae658aeb15d476d461e73c2cd129f",
+      "bytes": 75290
     },
     "ui/suite_cockpit.html": {
-      "sha256_lf": "2efde723fd04f250f14ea832a59edc1c56c23972e6f873ec2e7b3ca0ba193faa",
-      "bytes": 85799
+      "sha256_lf": "c62009d0a57bbfee4c03c69ad2a8d3453398786a309753b79382eb10b42ad5b0",
+      "bytes": 87331
     },
     "pytest.ini": {
       "sha256_lf": "8b08b3f6a506c8302f3429fce9dfc1d2ae11cf6e1816a5f83a1c8cb941f7ac6f",
@@ -535,7 +535,27 @@
     "tests/test_talos_tap_hardening_p1.py": {
       "sha256_lf": "9dd81a6de8b9d9de41b6321de2263cde4194526136a7eb050e886a6ddc421b39",
       "bytes": 13314
+    },
+    "tools/atelier_kernel/README.md": {
+      "sha256_lf": "eca939d79a879ba7892bef437aafdfecc73a57aaf64427014eda84108dcbf805",
+      "bytes": 2210
+    },
+    "tools/atelier_kernel/atelier_abi.hpp": {
+      "sha256_lf": "2354e6e331975d6a285d02112e2d3ca5697227d58e7b1c95d2484f8b043d2b4c",
+      "bytes": 31352
+    },
+    "tools/atelier_kernel/atelier_stiefel.cpp": {
+      "sha256_lf": "7d242105a4a29dd3ab4ca4fe7165c0a643e6df7c08ae3ada7bd44b328ae57716",
+      "bytes": 10615
+    },
+    "tools/atelier_kernel/atelier_stiefel.rs": {
+      "sha256_lf": "92f1002bcff21647c6e5ca87e76858ad0e1535d6f2f38ebe2aae3dca3a3195af",
+      "bytes": 25249
+    },
+    "tools/atelier_kernel/build.bat": {
+      "sha256_lf": "4d0dc06f348e29cf5207fe4617f79f570a5c46a7c422a49c9816d7ace8733c3c",
+      "bytes": 2989
     }
   },
-  "file_count": 117
+  "file_count": 122
 }
