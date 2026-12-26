@@ -2127,6 +2127,9 @@ def emit_lean_proof_and_verify(
 
     ops_lean = ", ".join(
         f"{{ destSlot := {_require_nonneg_int('dest_slot', r['dest_slot'])}, "
+        f"srcASlot := {_require_nonneg_int('src_a_slot', r.get('src_a_slot', r['dest_slot']))}, "
+        f"srcBSlot := {_require_nonneg_int('src_b_slot', r.get('src_b_slot', r['dest_slot']))}, "
+        f"rank := {_require_nonneg_int('k', r.get('k', 1))}, "
         f"payloadBytes := {_require_nonneg_int('bytes', r['bytes'])} }}"
         for r in ops
     )
@@ -2159,17 +2162,26 @@ structure ContractEns where
 def reqContracts : List ContractReq := [{req_lean}]
 def ensContracts : List ContractEns := [{ens_lean}]
 
+def allSlotsDisjoint : Bool :=
+  (List.range numSlabs).all (fun a =>
+    (List.range numSlabs).all (fun b =>
+      (a == b) || (slabEnd a <= slabStart b) || (slabEnd b <= slabStart a)))
+
 def reqSafe (c : ContractReq) : Bool :=
   (c.slot < numSlabs) && (c.finiteReq == 1) && (c.maxBytes > 0) && (c.maxBytes <= slabStride) && (c.minRank >= 1)
 
 def ensSafe (c : ContractEns) : Bool :=
-  (c.slot < numSlabs) && (c.tolInv >= 1000000) && (numSlabs <= c.maxSlabs) && (c.maxSlabs <= maxSlabs)
+  (c.slot < numSlabs) && (c.tolInv >= 1000000) && (numSlabs <= c.maxSlabs) && (c.maxSlabs <= maxSlabs) &&
+  ((c.disjointReq == 0) || ((c.disjointReq == 1) && allSlotsDisjoint))
 
 def opSatisfiesReq (c : ContractReq) (i : InstBound) : Bool :=
-  (i.destSlot != c.slot) || (i.payloadBytes <= c.maxBytes)
+  let touches := (i.destSlot == c.slot) || (i.srcASlot == c.slot) || (i.srcBSlot == c.slot)
+  (!touches) || ((i.payloadBytes <= c.maxBytes) && (i.rank >= c.minRank))
 
 def allOpsSatisfyReqs : Bool :=
   reqContracts.all (fun c => programOps.all (opSatisfiesReq c))
+
+theorem slots_disjoint_ok : allSlotsDisjoint = true := by decide
 
 theorem all_requires_valid : reqContracts.all reqSafe = true := by decide
 
@@ -2193,6 +2205,9 @@ def numSlabs : Nat := {num_slabs}
 
 structure InstBound where
   destSlot : Nat
+  srcASlot : Nat
+  srcBSlot : Nat
+  rank : Nat
   payloadBytes : Nat
   deriving Repr
 

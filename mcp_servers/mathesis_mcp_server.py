@@ -507,8 +507,22 @@ def tool_transpile_mathesis_polyglot(args: dict) -> dict:
     if transpiler_path is None:
         return {"status": "ERROR", "exit_code": 1, "error": "mathesis_universal_transpiler.py no encontrado."}
 
+    _PINNED_TRANSPILER_SHA256_LF = "3ef009fb4bee9094a02b5621984c7e0051c93e052479a2b9791a4d22f9994cd6"
+    actual_sha = hashlib.sha256(transpiler_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    if actual_sha != _PINNED_TRANSPILER_SHA256_LF:
+        return {
+            "status": "ERROR",
+            "exit_code": 1,
+            "error": (
+                f"SHA-256 mismatch en mathesis_universal_transpiler.py "
+                f"(esperado={_PINNED_TRANSPILER_SHA256_LF[:16]}..., actual={actual_sha[:16]}...); exec_module bloqueado."
+            ),
+        }
+
     import importlib.util
     spec = importlib.util.spec_from_file_location("mathesis_universal_transpiler", str(transpiler_path))
+    if spec is None or spec.loader is None:
+        return {"status": "ERROR", "exit_code": 1, "error": "spec/loader inválido para mathesis_universal_transpiler.py."}
     tmod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tmod)
     tr = tmod.MathesisUniversalTranspiler(k=k, D=D)
@@ -1115,8 +1129,8 @@ def tool_cag_truth_gate(args: dict) -> dict:
             conn.commit()
             cur.close()
             conn.close()
-        except Exception:
-            pass
+        except Exception as _seal_err:
+            print(f"[mathesis_mcp] WARNING: truth_seal PG16 persist skipped: {_seal_err}", file=sys.stderr)
 
         elapsed_total = round((time.perf_counter() - t0) * 1000.0, 2)
         return {
