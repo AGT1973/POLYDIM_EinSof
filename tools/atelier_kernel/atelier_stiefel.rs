@@ -14,6 +14,7 @@ const PMTP_MAGIC_ATELIER: u32 = 0x504D_5450; // "PMTP"
 const PMTP_ABI_VERSION: u32 = 1;
 const PMTP_MAX_DIM_D: usize = 1 << 20;
 const PMTP_MAX_RANK_K: usize = 4096;
+const PMTP_MAX_SLAB_ELEMS: usize = 1 << 26; // Max 512 MiB payload (paridad con C++ ABI)
 
 // ============================================================================
 // ABI CANONICA: 64 bytes exactos, alineada a linea de cache.
@@ -219,8 +220,14 @@ fn fill_os_csprng(buf: &mut [u8]) -> Result<(), &'static str> {
     }
 }
 
+const PMTP_MAX_SHM_KEY_BYTES: usize = 512;
+
 fn derive_process_key16() -> [u8; 16] {
     if let Some(secret) = env::var("PMTP_SHM_KEY").ok().filter(|s| !s.is_empty()) {
+        if secret.len() > PMTP_MAX_SHM_KEY_BYTES {
+            eprintln!("FAIL: PMTP_SHM_KEY excede el maximo permitido de {} bytes.", PMTP_MAX_SHM_KEY_BYTES);
+            std::process::exit(1);
+        }
         let digest = sha256_digest(secret.as_bytes());
         let mut k16 = [0u8; 16];
         k16.copy_from_slice(&digest[..16]);
@@ -392,8 +399,9 @@ fn retract_stiefel_mgs2_fallback(z: &mut [f64], d: usize, k: usize) -> bool {
                 neumaier_accumulate(v * v, &mut norm_sq, &mut comp_n);
             }
             let nrm = (norm_sq + comp_n).sqrt();
-            if !nrm.is_finite() || nrm <= 1.0e-14 {
-                return false; // Rango deficiente -> fail-closed
+            let rtol = (10.0 * f64::EPSILON * (d.max(k) as f64)).max(1.0e-14);
+            if !nrm.is_finite() || nrm <= rtol {
+                return false; // Rango deficiente (escala-relativo) -> fail-closed
             }
             let inv = 1.0 / nrm;
             for row in 0..d {
@@ -433,6 +441,55 @@ fn retract_stiefel_safe(z: &mut [f64], d: usize, k: usize, max_iters: usize) -> 
     if !fro_norm.is_finite() || fro_norm == 0.0 {
         return (f64::NAN, "REJECTED_DEGENERATE_NORM");
     }
+    // Gate pre-iteracion escala-relativo de rango completo:
+    // rechaza columnas linealmente dependientes / residuos de redondeo antes de iterar Newton-Schulz.
+    {
+        let mut z_chk = z.to_vec();
+        let mut max_r = 0.0f64;
+        let mut min_r = f64::INFINITY;
+        for col in 0..k {
+            for _pass in 0..2 {
+                for prev in 0..col {
+                    let mut dot = 0.0;
+                    let mut comp = 0.0;
+                    for row in 0..d {
+                        neumaier_accumulate(z_chk[row * k + prev] * z_chk[row * k + col], &mut dot, &mut comp);
+                    }
+                    let r = dot + comp;
+                    for row in 0..d {
+                        z_chk[row * k + col] -= r * z_chk[row * k + prev];
+                    }
+                }
+            }
+            let mut n2 = 0.0;
+            let mut nc = 0.0;
+            for row in 0..d {
+                let v = z_chk[row * k + col];
+                neumaier_accumulate(v * v, &mut n2, &mut nc);
+            }
+            let nrm = (n2 + nc).sqrt();
+            if !nrm.is_finite() {
+                return (f64::INFINITY, "REJECTED_RANK_DEFICIENT");
+            }
+            if nrm > max_r {
+                max_r = nrm;
+            }
+            if nrm < min_r {
+                min_r = nrm;
+            }
+            if nrm > 0.0 {
+                let inv = 1.0 / nrm;
+                for row in 0..d {
+                    z_chk[row * k + col] *= inv;
+                }
+            }
+        }
+        let tau = 10.0 * f64::EPSILON * (d.max(k) as f64) * max_r.max(fro_norm);
+        if !min_r.is_finite() || min_r <= tau {
+            return (f64::INFINITY, "REJECTED_RANK_DEFICIENT");
+        }
+    }
+
     // ||Z_0||_2 <= ||Z_0||_F = 1.0 < sqrt(3): convergencia global garantizada sin trampa de subespacio nulo
     let inv_fro = 1.0 / fro_norm;
     for val in z.iter_mut() {
@@ -531,7 +588,7 @@ fn main() {
         } else if args[ai] == "--stress-nullspace-v" {
             stress_nullspace = true;
             ai += 1;
-        } else if args[ai] == "--stress-collinear" {
+        } else if args[ai] == "--stress-collinear" || args[ai] == "--stress-rank-deficient" {
             stress_rank_deficient = true;
             ai += 1;
         } else {
@@ -540,7 +597,7 @@ fn main() {
     }
 
     let total_elems = match d.checked_mul(k) {
-        Some(n) if d > 0 && d <= PMTP_MAX_DIM_D && k > 0 && k <= d && k <= PMTP_MAX_RANK_K => n,
+        Some(n) if d > 0 && d <= PMTP_MAX_DIM_D && k > 0 && k <= d && k <= PMTP_MAX_RANK_K && n <= PMTP_MAX_SLAB_ELEMS => n,
         _ => {
             eprintln!("FAIL: Dimensiones fuera de contrato ABI: D={}, k={}", d, k);
             std::process::exit(1);

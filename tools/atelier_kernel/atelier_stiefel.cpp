@@ -65,6 +65,7 @@ int main(int argc, char* argv[]) {
     uint32_t k = 16;
     bool use_memfd = true;
     bool stress_scale = false;
+    bool stress_collinear = false;
     const char* dump_slab_path = nullptr;
     if (argc >= 2 && !parse_strict_u32(argv[1], D)) {
         std::cerr << "FAIL: Argumento D invalido: " << argv[1] << "\n";
@@ -77,6 +78,7 @@ int main(int argc, char* argv[]) {
     for (int ai = 3; ai < argc; ++ai) {
         if (std::strcmp(argv[ai], "--shm-named") == 0) use_memfd = false;
         else if (std::strcmp(argv[ai], "--stress-extreme-scale") == 0) stress_scale = true;
+        else if (std::strcmp(argv[ai], "--stress-collinear") == 0 || std::strcmp(argv[ai], "--stress-rank-deficient") == 0) stress_collinear = true;
         else if (std::strcmp(argv[ai], "--dump-slab-file") == 0 && (ai + 1) < argc) {
             dump_slab_path = argv[++ai];
         }
@@ -99,6 +101,11 @@ int main(int argc, char* argv[]) {
     for (size_t i = 0; i < total_elems; ++i) {
         double val = static_cast<double>((static_cast<uint64_t>(i) * 1103515245ULL + 12345ULL) % 65536ULL) / 32768.0 - 1.0;
         Z[i] = val * scale_mul;
+    }
+    if (stress_collinear && k >= 2) {
+        for (uint32_t r = 0; r < D; ++r) {
+            Z[static_cast<size_t>(r) * k + 1] = -Z[static_cast<size_t>(r) * k];
+        }
     }
 
     uint32_t qdwh_iters = 0;
@@ -212,6 +219,7 @@ int main(int argc, char* argv[]) {
 
     bool dump_ok = true;
     if (dump_slab_path) {
+#if defined(_WIN32)
         std::ofstream ofs(dump_slab_path, std::ios::binary | std::ios::trunc);
         if (!ofs) {
             dump_ok = false;
@@ -222,6 +230,30 @@ int main(int argc, char* argv[]) {
             ofs.flush();
             dump_ok = ofs.good();
         }
+#else
+        int dfd = open(dump_slab_path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+        if (dfd < 0) {
+            dump_ok = false;
+        } else {
+            auto write_all = [](int fd, const void* ptr, size_t nbytes) -> bool {
+                const uint8_t* p = static_cast<const uint8_t*>(ptr);
+                size_t done = 0;
+                while (done < nbytes) {
+                    ssize_t w = ::write(fd, p + done, nbytes - done);
+                    if (w < 0) {
+                        if (errno == EINTR) continue;
+                        return false;
+                    }
+                    done += static_cast<size_t>(w);
+                }
+                return true;
+            };
+            dump_ok = (fchmod(dfd, S_IRUSR | S_IWUSR) == 0)
+                   && write_all(dfd, &header, sizeof(AtelierSlabHeader))
+                   && write_all(dfd, Z.data(), total_elems * sizeof(double));
+            if (close(dfd) != 0) dump_ok = false;
+        }
+#endif
     }
 
     if (!shm_ok || !abi_verified || !dump_ok || !std::isfinite(defect) || defect < 0.0 || defect > 1e-12) {

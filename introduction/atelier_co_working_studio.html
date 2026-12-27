@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src http://127.0.0.1:8766 http://localhost:8766; img-src 'self' data:; base-uri 'none'; form-action 'none';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-mE7OP/aoGTG6TwmuunKsfYS225ptviaWk1nP7S5wahI='; style-src 'self' 'unsafe-inline'; connect-src http://127.0.0.1:8766 http://localhost:8766; img-src 'self' data:; base-uri 'none'; form-action 'none';">
     <title>Atelier Co-Working Studio 2030 — IDE Soberano de Mathesis</title>
     <style>
         :root {
@@ -663,10 +663,10 @@
 
         <!-- Widget de Voz SOTA 2030 -->
         <div class="voice-widget">
-            <button class="btn-ui" onclick="promptUserVoice()" style="background: rgba(0, 229, 255, 0.15); border-color: var(--accent-cyan); color: var(--accent-cyan); font-weight: 700; padding: 3px 10px;" title="Atelier te pregunta por los parlantes qué quieres programar">
+            <button class="btn-ui" data-action="promptUserVoice" style="background: rgba(0, 229, 255, 0.15); border-color: var(--accent-cyan); color: var(--accent-cyan); font-weight: 700; padding: 3px 10px;" title="Atelier te pregunta por los parlantes qué quieres programar">
                 <span style="font-size: 13px;">🔊</span> "¿Qué quieres programar?"
             </button>
-            <button class="voice-btn" id="voiceToggleBtn" onclick="toggleVoiceControl()" title="Control por Voz (Web Speech API)">
+            <button class="voice-btn" id="voiceToggleBtn" data-action="toggleVoiceControl" title="Control por Voz (Web Speech API)">
                 <span id="voiceIcon">🎙️</span>
                 <span id="voiceStatusLabel">VOZ: INACTIVA</span>
             </button>
@@ -675,13 +675,13 @@
 
         <!-- Botonera Simétrica de 3 Acciones -->
         <div class="action-trio">
-            <button class="action-btn btn-eval" onclick="evaluateWithAI()" data-help="EVALUAR: La IA audita el AST del grafo, calcula condicionamiento y optimiza tensores">
+            <button class="action-btn btn-eval" data-action="evaluateWithAI" data-help="EVALUAR: La IA audita el AST del grafo, calcula condicionamiento y optimiza tensores">
                 <span>⚡</span> Evaluar (IA)
             </button>
-            <button class="action-btn btn-interp" onclick="runInterpreter()" data-help="INTERPRETAR: Corre paso a paso en Máquina Virtual Mathesis continua sin compilar">
+            <button class="action-btn btn-interp" data-action="runInterpreter" data-help="INTERPRETAR: Corre paso a paso en Máquina Virtual Mathesis continua sin compilar">
                 <span>▶</span> Interpretar
             </button>
-            <button class="action-btn btn-compile" onclick="openCompileModal()" data-help="COMPILAR: Abre menú políglota para exportar a Ada, Fortran, COBOL, Rust 1.100, Python 3.15...">
+            <button class="action-btn btn-compile" data-action="openCompileModal" data-help="COMPILAR: Abre menú políglota para exportar a Ada, Fortran, COBOL, Rust 1.100, Python 3.15...">
                 <span>⚙</span> Compilar
             </button>
         </div>
@@ -701,27 +701,27 @@
                 <div class="tree-children">
                     <div class="tree-folder">📁 src/ (Lógica Continua)</div>
                     <div class="tree-children">
-                        <div class="tree-file" onclick="switchToolTab('tab-pipeline')">
+                        <div class="tree-file" data-action="switchToolTab" data-arg="tab-pipeline">
                             <span>📜 pipeline.mth</span>
                             <span class="tree-badge">MTH</span>
                         </div>
-                        <div class="tree-file" onclick="selectLanguage('cobol')">
+                        <div class="tree-file" data-action="selectLanguage" data-arg="cobol">
                             <span>🏛️ STIEFEL.cbl</span>
                             <span class="tree-badge">COBOL</span>
                         </div>
-                        <div class="tree-file" onclick="selectLanguage('ada')">
+                        <div class="tree-file" data-action="selectLanguage" data-arg="ada">
                             <span>📐 stiefel_manifold.ads</span>
                             <span class="tree-badge">ADA</span>
                         </div>
-                        <div class="tree-file" onclick="selectLanguage('fortran')">
+                        <div class="tree-file" data-action="selectLanguage" data-arg="fortran">
                             <span>⚡ stiefel_manifold.f90</span>
                             <span class="tree-badge">F90</span>
                         </div>
-                        <div class="tree-file" onclick="selectLanguage('rust')">
+                        <div class="tree-file" data-action="selectLanguage" data-arg="rust">
                             <span>🦀 stiefel_manifold.rs</span>
                             <span class="tree-badge">RUST</span>
                         </div>
-                        <div class="tree-file" onclick="selectLanguage('python')">
+                        <div class="tree-file" data-action="selectLanguage" data-arg="python">
                             <span>🐍 stiefel_manifold.py</span>
                             <span class="tree-badge">PY</span>
                         </div>
@@ -751,22 +751,22 @@
             
             <!-- Barra de Herramientas SOTA 2030 -->
             <div class="tools-bar">
-                <div class="tool-tab active" id="tab-pipeline" onclick="switchToolTab('tab-pipeline')">
+                <div class="tool-tab active" id="tab-pipeline" data-action="switchToolTab" data-arg="tab-pipeline">
                     <span>🔀</span> Grafo de Pipeline
                 </div>
-                <div class="tool-tab" id="tab-code" onclick="switchToolTab('tab-code')">
+                <div class="tool-tab" id="tab-code" data-action="switchToolTab" data-arg="tab-code">
                     <span>📜</span> Exportador Universal (Ada/Fortran/COBOL/Rust/Py)
                 </div>
-                <div class="tool-tab" id="tab-manifold" onclick="switchToolTab('tab-manifold')">
+                <div class="tool-tab" id="tab-manifold" data-action="switchToolTab" data-arg="tab-manifold">
                     <span>🌐</span> Proyector Stiefel 3D
                 </div>
-                <div class="tool-tab" id="tab-neumaier" onclick="switchToolTab('tab-neumaier')">
+                <div class="tool-tab" id="tab-neumaier" data-action="switchToolTab" data-arg="tab-neumaier">
                     <span>⚖️</span> Monitor Neumaier & κ(X)
                 </div>
-                <div class="tool-tab" id="tab-economy" onclick="switchToolTab('tab-economy')">
+                <div class="tool-tab" id="tab-economy" data-action="switchToolTab" data-arg="tab-economy">
                     <span>💰</span> Economía de Tokens
                 </div>
-                <div class="tool-tab" id="tab-speech" onclick="switchToolTab('tab-speech')">
+                <div class="tool-tab" id="tab-speech" data-action="switchToolTab" data-arg="tab-speech">
                     <span>🎙️</span> Meta Speech & Fine-Tuning
                 </div>
             </div>
@@ -782,13 +782,13 @@
                                 <span>1. Ingesta Fuente</span>
                                 <span class="node-type-pill">SOURCE</span>
                             </div>
-                            <button onclick="deleteNode('card_1')" class="btn-ui" style="padding: 1px 6px;">✕</button>
+                            <button data-action="deleteNode" data-arg="card_1" class="btn-ui" style="padding: 1px 6px;">✕</button>
                         </div>
                         <textarea class="node-editor" id="code_1" data-help="Nodo 1: Generación de tensor perturbado en D=1024">output_data = [sin(0.013 * i) + 0.25 * cos(0.007 * i) for i in range(1024)]</textarea>
                     </div>
 
                     <div class="insert-divider">
-                        <button class="insert-btn" onclick="insertStep('card_1')" data-help="Intercalar paso">+ Intercalar Proceso en el Medio</button>
+                        <button class="insert-btn" data-action="insertStep" data-arg="card_1" data-help="Intercalar paso">+ Intercalar Proceso en el Medio</button>
                     </div>
 
                     <div class="node-card" id="card_2">
@@ -797,14 +797,14 @@
                                 <span>2. Filtro Normalizador Neumaier</span>
                                 <span class="node-type-pill">FILTER</span>
                             </div>
-                            <button onclick="deleteNode('card_2')" class="btn-ui" style="padding: 1px 6px;">✕</button>
+                            <button data-action="deleteNode" data-arg="card_2" class="btn-ui" style="padding: 1px 6px;">✕</button>
                         </div>
                         <textarea class="node-editor" id="code_2" data-help="Nodo 2: Acumulador compensado Neumaier para garantizar deriva < 1e-15"># Acumulador compensado Neumaier
 t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                     </div>
 
                     <div class="insert-divider">
-                        <button class="insert-btn" onclick="insertStep('card_2')" data-help="Intercalar paso">+ Intercalar Proceso en el Medio</button>
+                        <button class="insert-btn" data-action="insertStep" data-arg="card_2" data-help="Intercalar paso">+ Intercalar Proceso en el Medio</button>
                     </div>
 
                     <div class="node-card" id="card_3">
@@ -813,7 +813,7 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                                 <span>3. Retracción Polar Stiefel</span>
                                 <span class="node-type-pill">MATHESIS_STIEFEL</span>
                             </div>
-                            <button onclick="deleteNode('card_3')" class="btn-ui" style="padding: 1px 6px;">✕</button>
+                            <button data-action="deleteNode" data-arg="card_3" class="btn-ui" style="padding: 1px 6px;">✕</button>
                         </div>
                         <textarea class="node-editor" id="code_3" data-help="Nodo 3: Retracción polar isométrica W^T W = I_16">MATHESIS_STIEFEL {
     MANIFOLD: St(k=16, D=1024)
@@ -827,21 +827,21 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                 <div class="view-pane" id="view-code">
                     <div class="code-view-container">
                         <div class="lang-selector-strip">
-                            <button class="lang-btn active" onclick="selectLanguage('ada')">📐 Ada 2022</button>
-                            <button class="lang-btn" onclick="selectLanguage('fortran')">⚡ Fortran 2023</button>
-                            <button class="lang-btn" onclick="selectLanguage('cobol')">🏛️ COBOL (FP64)</button>
-                            <button class="lang-btn" onclick="selectLanguage('python')">🐍 Python 3.15</button>
-                            <button class="lang-btn" onclick="selectLanguage('rust')">🦀 Rust 1.100</button>
-                            <button class="lang-btn" onclick="selectLanguage('cpp')">⚙️ C++20</button>
-                            <button class="lang-btn" onclick="selectLanguage('zig')">⚡ Zig 0.14</button>
-                            <button class="lang-btn" onclick="selectLanguage('julia')">🟣 Julia</button>
+                            <button class="lang-btn active" data-action="selectLanguage" data-arg="ada">📐 Ada 2022</button>
+                            <button class="lang-btn" data-action="selectLanguage" data-arg="fortran">⚡ Fortran 2023</button>
+                            <button class="lang-btn" data-action="selectLanguage" data-arg="cobol">🏛️ COBOL (FP64)</button>
+                            <button class="lang-btn" data-action="selectLanguage" data-arg="python">🐍 Python 3.15</button>
+                            <button class="lang-btn" data-action="selectLanguage" data-arg="rust">🦀 Rust 1.100</button>
+                            <button class="lang-btn" data-action="selectLanguage" data-arg="cpp">⚙️ C++20</button>
+                            <button class="lang-btn" data-action="selectLanguage" data-arg="zig">⚡ Zig 0.14</button>
+                            <button class="lang-btn" data-action="selectLanguage" data-arg="julia">🟣 Julia</button>
                         </div>
                         <div class="code-display-box" id="codeOutputBox"></div>
                         <div class="code-action-strip">
                             <span id="compilerCommandHelp" style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);"></span>
                             <div style="display: flex; gap: 8px;">
-                                <button class="btn-ui" onclick="copyCodeToClipboard()">📋 Copiar Código</button>
-                                <button class="btn-ui" onclick="downloadCurrentCode()">💾 Descargar Archivo</button>
+                                <button class="btn-ui" data-action="copyCodeToClipboard">📋 Copiar Código</button>
+                                <button class="btn-ui" data-action="downloadCurrentCode">💾 Descargar Archivo</button>
                             </div>
                         </div>
                     </div>
@@ -970,13 +970,13 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
     </footer>
 
     <!-- Modal de Compilación -->
-    <div class="modal-overlay" id="compileModal" onclick="if(event.target===this) closeCompileModal();">
+    <div class="modal-overlay" id="compileModal" data-overlay-close="compileModal">
         <div class="modal-box">
             <div class="modal-header">
                 <div class="modal-title">
                     <span>⚡</span> Opciones de Compilación y Colapso Políglota SOTA 2030
                 </div>
-                <button class="modal-close" onclick="closeCompileModal()">✕</button>
+                <button class="modal-close" data-action="closeCompileModal">✕</button>
             </div>
             <div class="modal-body">
                 <div class="target-section">
@@ -984,15 +984,15 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                         <span>⚙️</span> 1. Binario Nativo de Silicio (Directo a Opcodes Máquina SSE2/AVX2)
                     </div>
                     <div class="target-options-os">
-                        <div class="target-card selected" onclick="selectModalTarget('win_pe64')">
+                        <div class="target-card selected" data-action="selectModalTarget" data-arg="win_pe64">
                             <span class="target-name">🪟 Windows (PE64)</span>
                             <span class="target-desc">mathesis2bin SSE2 puro (2.0 KB). Cero CRT. Exit Code 0.</span>
                         </div>
-                        <div class="target-card" onclick="selectModalTarget('linux_elf64')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="linux_elf64">
                             <span class="target-name">🐧 Linux (ELF64)</span>
                             <span class="target-desc">x86_64 directo sin libc para ALADIN / Debian 13.</span>
                         </div>
-                        <div class="target-card" onclick="selectModalTarget('mac_macho')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="mac_macho">
                             <span class="target-name">🍎 macOS (Mach-O)</span>
                             <span class="target-desc">Mach-O 64-bit para silicio x86_64 / ARM.</span>
                         </div>
@@ -1004,35 +1004,35 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                         <span>📜 2. Colapsar en Lenguaje Soberano de Producción</span>
                     </div>
                     <div class="target-options-lang">
-                        <div class="target-card" onclick="selectModalTarget('ada')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="ada">
                             <span class="target-name">📐 Ada 2022</span>
                             <span class="target-desc">SPARK formalmente provable, IEEE digits 18.</span>
                         </div>
-                        <div class="target-card" onclick="selectModalTarget('fortran')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="fortran">
                             <span class="target-name">⚡ Fortran 2023</span>
                             <span class="target-desc">DO CONCURRENT, real64, BLAS/LAPACK nativo.</span>
                         </div>
-                        <div class="target-card" onclick="selectModalTarget('cobol')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="cobol">
                             <span class="target-name">🏛️ COBOL (FP64)</span>
                             <span class="target-desc">USAGE COMP-2 desacoplado de la interfaz Web.</span>
                         </div>
-                        <div class="target-card" onclick="selectModalTarget('python')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="python">
                             <span class="target-name">🐍 Python 3.15</span>
                             <span class="target-desc">Vectorizado, ctypes, memfd_create, 0 tokens.</span>
                         </div>
-                        <div class="target-card" onclick="selectModalTarget('rust')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="rust">
                             <span class="target-name">🦀 Rust 1.100</span>
                             <span class="target-desc">#![no_std], core::simd, Seqlock atómico.</span>
                         </div>
-                        <div class="target-card" onclick="selectModalTarget('cpp')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="cpp">
                             <span class="target-name">⚙️ C++20</span>
                             <span class="target-desc">AVX2/AVX-512 intrinsics, QDWH Halley.</span>
                         </div>
-                        <div class="target-card" onclick="selectModalTarget('zig')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="zig">
                             <span class="target-name">⚡ Zig 0.14</span>
                             <span class="target-desc">Zero-libc, control manual de asignación.</span>
                         </div>
-                        <div class="target-card" onclick="selectModalTarget('julia')">
+                        <div class="target-card" data-action="selectModalTarget" data-arg="julia">
                             <span class="target-name">🟣 Julia</span>
                             <span class="target-desc">@turbo SIMD para cálculo científico.</span>
                         </div>
@@ -1044,8 +1044,8 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                     Destino: Windows PE64 SSE2
                 </span>
                 <div style="display: flex; gap: 8px;">
-                    <button class="btn-ui" onclick="closeCompileModal()">Cancelar</button>
-                    <button class="btn-ui" style="background: rgba(255, 171, 0, 0.2); border-color: var(--accent-amber); color: var(--accent-amber);" onclick="executeCompilation()">
+                    <button class="btn-ui" data-action="closeCompileModal">Cancelar</button>
+                    <button class="btn-ui" style="background: rgba(255, 171, 0, 0.2); border-color: var(--accent-amber); color: var(--accent-amber);" data-action="executeCompilation">
                         ⚡ Generar y Exportar
                     </button>
                 </div>
@@ -1541,11 +1541,10 @@ end`
 
         function _makeSafeNodeId() {
             const bytes = new Uint8Array(6);
-            if (window.crypto && window.crypto.getRandomValues) {
-                window.crypto.getRandomValues(bytes);
-            } else {
-                for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+            if (!window.crypto || !window.crypto.getRandomValues) {
+                throw new Error("WebCrypto API requerida para generar identificadores seguros.");
             }
+            window.crypto.getRandomValues(bytes);
             return "card_" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
         }
 
@@ -1650,7 +1649,11 @@ end`
                 if (res.stderr) {
                     log(`[STDERR] ${res.stderr}`);
                 }
-                speakText(`Ejecución en silicio completada con código de salida ${res.exit_code}.`);
+                if (Number(res.exit_code) === 0) {
+                    speakText("Ejecución en silicio completada correctamente con código cero.");
+                } else {
+                    speakText(`Atención: la ejecución en silicio terminó con error, código de salida ${res.exit_code}.`);
+                }
             } catch (err) {
                 log("[MODO VISTA PREVIA ESTÁTICA] Backend http://127.0.0.1:8766 no activo. Inicia 'python aiide_server.py' para ejecución real en silicio.");
             }
@@ -1757,6 +1760,37 @@ end`
 
         // Inicialización
         selectLanguage("rust");
+
+        // --- Event delegation (CSP strict: zero inline on* handlers) ---
+        document.addEventListener("DOMContentLoaded", () => {
+            const ATELIER_ACTIONS = {
+                closeCompileModal: () => closeCompileModal(),
+                copyCodeToClipboard: () => copyCodeToClipboard(),
+                deleteNode: (arg) => deleteNode(arg),
+                downloadCurrentCode: () => downloadCurrentCode(),
+                evaluateWithAI: () => evaluateWithAI(),
+                executeCompilation: () => executeCompilation(),
+                insertStep: (arg) => insertStep(arg),
+                openCompileModal: () => openCompileModal(),
+                promptUserVoice: () => promptUserVoice(),
+                runInterpreter: () => runInterpreter(),
+                selectLanguage: (arg) => selectLanguage(arg),
+                selectModalTarget: (arg) => selectModalTarget(arg),
+                switchToolTab: (arg) => switchToolTab(arg),
+                toggleVoiceControl: () => toggleVoiceControl(),
+            };
+            document.addEventListener("click", (event) => {
+                const overlay = event.target.closest("[data-overlay-close]");
+                if (overlay && event.target === overlay) {
+                    closeCompileModal();
+                    return;
+                }
+                const el = event.target.closest("[data-action]");
+                if (!el) return;
+                const fn = ATELIER_ACTIONS[el.dataset.action];
+                if (fn) fn(el.dataset.arg);
+            });
+        });
     </script>
 </body>
 </html>

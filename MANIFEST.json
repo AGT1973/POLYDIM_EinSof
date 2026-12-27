@@ -461,12 +461,12 @@
       "bytes": 16220
     },
     "ui/atelier_co_working_studio.html": {
-      "sha256_lf": "58303b4ca840b83e25c9b4b538b056140eaae658aeb15d476d461e73c2cd129f",
-      "bytes": 75290
+      "sha256_lf": "0880d9ccf27231390a11971aa7fdeaa9a0d1e23873ed810655ba5754a6adf218",
+      "bytes": 77510
     },
     "ui/suite_cockpit.html": {
-      "sha256_lf": "c62009d0a57bbfee4c03c69ad2a8d3453398786a309753b79382eb10b42ad5b0",
-      "bytes": 87331
+      "sha256_lf": "fa589fb9dadc501d5f54f5c01c223cd72682734da5f8fa71f9d3c8636441120a",
+      "bytes": 89422
     },
     "pytest.ini": {
       "sha256_lf": "8b08b3f6a506c8302f3429fce9dfc1d2ae11cf6e1816a5f83a1c8cb941f7ac6f",
@@ -537,20 +537,20 @@
       "bytes": 13314
     },
     "tools/atelier_kernel/README.md": {
-      "sha256_lf": "eca939d79a879ba7892bef437aafdfecc73a57aaf64427014eda84108dcbf805",
-      "bytes": 2210
+      "sha256_lf": "20d581fc202316148d6714d2de4827fd1c1561f6573ef49a27fb60939b909e3e",
+      "bytes": 3236
     },
     "tools/atelier_kernel/atelier_abi.hpp": {
-      "sha256_lf": "2354e6e331975d6a285d02112e2d3ca5697227d58e7b1c95d2484f8b043d2b4c",
-      "bytes": 31352
+      "sha256_lf": "37663558fa220bc751080bc67328bdb0ef9ce39ac6bc43552a405140f5d93138",
+      "bytes": 34941
     },
     "tools/atelier_kernel/atelier_stiefel.cpp": {
-      "sha256_lf": "7d242105a4a29dd3ab4ca4fe7165c0a643e6df7c08ae3ada7bd44b328ae57716",
-      "bytes": 10615
+      "sha256_lf": "8dcd2d79c1eb4bedb8fe34e04a25fcddb5e1fe6fe542f3043c353565d2b0a884",
+      "bytes": 11993
     },
     "tools/atelier_kernel/atelier_stiefel.rs": {
-      "sha256_lf": "92f1002bcff21647c6e5ca87e76858ad0e1535d6f2f38ebe2aae3dca3a3195af",
-      "bytes": 25249
+      "sha256_lf": "fa0cd0a577864deac12d37854654a185769efe0262ba6fe57182a16d2659d2c9",
+      "bytes": 27489
     },
     "tools/atelier_kernel/build.bat": {
       "sha256_lf": "4d0dc06f348e29cf5207fe4617f79f570a5c46a7c422a49c9816d7ace8733c3c",

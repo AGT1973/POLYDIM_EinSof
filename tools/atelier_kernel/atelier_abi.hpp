@@ -10,6 +10,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <cstdio>
+#include <cstdlib>
+#include <cerrno>
 #include <limits>
 #include <mutex>
 #include <vector>
@@ -161,14 +164,51 @@ inline uint64_t compute_slab_v2_mac64(
     const double* payload,
     size_t num_elems
 ) {
-    const uint8_t* hbytes = reinterpret_cast<const uint8_t*>(&hdr);
+    if (!key) return 0ULL;
+    if (num_elems > (std::numeric_limits<size_t>::max() / sizeof(double))) return 0ULL;
+    if (num_elems > 0 && !payload) return 0ULL;
     const size_t payload_bytes = num_elems * sizeof(double);
-    std::vector<uint8_t> buf(56 + payload_bytes);
-    std::memcpy(buf.data(), hbytes, 56);
-    if (payload && payload_bytes > 0) {
-        std::memcpy(buf.data() + 56, payload, payload_bytes);
+    if (payload_bytes > (std::numeric_limits<size_t>::max() - 56)) return 0ULL;
+    auto rotl64 = [](uint64_t x, int b) -> uint64_t { return (x << b) | (x >> (64 - b)); };
+    auto read_le64 = [](const uint8_t* p) -> uint64_t {
+        uint64_t v = 0;
+        for (int i = 0; i < 8; ++i) v |= static_cast<uint64_t>(p[i]) << (8 * i);
+        return v;
+    };
+    uint64_t k0 = read_le64(key);
+    uint64_t k1 = read_le64(key + 8);
+    uint64_t v0 = 0x736f6d6570736575ULL ^ k0;
+    uint64_t v1 = 0x646f72616e646f6dULL ^ k1;
+    uint64_t v2 = 0x6c7967656e657261ULL ^ k0;
+    uint64_t v3 = 0x7465646279746573ULL ^ k1;
+    auto sipround = [&]() {
+        v0 += v1; v1 = rotl64(v1, 13); v1 ^= v0; v0 = rotl64(v0, 32);
+        v2 += v3; v3 = rotl64(v3, 16); v3 ^= v2;
+        v0 += v3; v3 = rotl64(v3, 21); v3 ^= v0;
+        v2 += v1; v1 = rotl64(v1, 17); v1 ^= v2; v2 = rotl64(v2, 32);
+    };
+    const uint8_t* hbytes = reinterpret_cast<const uint8_t*>(&hdr);
+    for (size_t off = 0; off < 56; off += 8) {
+        uint64_t m = read_le64(hbytes + off);
+        v3 ^= m;
+        for (int i = 0; i < 2; ++i) sipround();
+        v0 ^= m;
     }
-    return siphash24_u64(key, buf.data(), buf.size());
+    const size_t total_len = 56 + payload_bytes;
+    const uint8_t* pbytes = reinterpret_cast<const uint8_t*>(payload);
+    for (size_t i = 0; i < num_elems; ++i) {
+        uint64_t m = read_le64(pbytes + i * 8);
+        v3 ^= m;
+        for (int r = 0; r < 2; ++r) sipround();
+        v0 ^= m;
+    }
+    uint64_t b = static_cast<uint64_t>(total_len) << 56;
+    v3 ^= b;
+    for (int i = 0; i < 2; ++i) sipround();
+    v0 ^= b;
+    v2 ^= 0xff;
+    for (int i = 0; i < 4; ++i) sipround();
+    return (v0 ^ v1) ^ (v2 ^ v3);
 }
 
 // Streaming zero-copy SipHash-2-4 sobre cabecera inmutable [0..48) + payload (48 % 8 == 0)
@@ -349,14 +389,25 @@ inline void get_process_key16(uint8_t out_k16[16]) {
     size_t key_len = 0;
 #if defined(_WIN32)
     size_t env_len = 0;
-    if (getenv_s(&env_len, key_buf, sizeof(key_buf), "PMTP_SHM_KEY") == 0 && env_len > 1) {
+    errno_t grc = getenv_s(&env_len, key_buf, sizeof(key_buf), "PMTP_SHM_KEY");
+    if (grc == ERANGE || env_len > sizeof(key_buf)) {
+        explicit_zeroize(key_buf, sizeof(key_buf));
+        std::fprintf(stderr, "FAIL: PMTP_SHM_KEY excede el maximo permitido de %zu bytes.\n", sizeof(key_buf) - 1);
+        std::exit(1);
+    }
+    if (grc == 0 && env_len > 1) {
         key_len = env_len - 1;
         has_env = true;
     }
 #else
     const char* env_key = std::getenv("PMTP_SHM_KEY");
     if (env_key && env_key[0] != '\0') {
-        key_len = (std::min)(std::strlen(env_key), sizeof(key_buf));
+        size_t raw_len = std::strlen(env_key);
+        if (raw_len > sizeof(key_buf)) {
+            std::fprintf(stderr, "FAIL: PMTP_SHM_KEY excede el maximo permitido de %zu bytes.\n", sizeof(key_buf));
+            std::exit(1);
+        }
+        key_len = raw_len;
         std::memcpy(key_buf, env_key, key_len);
         has_env = true;
     }
@@ -561,7 +612,17 @@ inline bool mgs_qr(std::vector<double>& Q_mat, std::vector<double>& R_mat, uint3
             neumaier_accumulate(v * v, nrm_s, nrm_c);
         }
         double nrm = std::sqrt(nrm_s + nrm_c);
-        if (!std::isfinite(nrm) || nrm <= 1e-18) return false;
+        double max_diag = 0.0;
+        for (uint32_t d_i = 0; d_i < j; ++d_i) {
+            double dv = std::abs(R_mat[static_cast<size_t>(d_i) * cols + d_i]);
+            if (dv > max_diag) max_diag = dv;
+        }
+        if (nrm > max_diag) max_diag = nrm;
+        const double rtol = std::max(
+            1e-15,
+            10.0 * std::numeric_limits<double>::epsilon() * static_cast<double>(std::max(rows, cols)) * max_diag
+        );
+        if (!std::isfinite(nrm) || nrm <= rtol) return false;
         R_mat[static_cast<size_t>(j) * cols + j] = nrm;
         double inv = 1.0 / nrm;
         for (uint32_t r = 0; r < rows; ++r) {
@@ -650,6 +711,29 @@ inline double retract_stiefel_qdwh(
     double inv_alpha = 1.0 / alpha;
     for (size_t i = 0; i < n_elems; ++i) {
         Q[i] = Z_scaled[i] * inv_alpha;
+    }
+
+    // Gate pre-iteracion escala-relativo de rango completo: tau = c * eps * max(D, k) * ||Z_scaled||_F
+    // (evita normalizar residuos de redondeo en matrices colineales / rango deficiente)
+    {
+        std::vector<double> Q_chk = Z_scaled;
+        std::vector<double> R_chk;
+        if (!mgs_qr(Q_chk, R_chk, D, k)) {
+            if (solver_used) *solver_used = PolarSolverUsed::REJECTED_INVALID;
+            return std::numeric_limits<double>::infinity();
+        }
+        double max_r = 0.0;
+        double min_r = std::numeric_limits<double>::infinity();
+        for (uint32_t j = 0; j < k; ++j) {
+            double rjj = std::abs(R_chk[static_cast<size_t>(j) * k + j]);
+            if (rjj > max_r) max_r = rjj;
+            if (rjj < min_r) min_r = rjj;
+        }
+        const double tau = 10.0 * std::numeric_limits<double>::epsilon() * static_cast<double>(std::max(D, k)) * std::max(max_r, fro_norm);
+        if (!std::isfinite(min_r) || min_r <= tau) {
+            if (solver_used) *solver_used = PolarSolverUsed::REJECTED_INVALID;
+            return std::numeric_limits<double>::infinity();
+        }
     }
 
     // Estimacion rapida de cota inferior L0 <= sigma_min(Q) via potencia inversa en factor Cholesky (k x k)

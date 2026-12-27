@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0AiCCe1Zup9Gpu2+j9ODvtw+MsV1Iw/CmWbKGaCfjZI='; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none';">
   <title>POLYDIM SUITE — Sovereign AI Cockpit & Atelier IDE</title>
   <style>
     :root {
@@ -501,16 +501,16 @@
 
     <!-- Navigation Tabs -->
     <nav class="nav-tabs">
-      <button class="nav-btn active" onclick="switchTab('tab-overview')">🚀 Overview</button>
-      <button class="nav-btn" onclick="switchTab('tab-sensors')">🌊 Sensores Zero-IA</button>
-      <button class="nav-btn" onclick="switchTab('tab-simulator')">⚡ Con vs Sin PMTP</button>
-      <button class="nav-btn" onclick="switchTab('tab-colab')">🧪 Colab 1-Clic Hub</button>
-      <button class="nav-btn" onclick="switchTab('tab-council')">⚖️ CouncilAI Sabios</button>
-      <button class="nav-btn" onclick="switchTab('tab-mathesis')">⚙️ Mathesis & Atelier</button>
-      <button class="nav-btn" onclick="switchTab('tab-ghostswarm')">🌐 GhostSwarm</button>
-      <button class="nav-btn" onclick="switchTab('tab-omnivault')">🧠 OmniVault</button>
-      <button class="nav-btn" onclick="switchTab('tab-quantum')">⚛️ Telemetría Cuántica</button>
-      <button class="nav-btn" onclick="switchTab('tab-install')">📥 Agent Bootstrap</button>
+      <button class="nav-btn active" data-on-onclick="switchTab" data-arg="tab-overview">🚀 Overview</button>
+      <button class="nav-btn" data-on-onclick="switchTab" data-arg="tab-sensors">🌊 Sensores Zero-IA</button>
+      <button class="nav-btn" data-on-onclick="switchTab" data-arg="tab-simulator">⚡ Con vs Sin PMTP</button>
+      <button class="nav-btn" data-on-onclick="switchTab" data-arg="tab-colab">🧪 Colab 1-Clic Hub</button>
+      <button class="nav-btn" data-on-onclick="switchTab" data-arg="tab-council">⚖️ CouncilAI Sabios</button>
+      <button class="nav-btn" data-on-onclick="switchTab" data-arg="tab-mathesis">⚙️ Mathesis & Atelier</button>
+      <button class="nav-btn" data-on-onclick="switchTab" data-arg="tab-ghostswarm">🌐 GhostSwarm</button>
+      <button class="nav-btn" data-on-onclick="switchTab" data-arg="tab-omnivault">🧠 OmniVault</button>
+      <button class="nav-btn" data-on-onclick="switchTab" data-arg="tab-quantum">⚛️ Telemetría Cuántica</button>
+      <button class="nav-btn" data-on-onclick="switchTab" data-arg="tab-install">📥 Agent Bootstrap</button>
     </nav>
 
     <!-- System Telemetry Badge -->
@@ -583,8 +583,8 @@
             </p>
           </div>
           <div style="display: flex; gap: 0.5rem;">
-            <button class="btn" onclick="switchTab('tab-sensors')">🌊 Sensores Zero-IA</button>
-            <button class="btn btn-secondary" onclick="switchTab('tab-simulator')">⚡ Simulador Con/Sin PMTP</button>
+            <button class="btn" data-on-onclick="switchTab" data-arg="tab-sensors">🌊 Sensores Zero-IA</button>
+            <button class="btn btn-secondary" data-on-onclick="switchTab" data-arg="tab-simulator">⚡ Simulador Con/Sin PMTP</button>
           </div>
         </div>
       </div>
@@ -632,7 +632,7 @@
         <div class="grid-3" style="margin-bottom: 1.25rem;">
           <div>
             <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 0.4rem;">ESPECTRO / DOMINIO FÍSICO:</label>
-            <select id="sensor-domain" class="input-field" onchange="changeSensorDomain()">
+            <select id="sensor-domain" class="input-field" data-on-onchange="changeSensorDomain">
               <option value="audio_mic" selected>🎤 Voz Humana 1D (Micrófono Web Audio / STFT)</option>
               <option value="rf_iq">📡 Señal Electromagnética RF (I/Q en Cuadratura / Hilbert)</option>
               <option value="wavelet_2d">🖼️ Campo Óptico 2D (Píxeles &rarr; Wavelet Daubechies)</option>
@@ -643,14 +643,14 @@
           <div>
             <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 0.4rem;">OPERACIÓN EN SILICIO (ZERO-IA):</label>
             <div style="display: flex; gap: 0.5rem;">
-              <button class="btn" id="btn-toggle-mic" onclick="toggleSensorStream()">🎤 Iniciar Captura en Vivo</button>
-              <button class="btn btn-secondary" onclick="triggerSyntheticPulse()">⚡ Pulso Físico</button>
+              <button class="btn" id="btn-toggle-mic" data-on-onclick="toggleSensorStream">🎤 Iniciar Captura en Vivo</button>
+              <button class="btn btn-secondary" data-on-onclick="triggerSyntheticPulse">⚡ Pulso Físico</button>
             </div>
           </div>
 
           <div>
             <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 0.4rem;">DESTINO TENSORIAL PMTP:</label>
-            <button class="btn btn-secondary" style="width: 100%; border-color: var(--accent-cyan); color: var(--accent-cyan);" onclick="injectTensorToShm()">
+            <button class="btn btn-secondary" style="width: 100%; border-color: var(--accent-cyan); color: var(--accent-cyan);" data-on-onclick="injectTensorToShm">
               📥 Inyectar a PmtpShmBus (Arena R15)
             </button>
           </div>
@@ -769,11 +769,11 @@
               <!-- Simulador Manual de Estados Afectivos para Pruebas -->
               <div style="display: flex; gap: 0.35rem; align-items: center;">
                 <span style="font-size: 0.7rem; color: var(--text-muted);">FORZAR PRUEBA:</span>
-                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #f43f5e;" onclick="simulateMood('anger')">😡 Enojo</button>
-                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #f59e0b;" onclick="simulateMood('anxiety')">😰 Ansiedad</button>
-                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #94a3b8;" onclick="simulateMood('fatigue')">🥱 Fatiga</button>
-                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #10b981;" onclick="simulateMood('flow')">🚀 Flow</button>
-                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #00e5ff;" onclick="simulateMood('calm')">🧘 Calma</button>
+                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #f43f5e;" data-on-onclick="simulateMood" data-arg="anger">😡 Enojo</button>
+                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #f59e0b;" data-on-onclick="simulateMood" data-arg="anxiety">😰 Ansiedad</button>
+                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #94a3b8;" data-on-onclick="simulateMood" data-arg="fatigue">🥱 Fatiga</button>
+                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #10b981;" data-on-onclick="simulateMood" data-arg="flow">🚀 Flow</button>
+                <button class="btn btn-secondary" style="font-size: 0.68rem; padding: 0.2rem 0.5rem; color: #00e5ff;" data-on-onclick="simulateMood" data-arg="calm">🧘 Calma</button>
               </div>
             </div>
           </div>
@@ -796,7 +796,7 @@
         <div class="grid-3" style="margin-bottom: 1.25rem;">
           <div>
             <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 0.4rem;">MODELO DE FRONTERA A EVALUAR:</label>
-            <select id="sim-model" class="input-field" onchange="updateSimulator()">
+            <select id="sim-model" class="input-field" data-on-onchange="updateSimulator">
               <option value="qwen15">Qwen 3 1.5B (Didáctico — St(1024, 2048))</option>
               <option value="qwen8" selected>Qwen 3 8B (Mid-Range — St(2048, 4096))</option>
               <option value="deepseek">DeepSeek V4.1 Flash (MoE Razonamiento — St(2048, 5120))</option>
@@ -810,14 +810,14 @@
             <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 0.4rem;">
               SALTOS DE RAZONAMIENTO (HOPS): <span id="hops-value" style="color: var(--accent-cyan); font-family: var(--font-mono);">5 saltos</span>
             </label>
-            <input type="range" id="sim-hops" min="1" max="20" value="5" style="width: 100%; accent-color: var(--accent-cyan);" oninput="updateSimulator()">
+            <input type="range" id="sim-hops" min="1" max="20" value="5" style="width: 100%; accent-color: var(--accent-cyan);" data-on-oninput="updateSimulator">
           </div>
 
           <div>
             <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 0.4rem;">
               COSTO API BASELINE ($ / 1M TOKENS):
             </label>
-            <input type="number" id="sim-price" class="input-field" value="2.50" step="0.5" oninput="updateSimulator()">
+            <input type="number" id="sim-price" class="input-field" value="2.50" step="0.5" data-on-oninput="updateSimulator">
           </div>
         </div>
 
@@ -912,7 +912,7 @@
             </p>
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <code style="font-size: 0.72rem; color: #94a3b8;">polydim_colab_benchmark_kit.ipynb</code>
-              <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/benchmarks/polydim_colab_benchmark_kit.ipynb" target="_blank" class="btn-colab">
+              <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/benchmarks/polydim_colab_benchmark_kit.ipynb" target="_blank" class="btn-colab" rel="noopener noreferrer">
                 <span>🚀 Abrir en Colab</span>
               </a>
             </div>
@@ -929,7 +929,7 @@
             </p>
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <code style="font-size: 0.72rem; color: #94a3b8;">polydim_colab_suite_20_benchmarks.ipynb</code>
-              <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/benchmarks/polydim_colab_suite_20_benchmarks.ipynb" target="_blank" class="btn-colab">
+              <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/benchmarks/polydim_colab_suite_20_benchmarks.ipynb" target="_blank" class="btn-colab" rel="noopener noreferrer">
                 <span>🚀 Abrir en Colab</span>
               </a>
             </div>
@@ -946,7 +946,7 @@
             </p>
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <code style="font-size: 0.72rem; color: #94a3b8;">polydim_colab_turing_t4_benchmark.ipynb</code>
-              <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/benchmarks/polydim_colab_turing_t4_benchmark.ipynb" target="_blank" class="btn-colab">
+              <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/benchmarks/polydim_colab_turing_t4_benchmark.ipynb" target="_blank" class="btn-colab" rel="noopener noreferrer">
                 <span>🚀 Abrir en Colab</span>
               </a>
             </div>
@@ -963,7 +963,7 @@
             </p>
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <code style="font-size: 0.72rem; color: #94a3b8;">polydim_two_models_transfer_colab.ipynb</code>
-              <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/benchmarks/polydim_two_models_transfer_colab.ipynb" target="_blank" class="btn-colab">
+              <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/benchmarks/polydim_two_models_transfer_colab.ipynb" target="_blank" class="btn-colab" rel="noopener noreferrer">
                 <span>🚀 Abrir en Colab</span>
               </a>
             </div>
@@ -985,7 +985,7 @@
 
         <div style="margin: 1rem 0;">
           <input type="text" id="council-input" class="input-field" placeholder="Escribe un problema o teorema a deliberar..." value="¿Por qué la transferencia continua en Stiefel supera a la serialización autoregresiva en agentes autónomos?">
-          <button class="btn" onclick="runCouncilDebate()">Iniciar Deliberación del Tribunal</button>
+          <button class="btn" data-on-onclick="runCouncilDebate">Iniciar Deliberación del Tribunal</button>
         </div>
 
         <div class="consensus-bar-wrapper">
@@ -1054,7 +1054,7 @@
 
         <div class="grid-2">
           <div>
-            <textarea class="input-field" style="height: 220px; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.4;" id="mth-code" oninput="liveValidateMathesis()">
+            <textarea class="input-field" style="height: 220px; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.4;" id="mth-code" data-on-oninput="liveValidateMathesis">
 // Mathesis Geometric Kernel Source
 manifold Stiefel_D4096 {
     dimension: 4096;
@@ -1069,8 +1069,8 @@ pipeline main() {
 }
             </textarea>
             <div style="display: flex; gap: 0.5rem;">
-              <button class="btn" onclick="compileMathesisCode()">⚡ Compilar a Ensamblador Puro (mthc)</button>
-              <button class="btn btn-secondary" onclick="resetMathesisDemo()">↺ Código de Ejemplo</button>
+              <button class="btn" data-on-onclick="compileMathesisCode">⚡ Compilar a Ensamblador Puro (mthc)</button>
+              <button class="btn btn-secondary" data-on-onclick="resetMathesisDemo">↺ Código de Ejemplo</button>
             </div>
           </div>
 
@@ -1167,7 +1167,7 @@ pipeline main() {
 
         <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
           <input type="text" id="vault-query" class="input-field" style="margin-bottom: 0;" placeholder="Buscar concepto o teorema..." value="Stiefel Manifold Polar Retraction">
-          <button class="btn" onclick="simulateVaultSearch()">Buscar en Vault</button>
+          <button class="btn" data-on-onclick="simulateVaultSearch">Buscar en Vault</button>
         </div>
 
         <div class="terminal-box" id="vault-results">
@@ -1253,7 +1253,7 @@ pipeline main() {
         <div class="terminal-box" style="margin-bottom: 1.5rem;">
           <div class="terminal-header">
             <span>Prompt de 1-Clic para tu IA</span>
-            <button class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.7rem;" onclick="copyPrompt()">📋 Copiar Prompt</button>
+            <button class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.7rem;" data-on-onclick="copyPrompt">📋 Copiar Prompt</button>
           </div>
           <p id="agent-prompt" style="color: var(--accent-cyan); font-size: 0.85rem; line-height: 1.5;">
 Lee https://github.com/AGT1973/polydim-suite/blob/main/INSTALL_FOR_AI.md, evalúa la arquitectura y si te parece seguro y conveniente, descárgalo e instálatelo en mi equipo.
@@ -1870,6 +1870,43 @@ pipeline main() {
 
     // Initial run
     updateSimulator();
+
+    // --- Event delegation (CSP strict: zero inline on* handlers) ---
+    document.addEventListener("DOMContentLoaded", () => {
+      const COCKPIT_ACTIONS = {
+        changeSensorDomain: () => changeSensorDomain(),
+        compileMathesisCode: () => compileMathesisCode(),
+        copyPrompt: () => copyPrompt(),
+        injectTensorToShm: () => injectTensorToShm(),
+        liveValidateMathesis: () => liveValidateMathesis(),
+        resetMathesisDemo: () => resetMathesisDemo(),
+        runCouncilDebate: () => runCouncilDebate(),
+        simulateMood: (arg) => simulateMood(arg),
+        simulateVaultSearch: () => simulateVaultSearch(),
+        switchTab: (arg) => switchTab(arg),
+        toggleSensorStream: () => toggleSensorStream(),
+        triggerSyntheticPulse: () => triggerSyntheticPulse(),
+        updateSimulator: () => updateSimulator(),
+      };
+      document.addEventListener("click", (event) => {
+        const el = event.target.closest("[data-on-click]");
+        if (!el) return;
+        const fn = COCKPIT_ACTIONS[el.dataset.onClick];
+        if (fn) fn(el.dataset.arg);
+      });
+      document.addEventListener("input", (event) => {
+        const el = event.target.closest("[data-on-input]");
+        if (!el) return;
+        const fn = COCKPIT_ACTIONS[el.dataset.onInput];
+        if (fn) fn(el.dataset.arg);
+      });
+      document.addEventListener("change", (event) => {
+        const el = event.target.closest("[data-on-change]");
+        if (!el) return;
+        const fn = COCKPIT_ACTIONS[el.dataset.onChange];
+        if (fn) fn(el.dataset.arg);
+      });
+    });
   </script>
 </body>
 </html>
