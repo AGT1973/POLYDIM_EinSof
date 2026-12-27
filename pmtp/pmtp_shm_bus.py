@@ -851,8 +851,11 @@ class PmtpShmBus:
         dtype_id = dtype_map[np_dt]
 
         itemsize = np_dt.itemsize
-        payload_bytes = num_elements * itemsize
+        payload_bytes = int(num_elements) * int(itemsize)
         total_nbytes = HEADER_COMPACT_SIZE + (2 * payload_bytes)
+        max_slab_bytes = 512 * 1024 * 1024  # PMTP_MAX_SLAB_BYTES (512 MiB anti-DoS cap)
+        if payload_bytes <= 0 or total_nbytes > max_slab_bytes:
+            raise ValueError(f"Fail-closed: total_nbytes ({total_nbytes}) excede PMTP_MAX_SLAB_BYTES ({max_slab_bytes})")
         name = f"{self.prefix}_{self._instance_nonce}_{slab_id:04x}"
 
         # Fail-closed contra name-squatting o aislamiento memfd_create en Linux

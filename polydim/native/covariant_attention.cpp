@@ -159,6 +159,17 @@ double stiefel_defect_norm(const double* X, size_t n, size_t k) noexcept {
 // Polar Retraction: X_new = X * (X^T X)^{-1/2}
 // Using Newton-Schulz 5th order iteration on S = X^T X
 void polar_retraction(double* X, size_t n, size_t k, size_t max_iters = 10) noexcept {
+    (void)max_iters;
+    if (!X || n == 0 || k == 0 || k > n) {
+        std::fprintf(stderr, "[covariant_attention] ERROR: invalid Stiefel dims (n=%zu, k=%zu)\n", n, k);
+        return;
+    }
+    for (size_t i = 0; i < n * k; ++i) {
+        if (!std::isfinite(X[i])) {
+            std::fprintf(stderr, "[covariant_attention] ERROR: non-finite entry in polar_retraction\n");
+            return;
+        }
+    }
     std::vector<double> XtX(k * k, 0.0);
     for (size_t i = 0; i < k; ++i) {
         for (size_t j = 0; j < k; ++j) {
@@ -194,7 +205,12 @@ void polar_retraction(double* X, size_t n, size_t k, size_t max_iters = 10) noex
             for (size_t p = 0; p < n; ++p) {
                 norm_acc.add(X[p * k + j] * X[p * k + j]);
             }
-            double inv_norm = 1.0 / std::sqrt(norm_acc.total());
+            double nrm2 = norm_acc.total();
+            if (!std::isfinite(nrm2) || nrm2 <= 1e-24) {
+                std::fprintf(stderr, "[covariant_attention] ERROR: rank-deficient column %zu in polar_retraction (nrm2=%g)\n", j, nrm2);
+                return;
+            }
+            double inv_norm = 1.0 / std::sqrt(nrm2);
             for (size_t p = 0; p < n; ++p) {
                 X[p * k + j] *= inv_norm;
             }

@@ -111,7 +111,10 @@ def test_cross_language_cpp_to_python_abi_exchange(tmp_path):
     ext = ".exe" if sys.platform == "win32" else ""
     exe_path = os.path.join(kernel_dir, f"atelier_stiefel_cpp{ext}")
     if not os.path.exists(exe_path):
-        pytest.skip(f"Binario C++ no encontrado para intercambio ABI: {exe_path}")
+        msg = f"Binario C++ no encontrado para intercambio ABI: {exe_path}"
+        if os.environ.get("ATELIER_REQUIRE_SILICON") == "1":
+            pytest.fail(msg)
+        pytest.skip(msg)
 
     shared_secret = secrets.token_hex(32)
     env = os.environ.copy()

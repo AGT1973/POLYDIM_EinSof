@@ -1,6 +1,8 @@
 ﻿<!DOCTYPE html>
 <html lang="es">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZmFFRdwiPBAjI7d34grT6n7xviRZI3/BgxXrxcqSEUg='; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none';">
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>POLYDIM SUITE — Puente Cuántico-Silicio: Hilbert Space & Variedad de Stiefel</title>
@@ -457,8 +459,8 @@
       </div>
 
       <div class="interactive-controls">
-        <button class="btn" onclick="triggerSiliconPulse()">Emitir Pulso Tensorial en Silicio (AVX2)</button>
-        <button class="btn btn-quantum" onclick="triggerQuantumInterference()">Simular Interferencia Cuántica en QPU</button>
+        <button class="btn" data-ev-click="triggerSiliconPulse()">Emitir Pulso Tensorial en Silicio (AVX2)</button>
+        <button class="btn btn-quantum" data-ev-click="triggerQuantumInterference()">Simular Interferencia Cuántica en QPU</button>
       </div>
       <div id="bridge-status-log" style="margin-top: 1rem; font-family: var(--font-mono); font-size: 0.8rem; color: #cbd5e1; background: rgba(0,0,0,0.5); padding: 0.75rem; border-radius: 6px;">
         [ESTADO] Puente Cuántico-Silicio activo. Presiona un botón para verificar el flujo continuo.
@@ -469,7 +471,7 @@
   <footer>
     <p>POLYDIM SUITE &bull; Director de Investigación: Ariel García Traba &bull; Regla 19 Cuántica & Silicio &bull; 2026</p>
     <p style="font-size: 0.72rem; color: #64748b; margin-top: 0.35rem;">
-      Repositorio Oficial: <a href="https://github.com/AGT1973/polydim-suite" target="_blank" style="color: var(--accent-cyan); text-decoration: none;">github.com/AGT1973/polydim-suite</a>
+      Repositorio Oficial: <a href="https://github.com/AGT1973/polydim-suite" target="_blank" style="color: var(--accent-cyan); text-decoration: none;" rel="noopener noreferrer">github.com/AGT1973/polydim-suite</a>
     </p>
   </footer>
 
@@ -622,6 +624,14 @@
         Coherencia de fase mantenida en el espacio de Hilbert &Eta;^{\\otimes 156}. Infidelidad mitigada a <strong>0.19%</strong>.
       `;
     }
-  </script>
+
+document.addEventListener('click', function(event) {
+    const el = event.target && event.target.closest ? event.target.closest('[data-ev-click]') : null;
+    if (!el) return;
+    const expr = (el.getAttribute('data-ev-click') || '').trim();
+    if (expr === 'triggerQuantumInterference()') return triggerQuantumInterference();
+    if (expr === 'triggerSiliconPulse()') return triggerSiliconPulse();
+});
+</script>
 </body>
 </html>

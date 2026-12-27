@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CnJceuS5edjn6VrCGvMB6by6Ya+FIa4adH6Chv4gC4A='; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none';">
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>POLYDIM SUITE — Evolución de la IA a Espacio Vectorial Continuo & Cómputo Cuántico-Silicio</title>
@@ -528,9 +530,9 @@
             <h4 style="font-size: 1.15rem; font-weight: 700; color: #fff;">🛰️ Cómo Viaja tu Pregunta: Tu Notebook &rarr; Router EINSOF &rarr; IAs Libres</h4>
           </div>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button class="btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem;" onclick="triggerRouterTest('groq')">⚡ Probar Groq ($0)</button>
-            <button class="btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--accent-violet); color: #fff;" onclick="triggerRouterTest('hf')">🤗 Probar Hugging Face ($0)</button>
-            <button class="btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--accent-emerald); color: #000;" onclick="triggerRouterTest('local')">🛡️ Probar EINSOF Local ($0)</button>
+            <button class="btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem;" data-ev-click="triggerRouterTest('groq')">⚡ Probar Groq ($0)</button>
+            <button class="btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--accent-violet); color: #fff;" data-ev-click="triggerRouterTest('hf')">🤗 Probar Hugging Face ($0)</button>
+            <button class="btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--accent-emerald); color: #000;" data-ev-click="triggerRouterTest('local')">🛡️ Probar EINSOF Local ($0)</button>
           </div>
         </div>
 
@@ -563,7 +565,7 @@
               Para descargar modelos y adaptadores matemáticos libres de todo el mundo.
             </p>
           </div>
-          <a href="https://huggingface.co/settings/tokens" target="_blank" class="btn" style="margin-top: 0.75rem; text-decoration: none; text-align: center; font-size: 0.75rem;">
+          <a href="https://huggingface.co/settings/tokens" target="_blank" class="btn" style="margin-top: 0.75rem; text-decoration: none; text-align: center; font-size: 0.75rem;" rel="noopener noreferrer">
             🔗 Obtener Clave en Hugging Face
           </a>
         </div>
@@ -578,7 +580,7 @@
               Respuestas a la velocidad de la luz (500 palabras por segundo) con hardware LPU.
             </p>
           </div>
-          <a href="https://console.groq.com/keys" target="_blank" class="btn" style="margin-top: 0.75rem; text-decoration: none; text-align: center; font-size: 0.75rem; background: var(--accent-cyan); color: #000;">
+          <a href="https://console.groq.com/keys" target="_blank" class="btn" style="margin-top: 0.75rem; text-decoration: none; text-align: center; font-size: 0.75rem; background: var(--accent-cyan); color: #000;" rel="noopener noreferrer">
             ⚡ Obtener Clave en Groq
           </a>
         </div>
@@ -593,7 +595,7 @@
               Acceso a docenas de inteligencias artificiales abiertas sin costo.
             </p>
           </div>
-          <a href="https://openrouter.ai/keys" target="_blank" class="btn" style="margin-top: 0.75rem; text-decoration: none; text-align: center; font-size: 0.75rem;">
+          <a href="https://openrouter.ai/keys" target="_blank" class="btn" style="margin-top: 0.75rem; text-decoration: none; text-align: center; font-size: 0.75rem;" rel="noopener noreferrer">
             🌐 Obtener Clave en OpenRouter
           </a>
         </div>
@@ -608,7 +610,7 @@
               Máxima potencia científica con Qwen-Max rindiendo meses enteros por solo $5 USD.
             </p>
           </div>
-          <a href="https://bailian.console.aliyun.com/" target="_blank" class="btn" style="margin-top: 0.75rem; text-decoration: none; text-align: center; font-size: 0.75rem; background: var(--accent-amber); color: #000;">
+          <a href="https://bailian.console.aliyun.com/" target="_blank" class="btn" style="margin-top: 0.75rem; text-decoration: none; text-align: center; font-size: 0.75rem; background: var(--accent-amber); color: #000;" rel="noopener noreferrer">
             💎 Abrir Alibaba Bailian
           </a>
         </div>
@@ -632,7 +634,7 @@
             <option value="DASHSCOPE_API_KEY">Alibaba Bailian (DASHSCOPE_API_KEY)</option>
           </select>
           <input type="text" id="concierge-key-input" placeholder="Pegá tu clave acá (ej. gsk_... o hf_...)" style="flex: 1; min-width: 240px; background: #0c101a; color: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.5rem 0.85rem; font-family: var(--font-mono); font-size: 0.82rem;">
-          <button id="btn-concierge-copy" class="btn" style="background: var(--accent-emerald); color: #000; font-weight: 700; font-size: 0.82rem;" onclick="copyConciergeCommand()">
+          <button id="btn-concierge-copy" class="btn" style="background: var(--accent-emerald); color: #000; font-weight: 700; font-size: 0.82rem;" data-ev-click="copyConciergeCommand()">
             📋 Copiar Mensaje para mi IA
           </button>
         </div>
@@ -647,7 +649,7 @@
               🔬 Cómo Investigar y Programar con Mathesis (Sin Saber Código)
             </h4>
           </div>
-          <a href="atelier_co_working_studio.html" target="_blank" class="btn" style="background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet)); color: #000; font-weight: 800; font-size: 0.85rem; text-decoration: none; padding: 0.5rem 1.25rem;">
+          <a href="atelier_co_working_studio.html" target="_blank" class="btn" style="background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet)); color: #000; font-weight: 800; font-size: 0.85rem; text-decoration: none; padding: 0.5rem 1.25rem;" rel="noopener noreferrer">
             🎨 Abrir Atelier Studio (http://127.0.0.1:8766)
           </a>
         </div>
@@ -662,7 +664,7 @@
             <span style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent-emerald); font-weight: 700;">
               primer_teorema.mth &bull; Código Real de Silicio
             </span>
-            <button class="btn" style="background: var(--accent-emerald); color: #000; font-size: 0.75rem; font-weight: 700;" onclick="runFirstMathesisDemo()">
+            <button class="btn" style="background: var(--accent-emerald); color: #000; font-size: 0.75rem; font-weight: 700;" data-ev-click="runFirstMathesisDemo()">
               ▶ Ejecutar Mi Primer Teorema en Vivo
             </button>
           </div>
@@ -748,7 +750,7 @@ teorema IsometriaStiefel {
         <span style="font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; color: var(--accent-cyan);" id="steps-label">5.000 Pasos</span>
       </div>
 
-      <input type="range" min="100" max="50000" step="500" value="5000" class="calc-slider" id="steps-slider" oninput="updateCalculator()">
+      <input type="range" min="100" max="50000" step="500" value="5000" class="calc-slider" id="steps-slider" data-ev-input="updateCalculator()">
 
       <div class="calc-results-grid">
         <div class="calc-res-box">
@@ -833,7 +835,7 @@ teorema IsometriaStiefel {
       </div>
 
       <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;">
-        En la IA comercial tradicional, el audio y el video se despedazan en miles de <em>tokens</em> dentro de un <strong>gusano secuencial 1D</strong>, sufriendo colapso métrico (<a href="https://en.wikipedia.org/wiki/Data_processing_inequality" target="_blank" style="color: var(--accent-cyan);">DPI</a>) y un costo exorbitante en tokens.
+        En la IA comercial tradicional, el audio y el video se despedazan en miles de <em>tokens</em> dentro de un <strong>gusano secuencial 1D</strong>, sufriendo colapso métrico (<a href="https://en.wikipedia.org/wiki/Data_processing_inequality" target="_blank" style="color: var(--accent-cyan);" rel="noopener noreferrer">DPI</a>) y un costo exorbitante en tokens.
       </p>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin: 1.25rem 0;">
@@ -855,7 +857,7 @@ teorema IsometriaStiefel {
         <span style="font-size: 0.82rem; font-family: var(--font-mono); color: var(--text-main);">
           ⚡ <strong>ATELIER RL:</strong> El feedback humano o inter-agente rota la base continua en memoria compartida a <strong>0 tokens</strong>.
         </span>
-        <a href="../OMNIMODALIDAD_CONTINUA_STIEFEL.md" target="_blank" class="btn" style="text-decoration: none; display: inline-block;">Leer Tratado Completo</a>
+        <a href="../OMNIMODALIDAD_CONTINUA_STIEFEL.md" target="_blank" class="btn" style="text-decoration: none; display: inline-block;" rel="noopener noreferrer">Leer Tratado Completo</a>
       </div>
     </section>
 
@@ -874,7 +876,7 @@ teorema IsometriaStiefel {
       </p>
 
       <div class="decision-grid">
-        <div class="opt-box selected" id="opt-std" onclick="selectOption('std')">
+        <div class="opt-box selected" id="opt-std" data-ev-click="selectOption('std')">
           <div class="opt-title" style="color: var(--accent-emerald);">
             <span>🛡️ Modo Estándar (Recomendado para Alumnos)</span>
           </div>
@@ -883,7 +885,7 @@ teorema IsometriaStiefel {
           </p>
         </div>
 
-        <div class="opt-box" id="opt-bin" onclick="selectOption('bin')">
+        <div class="opt-box" id="opt-bin" data-ev-click="selectOption('bin')">
           <div class="opt-title" style="color: var(--accent-violet);">
             <span>⚡ Compilador Nativo mathesis2bin (Opcional Avanzado)</span>
           </div>
@@ -897,7 +899,7 @@ teorema IsometriaStiefel {
         <span style="font-size: 0.82rem; font-family: var(--font-mono); color: var(--text-main);" id="decision-status">
           Estado Seleccionado: <strong style="color: var(--accent-emerald);">Modo Estándar (Zero-EXE / Recomendado)</strong>
         </span>
-        <button class="btn" onclick="confirmDecision()">Confirmar Selección a mi IA</button>
+        <button class="btn" data-ev-click="confirmDecision()">Confirmar Selección a mi IA</button>
       </div>
     </section>
 
@@ -908,16 +910,16 @@ teorema IsometriaStiefel {
           <span style="font-size: 0.75rem; font-family: var(--font-mono); color: var(--accent-cyan); text-transform: uppercase; font-weight: 700;">Verificación Empírica In-Browser (Cero Instalación &bull; IEEE-754 Float64Array)</span>
           <h3 class="decision-title">🔬 Laboratorio Web en Vivo: Stiefel $St(k, D)$ + Simpléctico + Lyapunov + KVMARK</h3>
         </div>
-        <button class="btn" onclick="runBrowserStiefelLive()">&#9658; Ejecutar Prueba FP64 en Navegador</button>
+        <button class="btn" data-ev-click="runBrowserStiefelLive()">&#9658; Ejecutar Prueba FP64 en Navegador</button>
       </div>
       <p style="font-size: 0.86rem; color: var(--text-muted); margin-bottom: 1rem;">
         Para investigadores y alumnos que visitan desde la web: este motor ejecuta en tu propio navegador (usando <code style="color: var(--accent-cyan);">Float64Array</code> real de 64 bits) la ortogonalización Modified Gram-Schmidt con acumulador compensado de <strong>Neumaier</strong>, pulido polar <strong>Newton-Schulz Orden 4</strong> con parada temprana de <strong>Lyapunov</strong> y verificación de marca de agua frágil <strong>KVMARK</strong> contra truncamiento JSON 1D.
       </p>
       <pre id="browser-stiefel-log" style="background: #020408; border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; font-family: var(--font-mono); font-size: 0.78rem; color: #10b981; overflow-x: auto; line-height: 1.5;">Presiona "Ejecutar Prueba FP64 en Navegador" para auditar la precisión IEEE-754 en tiempo real...</pre>
       <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem;">
-        <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/tests/polydim_einsof_colab_ii_alumnos.ipynb" target="_blank" class="btn" style="text-decoration: none;">🚀 Abrir Cuaderno Interactivo en Google Colab (T4)</a>
-        <a href="https://huggingface.co/Polydim-Einsof" target="_blank" class="btn" style="text-decoration: none; background: var(--accent-violet); color: #fff;">🤗 Flota EINSOF-II en Hugging Face (13 Modelos GGUF)</a>
-        <a href="https://doi.org/10.5281/zenodo.21209973" target="_blank" class="btn" style="text-decoration: none; background: var(--accent-emerald); color: #000;">📜 Paper &amp; DOI Zenodo (10.5281/zenodo.21209973)</a>
+        <a href="https://colab.research.google.com/github/AGT1973/polydim-suite/blob/main/tests/polydim_einsof_colab_ii_alumnos.ipynb" target="_blank" class="btn" style="text-decoration: none;" rel="noopener noreferrer">🚀 Abrir Cuaderno Interactivo en Google Colab (T4)</a>
+        <a href="https://huggingface.co/Polydim-Einsof" target="_blank" class="btn" style="text-decoration: none; background: var(--accent-violet); color: #fff;" rel="noopener noreferrer">🤗 Flota EINSOF-II en Hugging Face (13 Modelos GGUF)</a>
+        <a href="https://doi.org/10.5281/zenodo.21209973" target="_blank" class="btn" style="text-decoration: none; background: var(--accent-emerald); color: #000;" rel="noopener noreferrer">📜 Paper &amp; DOI Zenodo (10.5281/zenodo.21209973)</a>
       </div>
     </section>
 
@@ -949,8 +951,8 @@ python -m standard_harness.polydim_standard_cli audit-safetensors ./modelo/</pre
         </div>
       </div>
       <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-        <a href="docs/GUIA_USO_MVM_MINI_IA_VECTORIAL.md" target="_blank" class="btn" style="text-decoration: none;">📖 Guía Completa MVM / Hormigas Digitales</a>
-        <a href="standard_harness/configs/STANDARD_HARNESS_MATRIX.md" target="_blank" class="btn" style="text-decoration: none; background: var(--accent-cyan); color: #000;">🔌 Matriz de 16 Harnesses Estándar</a>
+        <a href="docs/GUIA_USO_MVM_MINI_IA_VECTORIAL.md" target="_blank" class="btn" style="text-decoration: none;" rel="noopener noreferrer">📖 Guía Completa MVM / Hormigas Digitales</a>
+        <a href="standard_harness/configs/STANDARD_HARNESS_MATRIX.md" target="_blank" class="btn" style="text-decoration: none; background: var(--accent-cyan); color: #000;" rel="noopener noreferrer">🔌 Matriz de 16 Harnesses Estándar</a>
       </div>
     </section>
   </main>
@@ -958,11 +960,20 @@ python -m standard_harness.polydim_standard_cli audit-safetensors ./modelo/</pre
   <footer>
     <p>POLYDIM SUITE &bull; Evolución de IA en Silicio Directo & Cómputo Cuántico &bull; Ariel García Traba &bull; 2026</p>
     <p style="font-size: 0.72rem; color: #64748b; margin-top: 0.35rem;">
-      Repositorio Oficial: <a href="https://github.com/AGT1973/polydim-suite" target="_blank" style="color: var(--accent-cyan); text-decoration: none;">github.com/AGT1973/polydim-suite</a>
+      Repositorio Oficial: <a href="https://github.com/AGT1973/polydim-suite" target="_blank" style="color: var(--accent-cyan); text-decoration: none;" rel="noopener noreferrer">github.com/AGT1973/polydim-suite</a>
     </p>
   </footer>
 
   <script>
+function _polydimSecureRand() {
+    if (window.crypto && window.crypto.getRandomValues) {
+        const a = new Uint32Array(1);
+        window.crypto.getRandomValues(a);
+        return a[0] / 4294967296;
+    }
+    return 0;
+}
+
     function updateCalculator() {
       const steps = parseInt(document.getElementById('steps-slider').value);
       document.getElementById('steps-label').innerText = steps.toLocaleString() + ' Pasos';
@@ -1282,12 +1293,12 @@ python -m standard_harness.polydim_standard_cli audit-safetensors ./modelo/</pre
       });
 
       // Ambient particles
-      if (Math.random() < 0.15 && rParticles.length < 18) {
+      if (_polydimSecureRand() < 0.15 && rParticles.length < 18) {
         rParticles.push({
           x: laptop.x, y: laptop.y,
           target: routerNode,
           progress: 0,
-          speed: 0.015 + Math.random() * 0.015,
+          speed: 0.015 + _polydimSecureRand() * 0.015,
           color: "rgba(0, 229, 255, 0.7)"
         });
       }
@@ -1420,6 +1431,23 @@ python -m standard_harness.polydim_standard_cli audit-safetensors ./modelo/</pre
       resizeCanvas2();
       resizeRouterCanvas();
     });
-  </script>
+
+document.addEventListener('click', function(event) {
+    const el = event.target && event.target.closest ? event.target.closest('[data-ev-click]') : null;
+    if (!el) return;
+    const expr = (el.getAttribute('data-ev-click') || '').trim();
+    if (expr === 'confirmDecision()') return confirmDecision();
+    if (expr === 'copyConciergeCommand()') return copyConciergeCommand();
+    if (expr === 'runBrowserStiefelLive()') return runBrowserStiefelLive();
+    if (expr === 'runFirstMathesisDemo()') return runFirstMathesisDemo();
+    let m;
+    if ((m = expr.match(/^selectOption\('([a-z0-9_-]+)'\)$/))) return selectOption(m[1]);
+    if ((m = expr.match(/^triggerRouterTest\('([a-z0-9_-]+)'\)$/))) return triggerRouterTest(m[1]);
+});
+document.addEventListener('input', function(event) {
+    const el = event.target && event.target.closest ? event.target.closest('[data-ev-input]') : null;
+    if (el && (el.getAttribute('data-ev-input') || '').trim() === 'updateCalculator()') updateCalculator();
+});
+</script>
 </body>
 </html>

@@ -168,7 +168,10 @@ def test_topic6_atelier_abi_cross_language_cpp_to_python(tmp_path: Path):
 
     cpp_exe = Path(__file__).resolve().parent.parent / "tools" / "atelier_kernel" / "atelier_stiefel_cpp.exe"
     if not cpp_exe.exists():
-        pytest.skip("atelier_stiefel_cpp.exe not built on this host")
+        msg = "atelier_stiefel_cpp.exe not built on this host"
+        if os.environ.get("ATELIER_REQUIRE_SILICON") == "1":
+            pytest.fail(msg)
+        pytest.skip(msg)
 
     slab_file = tmp_path / "cross_lang_slab.bin"
     secret = "polydim_cross_lang_test_key"

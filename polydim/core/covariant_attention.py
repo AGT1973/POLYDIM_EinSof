@@ -61,8 +61,20 @@ class StiefelManifoldAlgebra:
         SVD-free polar retraction onto St(k, n) via reduced QR with positive diagonal
         followed by Order-4 Chebyshev-Padé polar polish to eliminate O(1000+) layer drift.
         """
+        Y = np.asarray(Y, dtype=np.float64)
+        if Y.ndim != 2 or Y.shape[0] < Y.shape[1] or Y.shape[1] < 1:
+            raise ValueError(f"Fail-closed: forma inválida para retracción Stiefel: {Y.shape}")
+        if not bool(np.all(np.isfinite(Y))):
+            raise ValueError("Fail-closed: entrada no finita (NaN/Inf) en polar_retraction")
         Q, R = np.linalg.qr(Y, mode='reduced')
         d = np.diagonal(R)
+        abs_d = np.abs(d)
+        if abs_d.size == 0 or not bool(np.all(np.isfinite(abs_d))):
+            raise ValueError("Fail-closed: factor QR no finito en polar_retraction")
+        max_d = float(np.max(abs_d))
+        eps64 = float(np.finfo(np.float64).eps)
+        if max_d <= 0.0 or float(np.min(abs_d)) <= max(Y.shape) * eps64 * max_d:
+            raise ValueError("Fail-closed: matriz de rango deficiente en polar_retraction")
         ph = np.sign(d)
         ph[ph == 0] = 1.0
         X = Q * ph

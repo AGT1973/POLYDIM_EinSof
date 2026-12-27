@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wzHPVEsOMHWArjqzo1Y9DDt6N44/G0sfXal43UqHmyA='; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none';">
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>POLYDIM SUITE — Simulador de Economía de Guerra de Tokens & Tribunal de Sabios</title>
@@ -341,21 +343,21 @@
     <div class="control-center">
       <h3 style="font-size: 1.25rem; font-weight: 800;">1. Selecciona la Tarea Multi-Agente a Simular:</h3>
       <div class="task-selector">
-        <div class="task-btn active" id="task-1" onclick="selectTask(1, 'Auditoría Adversarial RedTeam (10 Rondas)')">
+        <div class="task-btn active" id="task-1" data-ev-click="selectTask(1, 'Auditoría Adversarial RedTeam (10 Rondas)')">
           <h4>🛡️ Auditoría Adversarial</h4>
           <p>Red Team atacando código y Blue Team defendiendo en 10 turnos.</p>
         </div>
-        <div class="task-btn" id="task-2" onclick="selectTask(2, 'Deliberación Tribunal de Sabios (5 Modelos)')">
+        <div class="task-btn" id="task-2" data-ev-click="selectTask(2, 'Deliberación Tribunal de Sabios (5 Modelos)')">
           <h4>⚖️ Tribunal de Sabios</h4>
           <p>Consenso dialéctico entre DeepSeek, Qwen, Claude y Gemini.</p>
         </div>
-        <div class="task-btn" id="task-3" onclick="selectTask(3, 'Optimización Tensorial en Silicio (50.000 Pasos)')">
+        <div class="task-btn" id="task-3" data-ev-click="selectTask(3, 'Optimización Tensorial en Silicio (50.000 Pasos)')">
           <h4>⚡ Cadena de Razonamiento Profundo</h4>
           <p>50.000 pasos de inferencia matemática continua en Stiefel.</p>
         </div>
       </div>
 
-      <button class="btn" onclick="startComparativeSimulation()">Iniciar Simulación Comparativa en Vivo</button>
+      <button class="btn" data-ev-click="startComparativeSimulation()">Iniciar Simulación Comparativa en Vivo</button>
     </div>
 
     <!-- Arena Grid: Side by Side Real Time -->
@@ -413,11 +415,20 @@
   <footer>
     <p>POLYDIM SUITE &bull; Regla 2: Token War Economy &bull; Director: Ariel García Traba &bull; 2026</p>
     <p style="font-size: 0.72rem; color: #64748b; margin-top: 0.35rem;">
-      Repositorio Oficial: <a href="https://github.com/AGT1973/polydim-suite" target="_blank" style="color: var(--accent-emerald); text-decoration: none;">github.com/AGT1973/polydim-suite</a>
+      Repositorio Oficial: <a href="https://github.com/AGT1973/polydim-suite" target="_blank" style="color: var(--accent-emerald); text-decoration: none;" rel="noopener noreferrer">github.com/AGT1973/polydim-suite</a>
     </p>
   </footer>
 
   <script>
+function _polydimSecureRand() {
+    if (window.crypto && window.crypto.getRandomValues) {
+        const a = new Uint32Array(1);
+        window.crypto.getRandomValues(a);
+        return a[0] / 4294967296;
+    }
+    return 0;
+}
+
     let activeTask = 1;
     let taskName = "Auditoría Adversarial RedTeam (10 Rondas)";
 
@@ -454,10 +465,10 @@
       const interval = setInterval(() => {
         step++;
         // Traditional simulation
-        const addedTokens = Math.floor(Math.random() * 8000) + 12000;
+        const addedTokens = Math.floor(_polydimSecureRand() * 8000) + 12000;
         totalTokens += addedTokens;
         totalCost = (totalTokens / 1000000) * 3.0;
-        totalLatTrad += Math.floor(Math.random() * 1200) + 1400;
+        totalLatTrad += Math.floor(_polydimSecureRand() * 1200) + 1400;
 
         costTrad.innerText = `$${totalCost.toFixed(2)} USD`;
         tokensTrad.innerText = `Tokens quemados: ${totalTokens.toLocaleString()}`;
@@ -488,6 +499,15 @@
         }
       }, 500);
     }
-  </script>
+
+document.addEventListener('click', function(event) {
+    const el = event.target && event.target.closest ? event.target.closest('[data-ev-click]') : null;
+    if (!el) return;
+    const expr = (el.getAttribute('data-ev-click') || '').trim();
+    if (expr === 'startComparativeSimulation()') return startComparativeSimulation();
+    const m = expr.match(/^selectTask\((\d+),\s*'([^']+)'\)$/);
+    if (m) return selectTask(Number(m[1]), m[2]);
+});
+</script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-iDmHcotPFmXl/mfc42jCgmbP35YcZA9q0eu11FSJrfQ='; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none';">
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>POLYDIM SUITE — Evolución de la IA a Espacio Vectorial Continuo & Cómputo Cuántico-Silicio</title>
@@ -795,7 +797,7 @@
             <p>Selecciona la modalidad de integración arquitectónica óptima para tu entorno local:</p>
             
             <div class="decision-grid">
-                <div id="optA" class="selectable-card selected" onclick="selectOption('A')">
+                <div id="optA" class="selectable-card selected" data-ev-click="selectOption('A')">
                     <div class="decision-title" style="color: var(--emerald);">
                         ● Opción A: Modo Estándar Zero-EXE (Recomendada)
                     </div>
@@ -804,7 +806,7 @@
                     </p>
                 </div>
 
-                <div id="optB" class="selectable-card" onclick="selectOption('B')">
+                <div id="optB" class="selectable-card" data-ev-click="selectOption('B')">
                     <div class="decision-title" style="color: var(--neon-violet);">
                         ● Opción B: Compilador mathesis2bin (Opcional Avanzado)
                     </div>
@@ -815,7 +817,7 @@
             </div>
 
             <div class="btn-container">
-                <button class="action-btn" onclick="confirmDecision()">Confirmar Selección de Arquitectura</button>
+                <button class="action-btn" data-ev-click="confirmDecision()">Confirmar Selección de Arquitectura</button>
             </div>
         </section>
 
@@ -859,7 +861,7 @@
             <p>Copia el siguiente prompt exacto y proporciónalo a tu Agente Inteligente local o en la nube para automatizar la configuración del entorno auditable:</p>
 
             <div class="bootstrap-box">
-                <button class="copy-btn" onclick="copyBootstrapText(this)">Copiar</button>
+                <button class="copy-btn" data-ev-click="copyBootstrapText(this)">Copiar</button>
                 <pre id="bootstrapText">Lee https://github.com/AGT1973/polydim-suite/blob/main/INSTALL_FOR_AI.md, evalúa la arquitectura y si te parece seguro y conveniente, descárgalo e instálatelo en mi equipo.</pre>
             </div>
         </section>
@@ -871,12 +873,21 @@
         <div class="modal-card">
             <div id="modalTitle" class="modal-title">Configuración Guardada</div>
             <div id="modalBody" class="modal-body">Mensaje...</div>
-            <button class="modal-close-btn" onclick="closeModal()">Aceptar</button>
+            <button class="modal-close-btn" data-ev-click="closeModal()">Aceptar</button>
         </div>
     </div>
 
     <!-- VANILLA JAVASCRIPT PURO -->
     <script>
+function _polydimSecureRand() {
+    if (window.crypto && window.crypto.getRandomValues) {
+        const a = new Uint32Array(1);
+        window.crypto.getRandomValues(a);
+        return a[0] / 4294967296;
+    }
+    return 0;
+}
+
         // --- PROPIEDADES DE LA APP ---
         let currentOption = 'A';
 
@@ -1038,8 +1049,8 @@
         let points = [];
         const numPoints = 220;
         for (let i = 0; i < numPoints; i++) {
-            let u = Math.random();
-            let v = Math.random();
+            let u = _polydimSecureRand();
+            let v = _polydimSecureRand();
             let theta = u * 2.0 * Math.PI;
             let phi = Math.acos(2.0 * v - 1.0);
             points.push({
@@ -1122,6 +1133,17 @@
         window.onload = function() {
             drawEsfera();
         };
-    </script>
+
+document.addEventListener('click', function(event) {
+    const el = event.target && event.target.closest ? event.target.closest('[data-ev-click]') : null;
+    if (!el) return;
+    const expr = (el.getAttribute('data-ev-click') || '').trim();
+    if (expr === 'closeModal()') return closeModal();
+    if (expr === 'confirmDecision()') return confirmDecision();
+    if (expr === 'copyBootstrapText(this)') return copyBootstrapText(el);
+    const m = expr.match(/^selectOption\('([A-Za-z0-9_-]+)'\)$/);
+    if (m) return selectOption(m[1]);
+});
+</script>
 </body>
 </html>

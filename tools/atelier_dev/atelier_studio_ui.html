@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-FhVT9Ae9Jn+afu/Waw4qf4qECLE8g9ivoKP4+684u48='; style-src 'self' 'unsafe-inline'; connect-src http://127.0.0.1:* http://localhost:*; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none';">
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Atelier Co-Working Studio — Mathesis Multi-Target</title>
@@ -517,19 +519,19 @@
         </div>
         <div class="action-trio">
             <!-- 1. Evaluar por IA -->
-            <button class="action-btn btn-eval" onclick="evaluateWithAI()"
+            <button class="action-btn btn-eval" data-ev-click="evaluateWithAI()"
                     data-help="FASE 1 - EVALUAR: La IA audita el pipeline matemático, detecta derivas y optimiza el código del nodo.">
                 <span>🔍</span> Evaluar
             </button>
 
             <!-- 2. Interpretar -->
-            <button class="action-btn btn-interp" onclick="runInterpreter()"
+            <button class="action-btn btn-interp" data-ev-click="runInterpreter()"
                     data-help="FASE 2 - INTERPRETAR: Ejecuta paso a paso en memoria virtual. Validación rápida de tensores sin compilar.">
                 <span>▶</span> Interpretar
             </button>
 
             <!-- 3. Compilar / Colapsar -->
-            <button class="action-btn btn-compile" onclick="openCompileModal()"
+            <button class="action-btn btn-compile" data-ev-click="openCompileModal()"
                     data-help="FASE 3 - COMPILAR / COLAPSAR EN: Exporta a binario nativo (Windows/Linux/Mac) o colapsa a la lista políglota (C++, Python, Julia, R, COBOL, etc.).">
                 <span>⚡</span> Compilar
             </button>
@@ -624,13 +626,13 @@
                             <span>1. Ingesta Fuente</span>
                             <span class="node-type-pill">SOURCE</span>
                         </div>
-                        <button onclick="deleteNode('card_1')" style="padding: 2px 6px;">✕</button>
+                        <button data-ev-click="deleteNode('card_1')" style="padding: 2px 6px;">✕</button>
                     </div>
                     <textarea class="node-editor" id="code_1" data-help="Nodo 1: Generación de tensor perturbado en D=1024">output_data = [sin(0.013 * i) + 0.25 * cos(0.007 * i) for i in range(1024)]</textarea>
                 </div>
 
                 <div class="insert-divider">
-                    <button class="insert-btn" onclick="insertStep('card_1')" data-help="Intercalar paso entre 1 y 2">+ Intercalar Proceso en el Medio</button>
+                    <button class="insert-btn" data-ev-click="insertStep('card_1')" data-help="Intercalar paso entre 1 y 2">+ Intercalar Proceso en el Medio</button>
                 </div>
 
                 <!-- Nodo 2 -->
@@ -640,14 +642,14 @@
                             <span>2. Filtro Normalizador Neumaier</span>
                             <span class="node-type-pill">FILTER</span>
                         </div>
-                        <button onclick="deleteNode('card_2')" style="padding: 2px 6px;">✕</button>
+                        <button data-ev-click="deleteNode('card_2')" style="padding: 2px 6px;">✕</button>
                     </div>
                     <textarea class="node-editor" id="code_2" data-help="Nodo 2: Acumulador de Neumaier para garantizar deriva < 1e-15"># Acumulador compensado Neumaier
 t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                 </div>
 
                 <div class="insert-divider">
-                    <button class="insert-btn" onclick="insertStep('card_2')" data-help="Intercalar paso entre 2 y 3">+ Intercalar Proceso en el Medio</button>
+                    <button class="insert-btn" data-ev-click="insertStep('card_2')" data-help="Intercalar paso entre 2 y 3">+ Intercalar Proceso en el Medio</button>
                 </div>
 
                 <!-- Nodo 3 -->
@@ -657,7 +659,7 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                             <span>3. Retracción Polar Stiefel</span>
                             <span class="node-type-pill">MATHESIS_STIEFEL</span>
                         </div>
-                        <button onclick="deleteNode('card_3')" style="padding: 2px 6px;">✕</button>
+                        <button data-ev-click="deleteNode('card_3')" style="padding: 2px 6px;">✕</button>
                     </div>
                     <textarea class="node-editor" id="code_3" data-help="Nodo 3: Retracción polar isométrica W^T W = I_16">MATHESIS_STIEFEL {
     MANIFOLD: St(k=16, D=1024)
@@ -698,13 +700,13 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
     </footer>
 
     <!-- Modal: Menú de Compilación y Destino Políglota -->
-    <div class="modal-overlay" id="compileModal" onclick="if(event.target===this) closeCompileModal();">
+    <div class="modal-overlay" id="compileModal" data-ev-click="if(event.target===this) closeCompileModal();">
         <div class="modal-box">
             <div class="modal-header">
                 <div class="modal-title">
                     <span>⚡</span> Opciones de Compilación y Colapso Políglota
                 </div>
-                <button class="modal-close" onclick="closeCompileModal()">✕</button>
+                <button class="modal-close" data-ev-click="closeCompileModal()">✕</button>
             </div>
             <div class="modal-body">
                 <!-- Sección 1: Binario Nativo Multi-OS -->
@@ -713,15 +715,15 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                         <span>⚙️</span> 1. Binario Nativo de Silicio (Directo a Opcodes Máquina)
                     </div>
                     <div class="target-options-os">
-                        <div class="target-card selected" onclick="selectTarget(this, 'win', 'os')">
+                        <div class="target-card selected" data-ev-click="selectTarget(this, 'win', 'os')">
                             <span class="target-name">🪟 Windows (PE64)</span>
                             <span class="target-desc">x86_64 SSE2 / AVX2 (.exe). Sin CRT ni dependencias.</span>
                         </div>
-                        <div class="target-card" onclick="selectTarget(this, 'linux', 'os')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'linux', 'os')">
                             <span class="target-name">🐧 Linux (ELF64)</span>
                             <span class="target-desc">x86_64 puro sin libc. Cero syscalls intermedias.</span>
                         </div>
-                        <div class="target-card" onclick="selectTarget(this, 'mac', 'os')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'mac', 'os')">
                             <span class="target-name">🍎 macOS (Mach-O)</span>
                             <span class="target-desc">Mach-O 64-bit para silicio x86_64 / Rosetta.</span>
                         </div>
@@ -736,87 +738,87 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                     </div>
                     <div class="target-options-lang">
                         <!-- C / C++ -->
-                        <div class="target-card" onclick="selectTarget(this, 'cpp', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'cpp', 'lang')">
                             <span class="target-name">⚙️ C / C++</span>
                             <span class="target-desc">C99 / C++20 con OpenMP y AVX2 intrinsics.</span>
                         </div>
                         <!-- C# -->
-                        <div class="target-card" onclick="selectTarget(this, 'csharp', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'csharp', 'lang')">
                             <span class="target-name">🟣 C# (.NET)</span>
                             <span class="target-desc">.NET 8 / 9 SIMD Vector&lt;T&gt; y memoria fija.</span>
                         </div>
                         <!-- COBOL -->
-                        <div class="target-card" onclick="selectTarget(this, 'cobol', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'cobol', 'lang')">
                             <span class="target-name">🏛️ COBOL</span>
                             <span class="target-desc">Punto fijo decimal para Mainframe y banca.</span>
                         </div>
                         <!-- Dart -->
-                        <div class="target-card" onclick="selectTarget(this, 'dart', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'dart', 'lang')">
                             <span class="target-name">🎯 Dart</span>
                             <span class="target-desc">Flutter / Dart FFI con memoria nativa C.</span>
                         </div>
                         <!-- Fortran -->
-                        <div class="target-card" onclick="selectTarget(this, 'fortran', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'fortran', 'lang')">
                             <span class="target-name">📐 Fortran</span>
                             <span class="target-desc">Modern 2008 / BLAS / LAPACK de alto rendimiento.</span>
                         </div>
                         <!-- Go -->
-                        <div class="target-card" onclick="selectTarget(this, 'go', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'go', 'lang')">
                             <span class="target-name">🐹 Go (Golang)</span>
                             <span class="target-desc">Goroutines / cgo y memoria alineada.</span>
                         </div>
                         <!-- Java -->
-                        <div class="target-card" onclick="selectTarget(this, 'java', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'java', 'lang')">
                             <span class="target-name">☕ Java</span>
                             <span class="target-desc">JVM Project Panama / Vector API nativo.</span>
                         </div>
                         <!-- JavaScript -->
-                        <div class="target-card" onclick="selectTarget(this, 'js', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'js', 'lang')">
                             <span class="target-name">💛 JavaScript</span>
                             <span class="target-desc">Node.js y Web Float64Array / Canvas.</span>
                         </div>
                         <!-- Julia -->
-                        <div class="target-card" onclick="selectTarget(this, 'julia', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'julia', 'lang')">
                             <span class="target-name">🟣 Julia</span>
                             <span class="target-desc">Arreglos SIMD nativos y cómputo científico.</span>
                         </div>
                         <!-- Kotlin -->
-                        <div class="target-card" onclick="selectTarget(this, 'kotlin', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'kotlin', 'lang')">
                             <span class="target-name">🟧 Kotlin</span>
                             <span class="target-desc">Kotlin Multiplatform / Native sin JVM.</span>
                         </div>
                         <!-- Python -->
-                        <div class="target-card" onclick="selectTarget(this, 'python', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'python', 'lang')">
                             <span class="target-name">🐍 Python</span>
                             <span class="target-desc">NumPy / ctypes con interfaz GUI Qt/Webview.</span>
                         </div>
                         <!-- R -->
-                        <div class="target-card" onclick="selectTarget(this, 'r', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'r', 'lang')">
                             <span class="target-name">📊 R</span>
                             <span class="target-desc">Matrix S4 / CRAN para análisis estadístico.</span>
                         </div>
                         <!-- Rust -->
-                        <div class="target-card" onclick="selectTarget(this, 'rust', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'rust', 'lang')">
                             <span class="target-name">🦀 Rust</span>
                             <span class="target-desc">no_std / zero-alloc con seqlock atómico.</span>
                         </div>
                         <!-- Swift -->
-                        <div class="target-card" onclick="selectTarget(this, 'swift', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'swift', 'lang')">
                             <span class="target-name">🕊️ Swift</span>
                             <span class="target-desc">Apple Silicon Accelerate / Metal y macOS.</span>
                         </div>
                         <!-- TypeScript -->
-                        <div class="target-card" onclick="selectTarget(this, 'ts', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'ts', 'lang')">
                             <span class="target-name">🔷 TypeScript</span>
                             <span class="target-desc">Tipado estricto con WebGL y shaders.</span>
                         </div>
                         <!-- Zig -->
-                        <div class="target-card" onclick="selectTarget(this, 'zig', 'lang')">
+                        <div class="target-card" data-ev-click="selectTarget(this, 'zig', 'lang')">
                             <span class="target-name">⚡ Zig</span>
                             <span class="target-desc">Cero libc con control manual de asignadores.</span>
                         </div>
                         <!-- Otros (Al final) -->
-                        <div class="target-card other-card" onclick="selectTarget(this, 'other', 'lang')">
+                        <div class="target-card other-card" data-ev-click="selectTarget(this, 'other', 'lang')">
                             <span class="target-name" style="color: var(--accent-cyan);">✨ Otros...</span>
                             <span class="target-desc">Escribí tu lenguaje (lo tenemos o lo investigamos).</span>
                         </div>
@@ -852,8 +854,8 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                     Destino: Windows (PE64)
                 </span>
                 <div style="display: flex; gap: 8px;">
-                    <button onclick="closeCompileModal()" style="border-color: var(--border);">Cancelar</button>
-                    <button onclick="executeTargetCompilation()" class="compile" style="width: auto; padding: 6px 18px;">
+                    <button data-ev-click="closeCompileModal()" style="border-color: var(--border);">Cancelar</button>
+                    <button data-ev-click="executeTargetCompilation()" class="compile" style="width: auto; padding: 6px 18px;">
                         ⚡ Generar en /bin y /exports
                     </button>
                 </div>
@@ -862,6 +864,15 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
     </div>
 
     <script>
+function _polydimSecureRand() {
+    if (window.crypto && window.crypto.getRandomValues) {
+        const a = new Uint32Array(1);
+        window.crypto.getRandomValues(a);
+        return a[0] / 4294967296;
+    }
+    return 0;
+}
+
         const helpBar = document.getElementById("helpBarText");
         const defaultHelpText = "Pasá el mouse por los botones para ver la fase de trabajo, o hacé click para ejecutar.";
         let selectedCategory = "os";
@@ -1043,11 +1054,11 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
 
         function insertStep(afterCardId) {
             const afterCard = document.getElementById(afterCardId);
-            const newId = "card_" + Math.random().toString(36).substr(2, 6);
+            const newId = "card_" + _polydimSecureRand().toString(36).substr(2, 6);
             
             const divider = document.createElement("div");
             divider.className = "insert-divider";
-            divider.innerHTML = `<button class="insert-btn" onclick="insertStep('${newId}')" data-help="Intercalar paso acá">+ Intercalar Proceso en el Medio</button>`;
+            divider.innerHTML = `<button class="insert-btn" data-ev-click="insertStep('${newId}')" data-help="Intercalar paso acá">+ Intercalar Proceso en el Medio</button>`;
 
             const newCard = document.createElement("div");
             newCard.className = "node-card";
@@ -1058,7 +1069,7 @@ t = s + x; c += if abs(s)>=abs(x) then (s-t)+x else (x-t)+s; s = t</textarea>
                         <span>Paso Intercalado</span>
                         <span class="node-type-pill">CUSTOM</span>
                     </div>
-                    <button onclick="deleteNode('${newId}')" style="padding: 2px 6px;">✕</button>
+                    <button data-ev-click="deleteNode('${newId}')" style="padding: 2px 6px;">✕</button>
                 </div>
                 <textarea class="node-editor" data-help="Editor para el nuevo paso intercalado"># Lógica matemática intermedia
 output_data = [x * 2.0 for x in input_data]</textarea>
@@ -1083,6 +1094,26 @@ output_data = [x * 2.0 for x in input_data]</textarea>
             const count = document.querySelectorAll(".node-card").length;
             document.getElementById("nodeBadge").textContent = `${count} NODOS`;
         }
-    </script>
+
+// [CSP HARDENING — Option A] Delegated event handler (zero inline on*=, zero eval)
+document.addEventListener('click', function(event) {
+    const el = event.target && event.target.closest ? event.target.closest('[data-ev-click]') : null;
+    if (!el) return;
+    const expr = (el.getAttribute('data-ev-click') || '').trim();
+    if (expr === 'closeCompileModal()') return closeCompileModal();
+    if (expr === 'if(event.target===this) closeCompileModal();') {
+        if (event.target === el) return closeCompileModal();
+        return;
+    }
+    if (expr === 'openCompileModal()') return openCompileModal();
+    if (expr === 'evaluateWithAI()') return evaluateWithAI();
+    if (expr === 'executeTargetCompilation()') return executeTargetCompilation();
+    if (expr === 'runInterpreter()') return runInterpreter();
+    let m;
+    if ((m = expr.match(/^deleteNode\('([A-Za-z0-9_]+)'\)$/))) return deleteNode(m[1]);
+    if ((m = expr.match(/^insertStep\('([A-Za-z0-9_]+)'\)$/))) return insertStep(m[1]);
+    if ((m = expr.match(/^selectTarget\(this,\s*'([a-z0-9]+)',\s*'([a-z0-9]+)'\)$/))) return selectTarget(el, m[1], m[2]);
+});
+</script>
 </body>
 </html>

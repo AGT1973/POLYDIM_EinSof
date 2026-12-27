@@ -158,6 +158,16 @@ double stiefel_defect_norm(const double* X, size_t n, size_t k) noexcept {
 // Polar Retraction: X_new = X * (X^T X)^{-1/2}
 // Using Newton-Schulz 5th order iteration on S = X^T X
 void polar_retraction(double* X, size_t n, size_t k, size_t max_iters = 10) noexcept {
+    if (!X || n == 0 || k == 0 || k > n) {
+        std::fprintf(stderr, "[covariant_attention_dll] ERROR: invalid Stiefel dims (n=%zu, k=%zu)\n", n, k);
+        return;
+    }
+    for (size_t i = 0; i < n * k; ++i) {
+        if (!std::isfinite(X[i])) {
+            std::fprintf(stderr, "[covariant_attention_dll] ERROR: non-finite entry in polar_retraction\n");
+            return;
+        }
+    }
     std::vector<double> XtX(k * k, 0.0);
     for (size_t i = 0; i < k; ++i) {
         for (size_t j = 0; j < k; ++j) {

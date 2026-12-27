@@ -27,6 +27,8 @@ class StiefelManifold:
         Guarantee: ||Gram - I||_inf <= 1e-14 in FP64 across all matrices.
         """
         M = np.ascontiguousarray(M, dtype=np.float64)
+        if M.ndim != 2 or M.shape[0] < 1 or M.shape[1] < 1 or not bool(np.all(np.isfinite(M))):
+            raise ValueError("Fail-closed: entrada inválida o no finita (NaN/Inf) en polar_newton_schulz")
         m, n = M.shape
         norm = np.linalg.norm(M, 2)
         

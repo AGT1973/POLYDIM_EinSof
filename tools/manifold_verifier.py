@@ -41,9 +41,19 @@ def stiefel_polar_retraction(D: int = 2048, k: int = 16, seed: int = 42, order: 
     max_abs = float(np.max(np.abs(A)))
     A_scaled = A / max_abs
 
+    if not math.isfinite(max_abs) or max_abs <= 0.0 or not bool(np.all(np.isfinite(A_scaled))):
+        raise ValueError("Fail-closed: matriz de entrada nula o no finita en stiefel_polar_retraction")
+
     # 1. Base ortonormal inicial vía descomposición QR reducida
     Q, R = np.linalg.qr(A_scaled, mode="reduced")
     diag_r = np.diag(R)
+    abs_diag = np.abs(diag_r)
+    if abs_diag.size == 0 or not bool(np.all(np.isfinite(abs_diag))):
+        raise ValueError("Fail-closed: factor QR no finito en stiefel_polar_retraction")
+    max_diag = float(np.max(abs_diag))
+    eps64 = float(np.finfo(np.float64).eps)
+    if max_diag <= 0.0 or float(np.min(abs_diag)) <= max(D, k) * eps64 * max_diag:
+        raise ValueError("Fail-closed: matriz de rango deficiente en stiefel_polar_retraction")
     signs = np.where(diag_r >= 0.0, 1.0, -1.0)
     X = Q * signs
 

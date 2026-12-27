@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7E27F5y8954ieRB1xpYygLqRi7MTK2hFIr9hBQ+9fkc='; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none';">
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>POLYDIM SUITE — Dictámenes del Tribunal Multipolar de los 8 Sabios</title>
@@ -708,14 +710,14 @@
       <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">Haz clic en cada modelo para revisar su análisis técnico textual y la verificación empírica correspondiente:</p>
 
       <div class="tabs-nav">
-        <button class="tab-btn active" onclick="showTab('tab-chatgpt')">OpenAI ChatGPT</button>
-        <button class="tab-btn" onclick="showTab('tab-claude')">Anthropic Claude</button>
-        <button class="tab-btn" onclick="showTab('tab-qwen')">Alibaba Qwen</button>
-        <button class="tab-btn" onclick="showTab('tab-deepseek')">DeepSeek V3/R1</button>
-        <button class="tab-btn" onclick="showTab('tab-gemini')">Google Gemini</button>
-        <button class="tab-btn" onclick="showTab('tab-perplexity')">Perplexity AI</button>
-        <button class="tab-btn" onclick="showTab('tab-kimi')">Moonshot Kimi</button>
-        <button class="tab-btn" onclick="showTab('tab-zia')">Zhipu Zia / GLM</button>
+        <button class="tab-btn active" data-ev-click="showTab('tab-chatgpt')">OpenAI ChatGPT</button>
+        <button class="tab-btn" data-ev-click="showTab('tab-claude')">Anthropic Claude</button>
+        <button class="tab-btn" data-ev-click="showTab('tab-qwen')">Alibaba Qwen</button>
+        <button class="tab-btn" data-ev-click="showTab('tab-deepseek')">DeepSeek V3/R1</button>
+        <button class="tab-btn" data-ev-click="showTab('tab-gemini')">Google Gemini</button>
+        <button class="tab-btn" data-ev-click="showTab('tab-perplexity')">Perplexity AI</button>
+        <button class="tab-btn" data-ev-click="showTab('tab-kimi')">Moonshot Kimi</button>
+        <button class="tab-btn" data-ev-click="showTab('tab-zia')">Zhipu Zia / GLM</button>
       </div>
 
       <!-- Tab ChatGPT -->
@@ -900,7 +902,7 @@
   <footer>
     <p>POLYDIM SUITE &bull; Consenso Multipolar del Tribunal de Sabios &bull; Director: Ariel García Traba &bull; 2026</p>
     <p style="font-size: 0.72rem; color: #64748b; margin-top: 0.35rem;">
-      Repositorio Oficial: <a href="https://github.com/AGT1973/polydim-suite" target="_blank" style="color: var(--accent-violet); text-decoration: none;">github.com/AGT1973/polydim-suite</a>
+      Repositorio Oficial: <a href="https://github.com/AGT1973/polydim-suite" target="_blank" style="color: var(--accent-violet); text-decoration: none;" rel="noopener noreferrer">github.com/AGT1973/polydim-suite</a>
     </p>
   </footer>
 
@@ -915,6 +917,13 @@
       const btn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(tabId));
       if (btn) btn.classList.add('active');
     }
-  </script>
+
+document.addEventListener('click', function(event) {
+    const el = event.target && event.target.closest ? event.target.closest('[data-ev-click]') : null;
+    if (!el) return;
+    const m = (el.getAttribute('data-ev-click') || '').match(/^showTab\('([a-z0-9_-]+)'\)$/);
+    if (m && typeof showTab === 'function') showTab(m[1]);
+});
+</script>
 </body>
 </html>

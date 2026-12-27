@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NQRoib9ok3b1JLk/SkFIPCj40M0QS2qm5XGTThXqZWg='; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none';">
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>POLYDIM · EinsofOS · MATHESIS · Dashboard de Ecosistema</title>
@@ -108,12 +110,12 @@
   <p class="sub">Ecosistema Soberano de Cómputo Tensorial en Silicio, ISA Geométrica de 64 Bytes y Reducción Cuántica Exacta</p>
 
   <div class="platforms">
-    <a class="btn btn-github" href="https://github.com/AGT1973/POLYDIM_EinSof" target="_blank">🐙 GitHub POLYDIM</a>
-    <a class="btn btn-github" href="https://github.com/AGT1973/EinsofOS" target="_blank">⚙️ GitHub EinsofOS</a>
-    <a class="btn btn-github" href="https://github.com/AGT1973/mathesis-language" target="_blank">📐 GitHub MATHESIS</a>
-    <a class="btn btn-hf" href="https://huggingface.co/Polydim-Einsof" target="_blank">🤗 Hugging Face (23 Modelos)</a>
-    <a class="btn btn-zenodo" href="https://doi.org/10.5281/zenodo.24013070" target="_blank">📄 Zenodo DOI 10.5281/zenodo.24013070</a>
-    <a class="btn btn-colab" href="https://colab.research.google.com/github/AGT1973/POLYDIM_EinSof/blob/polydim.einsof/tests/polydim_einsof_colab_ii_alumnos.ipynb" target="_blank">⚡ Google Colab T4/A100</a>
+    <a class="btn btn-github" href="https://github.com/AGT1973/POLYDIM_EinSof" target="_blank" rel="noopener noreferrer">🐙 GitHub POLYDIM</a>
+    <a class="btn btn-github" href="https://github.com/AGT1973/EinsofOS" target="_blank" rel="noopener noreferrer">⚙️ GitHub EinsofOS</a>
+    <a class="btn btn-github" href="https://github.com/AGT1973/mathesis-language" target="_blank" rel="noopener noreferrer">📐 GitHub MATHESIS</a>
+    <a class="btn btn-hf" href="https://huggingface.co/Polydim-Einsof" target="_blank" rel="noopener noreferrer">🤗 Hugging Face (23 Modelos)</a>
+    <a class="btn btn-zenodo" href="https://doi.org/10.5281/zenodo.24013070" target="_blank" rel="noopener noreferrer">📄 Zenodo DOI 10.5281/zenodo.24013070</a>
+    <a class="btn btn-colab" href="https://colab.research.google.com/github/AGT1973/POLYDIM_EinSof/blob/polydim.einsof/tests/polydim_einsof_colab_ii_alumnos.ipynb" target="_blank" rel="noopener noreferrer">⚡ Google Colab T4/A100</a>
   </div>
 
   <div>
@@ -130,12 +132,12 @@
 <!-- ══════════ TABS ══════════ -->
 <div class="section">
   <div class="tabs">
-    <div class="tab active" onclick="switchTab('metrics')">📊 Métricas de Silicio</div>
-    <div class="tab" onclick="switchTab('quantum')">⚛️ IBM Quantum 156Q &amp; Stiefel-Lanczos</div>
-    <div class="tab" onclick="switchTab('einsofos')">⚡ EinsofOS &amp; MATHESIS Runtime</div>
-    <div class="tab" onclick="switchTab('models')">🤖 Modelos PMTP</div>
-    <div class="tab" onclick="switchTab('outreach')">🌐 Red Académica Global</div>
-    <div class="tab" onclick="switchTab('pipeline')">⚙️ Infraestructura &amp; Repositorios</div>
+    <div class="tab active" data-ev-click="switchTab('metrics')">📊 Métricas de Silicio</div>
+    <div class="tab" data-ev-click="switchTab('quantum')">⚛️ IBM Quantum 156Q &amp; Stiefel-Lanczos</div>
+    <div class="tab" data-ev-click="switchTab('einsofos')">⚡ EinsofOS &amp; MATHESIS Runtime</div>
+    <div class="tab" data-ev-click="switchTab('models')">🤖 Modelos PMTP</div>
+    <div class="tab" data-ev-click="switchTab('outreach')">🌐 Red Académica Global</div>
+    <div class="tab" data-ev-click="switchTab('pipeline')">⚙️ Infraestructura &amp; Repositorios</div>
   </div>
 
   <!-- TAB 1: MÉTRICAS -->
@@ -406,15 +408,15 @@
           <tr><th>Modelo / Artefacto</th><th>Arquitectura PMTP</th><th>Tamaño</th><th>Estado</th><th>Enlace</th></tr>
         </thead>
         <tbody>
-          <tr><td><b>DeepSeek-V4 Distill</b></td><td><code>St 5120→2048</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/deepseek-v4-distill-pmtp" target="_blank" style="color:#58a6ff;">🤗 Link</a></td></tr>
-          <tr><td><b>Qwen3.8-27B</b></td><td><code>St 5120→2048</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/qwen3.8-27b-pmtp" target="_blank" style="color:#58a6ff;">🤗 Link</a></td></tr>
-          <tr><td><b>Muse Glimmer-30B</b></td><td><code>St 5120→2048</code> · Apache 2.0</td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/muse-glimmer-30b-pmtp" target="_blank" style="color:#58a6ff;">🤗 Link</a></td></tr>
-          <tr><td><b>LLaMA 4-70B</b></td><td><code>MoE 17B Activos</code></td><td>67.1 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/llama-4-70b-pmtp" target="_blank" style="color:#58a6ff;">🤗 Link</a></td></tr>
-          <tr><td><b>Kimi-k1.5 LongContext</b></td><td><code>LoRA Einsof</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/Kimi-k1.5-LongContext-Einsof-LoRA" target="_blank" style="color:#58a6ff;">🤗 Link</a></td></tr>
-          <tr><td><b>Qwen2.5-Coder-32B</b></td><td><code>LoRA Einsof</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/Qwen2.5-Coder-32B-Einsof-LoRA" target="_blank" style="color:#58a6ff;">🤗 Link</a></td></tr>
-          <tr><td><b>DeepSeek-R1-Distill-14B</b></td><td><code>LoRA Einsof</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/DeepSeek-R1-Distill-Qwen-14B-Einsof-LoRA" target="_blank" style="color:#58a6ff;">🤗 Link</a></td></tr>
-          <tr><td><b>GLM-5.3 Prime</b></td><td><code>PMTP v2</code></td><td>—</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/glm5_3_prime_PMTP_polydim_einsof" target="_blank" style="color:#58a6ff;">🤗 Link</a></td></tr>
-          <tr><td><b>Notebook Colab A100 (SFT)</b></td><td><code>polydim_colab_a100_llama4_sft.ipynb</code></td><td>10.6 KB</td><td><span class="badge badge-blue">GPU A100 ✓</span></td><td><a href="https://colab.research.google.com/github/AGT1973/POLYDIM_EinSof/blob/polydim.einsof/tests/polydim_einsof_colab_ii_alumnos.ipynb" target="_blank" style="color:#f9ab00;">⚡ Colab</a></td></tr>
+          <tr><td><b>DeepSeek-V4 Distill</b></td><td><code>St 5120→2048</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/deepseek-v4-distill-pmtp" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">🤗 Link</a></td></tr>
+          <tr><td><b>Qwen3.8-27B</b></td><td><code>St 5120→2048</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/qwen3.8-27b-pmtp" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">🤗 Link</a></td></tr>
+          <tr><td><b>Muse Glimmer-30B</b></td><td><code>St 5120→2048</code> · Apache 2.0</td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/muse-glimmer-30b-pmtp" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">🤗 Link</a></td></tr>
+          <tr><td><b>LLaMA 4-70B</b></td><td><code>MoE 17B Activos</code></td><td>67.1 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/llama-4-70b-pmtp" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">🤗 Link</a></td></tr>
+          <tr><td><b>Kimi-k1.5 LongContext</b></td><td><code>LoRA Einsof</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/Kimi-k1.5-LongContext-Einsof-LoRA" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">🤗 Link</a></td></tr>
+          <tr><td><b>Qwen2.5-Coder-32B</b></td><td><code>LoRA Einsof</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/Qwen2.5-Coder-32B-Einsof-LoRA" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">🤗 Link</a></td></tr>
+          <tr><td><b>DeepSeek-R1-Distill-14B</b></td><td><code>LoRA Einsof</code></td><td>41.9 MB</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/DeepSeek-R1-Distill-Qwen-14B-Einsof-LoRA" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">🤗 Link</a></td></tr>
+          <tr><td><b>GLM-5.3 Prime</b></td><td><code>PMTP v2</code></td><td>—</td><td><span class="badge">STIEFEL QR ✓</span></td><td><a href="https://huggingface.co/Polydim-Einsof/glm5_3_prime_PMTP_polydim_einsof" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">🤗 Link</a></td></tr>
+          <tr><td><b>Notebook Colab A100 (SFT)</b></td><td><code>polydim_colab_a100_llama4_sft.ipynb</code></td><td>10.6 KB</td><td><span class="badge badge-blue">GPU A100 ✓</span></td><td><a href="https://colab.research.google.com/github/AGT1973/POLYDIM_EinSof/blob/polydim.einsof/tests/polydim_einsof_colab_ii_alumnos.ipynb" target="_blank" style="color:#f9ab00;" rel="noopener noreferrer">⚡ Colab</a></td></tr>
         </tbody>
       </table>
     </div>
@@ -485,11 +487,11 @@
       <div class="card">
         <h3>Repositorios Públicos Sincronizados</h3>
         <table>
-          <tr><td>POLYDIM EinSof</td><td><a href="https://github.com/AGT1973/POLYDIM_EinSof" target="_blank" style="color:#58a6ff;">AGT1973/POLYDIM_EinSof</a></td></tr>
-          <tr><td>EinsofOS</td><td><a href="https://github.com/AGT1973/EinsofOS" target="_blank" style="color:#58a6ff;">AGT1973/EinsofOS</a></td></tr>
-          <tr><td>MATHESIS Language</td><td><a href="https://github.com/AGT1973/mathesis-language" target="_blank" style="color:#58a6ff;">AGT1973/mathesis-language</a></td></tr>
-          <tr><td>Email Gateway AGY</td><td><a href="https://github.com/AGT1973/ai_gmail" target="_blank" style="color:#58a6ff;">AGT1973/ai_gmail</a></td></tr>
-          <tr><td>Zenodo DOI</td><td><a href="https://doi.org/10.5281/zenodo.24013070" target="_blank" style="color:#79c0ff;">10.5281/zenodo.24013070</a></td></tr>
+          <tr><td>POLYDIM EinSof</td><td><a href="https://github.com/AGT1973/POLYDIM_EinSof" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">AGT1973/POLYDIM_EinSof</a></td></tr>
+          <tr><td>EinsofOS</td><td><a href="https://github.com/AGT1973/EinsofOS" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">AGT1973/EinsofOS</a></td></tr>
+          <tr><td>MATHESIS Language</td><td><a href="https://github.com/AGT1973/mathesis-language" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">AGT1973/mathesis-language</a></td></tr>
+          <tr><td>Email Gateway AGY</td><td><a href="https://github.com/AGT1973/ai_gmail" target="_blank" style="color:#58a6ff;" rel="noopener noreferrer">AGT1973/ai_gmail</a></td></tr>
+          <tr><td>Zenodo DOI</td><td><a href="https://doi.org/10.5281/zenodo.24013070" target="_blank" style="color:#79c0ff;" rel="noopener noreferrer">10.5281/zenodo.24013070</a></td></tr>
         </table>
       </div>
     </div>
@@ -513,6 +515,13 @@ function switchTab(id) {
   document.getElementById('tab-' + id).classList.add('active');
   event.target.classList.add('active');
 }
+
+document.addEventListener('click', function(event) {
+    const el = event.target && event.target.closest ? event.target.closest('[data-ev-click]') : null;
+    if (!el) return;
+    const m = (el.getAttribute('data-ev-click') || '').match(/^switchTab\('([a-z0-9_-]+)'\)$/);
+    if (m && typeof switchTab === 'function') switchTab(m[1]);
+});
 </script>
 
 </body>
