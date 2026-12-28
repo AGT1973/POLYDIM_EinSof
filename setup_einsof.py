@@ -22,7 +22,10 @@ import difflib
 import shutil
 import argparse
 import platform
+import ipaddress
+import socket
 import subprocess
+import urllib.parse
 import urllib.request
 import urllib.error
 from pathlib import Path
@@ -31,6 +34,176 @@ SUITE_DIR = Path(__file__).resolve().parent
 MCP_DIR = SUITE_DIR / "mcp_servers"
 LOCAL_OLLAMA_URL = "http://127.0.0.1:11434"
 DEFAULT_ALADIN_IP = os.environ.get("ALADIN_HOST", "").strip()
+_OFFLINE_MODE = os.environ.get("EINSOF_OFFLINE", "").strip() == "1"
+_ALLOW_RFC1918_LAN = False
+
+_RFC1918_NETS = (
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+)
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Fail-closed HTTP redirect blocker against 30x SSRF / open-redirect pivots."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(
+            req.full_url, code, f"Fail-closed: HTTP redirect ({code}) prohibited in bootstrapper", headers, fp
+        )
+
+
+def set_bootstrap_security_policy(*, offline: bool = False, allow_rfc1918_lan: bool = False) -> None:
+    """Configures fail-closed air-gap (--offline) and opt-in RFC1918 LAN boundaries."""
+    global _OFFLINE_MODE, _ALLOW_RFC1918_LAN
+    _OFFLINE_MODE = bool(offline) or (os.environ.get("EINSOF_OFFLINE", "").strip() == "1")
+    _ALLOW_RFC1918_LAN = bool(allow_rfc1918_lan) and (not _OFFLINE_MODE)
+    if _OFFLINE_MODE:
+        os.environ["EINSOF_OFFLINE"] = "1"
+        os.environ["PIP_NO_INDEX"] = "1"
+
+
+def _is_permitted_ip(ip_obj: ipaddress._BaseAddress, *, allow_rfc1918: bool) -> bool:
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        ip_obj = ip_obj.ipv4_mapped
+    if ip_obj.is_link_local or ip_obj.is_multicast or ip_obj.is_unspecified:
+        return False
+    # Check is_loopback BEFORE is_reserved (Python marks IPv6 ::1 inside 0000::/8 IETF reserved block!)
+    if ip_obj.is_loopback:
+        return True
+    if ip_obj.is_reserved:
+        return False
+    if allow_rfc1918 and isinstance(ip_obj, ipaddress.IPv4Address):
+        return any(ip_obj in net for net in _RFC1918_NETS)
+    return False
+
+
+def _validate_bootstrap_http_url(url: str, *, allow_rfc1918: bool | None = None) -> str:
+    """Validates strict http:// URL against loopback (default) or opt-in RFC1918 LAN IP literal."""
+    if not isinstance(url, str) or not url or any(ch in url for ch in ("\r", "\n", "\x00", "\t", " ")):
+        raise PermissionError(f"Fail-closed: malformed bootstrap URL rejected: {url!r}")
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "http":
+        raise PermissionError(f"Fail-closed: only 'http' scheme permitted for local probes, got {parsed.scheme!r}")
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        raise PermissionError("Fail-closed: URL userinfo (@) rejected")
+    if parsed.query or parsed.fragment:
+        raise PermissionError("Fail-closed: URL query/fragment rejected in bootstrap probe")
+    host = (parsed.hostname or "").strip()
+    if not host:
+        raise PermissionError("Fail-closed: missing hostname in bootstrap URL")
+    port = parsed.port
+    if port is None or not (1 <= int(port) <= 65535):
+        raise PermissionError(f"Fail-closed: explicit valid TCP port required in bootstrap URL, got {port!r}")
+
+    eff_lan = _ALLOW_RFC1918_LAN if allow_rfc1918 is None else (bool(allow_rfc1918) and not _OFFLINE_MODE)
+    if host.lower() == "localhost":
+        infos = socket.getaddrinfo("localhost", port, type=socket.SOCK_STREAM)
+        if not infos:
+            raise PermissionError("Fail-closed: localhost failed resolution")
+        for info in infos:
+            ip_obj = ipaddress.ip_address(info[4][0].split("%")[0])
+            if not _is_permitted_ip(ip_obj, allow_rfc1918=False):
+                raise PermissionError(f"Fail-closed: localhost resolved to non-loopback {ip_obj}")
+        pinned_host = "127.0.0.1"
+    else:
+        try:
+            ip_obj = ipaddress.ip_address(host)
+        except ValueError as exc:
+            raise PermissionError(
+                f"Fail-closed: DNS hostname {host!r} rejected (use loopback or explicit RFC1918 IP literal to prevent DNS rebinding)"
+            ) from exc
+        if not _is_permitted_ip(ip_obj, allow_rfc1918=eff_lan):
+            raise PermissionError(
+                f"Fail-closed: IP {ip_obj} outside permitted trust boundary (loopback_only={not eff_lan})"
+            )
+        pinned_host = f"[{ip_obj.compressed}]" if isinstance(ip_obj, ipaddress.IPv6Address) else ip_obj.compressed
+
+    clean_path = parsed.path if parsed.path.startswith("/") else f"/{parsed.path}"
+    return f"http://{pinned_host}:{int(port)}{clean_path}"
+
+
+def _open_allowlisted_http(url: str, *, timeout: float = 2.0, allow_rfc1918: bool | None = None):
+    """Proxy-free, redirect-free, IP-pinned HTTP GET capability for Tier-1 bootstrapper."""
+    pinned_url = _validate_bootstrap_http_url(url, allow_rfc1918=allow_rfc1918)
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        _NoRedirectHandler(),
+    )
+    req = urllib.request.Request(pinned_url, method="GET")
+    return opener.open(req, timeout=timeout)
+
+
+def _resolve_trusted_executable(exe_token: str) -> str:
+    """Resolves allowlisted executable excluding current working directory (blocks Win32 CWD hijacking)."""
+    if not isinstance(exe_token, str) or not exe_token or any(c in exe_token for c in ("\x00", "\r", "\n")):
+        raise PermissionError(f"Fail-closed: invalid executable token {exe_token!r}")
+    py_resolved = str(Path(sys.executable).resolve())
+    if exe_token == sys.executable or Path(exe_token).resolve() == Path(py_resolved):
+        return py_resolved
+
+    allowed_System_bins = {"ollama", "psql"}
+    base_lower = Path(exe_token).stem.lower() if os.name == "nt" else Path(exe_token).name
+    if exe_token not in allowed_System_bins and base_lower not in allowed_System_bins:
+        raise PermissionError(f"Fail-closed: executable {exe_token!r} not in Tier-1 allowlist")
+
+    raw_path = os.environ.get("PATH", "")
+    cwd_resolved = SUITE_DIR.resolve()
+    caller_cwd = Path.cwd().resolve()
+    safe_dirs: list[str] = []
+    for entry in raw_path.split(os.pathsep):
+        cleaned = entry.strip().strip('"')
+        if not cleaned or cleaned in (".", "./", ".\\"):
+            continue
+        try:
+            rp = Path(cleaned).resolve()
+        except OSError:
+            continue
+        if rp == cwd_resolved or rp == caller_cwd:
+            continue
+        safe_dirs.append(str(rp))
+
+    resolved = shutil.which(base_lower, path=os.pathsep.join(safe_dirs))
+    if not resolved:
+        raise FileNotFoundError(f"Trusted executable {base_lower!r} not found in non-CWD PATH")
+    return str(Path(resolved).resolve())
+
+
+def _validate_and_prepare_cmd(argv: list[str], *, requires_external_network: bool = False) -> list[str]:
+    if not isinstance(argv, list) or not argv or not all(isinstance(a, str) for a in argv):
+        raise PermissionError("Fail-closed: subprocess argv must be a non-empty list[str]")
+    if any("\x00" in a or "\r" in a or "\n" in a for a in argv):
+        raise PermissionError("Fail-closed: control/null characters rejected in subprocess argv")
+    if _OFFLINE_MODE and requires_external_network:
+        raise PermissionError(
+            f"Fail-closed (--offline air-gap active): external network command blocked: {' '.join(argv[:4])}"
+        )
+    resolved_exe = _resolve_trusted_executable(argv[0])
+    return [resolved_exe] + list(argv[1:])
+
+
+def _exec_allowlisted_cmd(argv: list[str], *, requires_external_network: bool = False, **kwargs) -> subprocess.CompletedProcess:
+    """Single Tier-1 AST-audited synchronous subprocess capability (shell=False enforced)."""
+    if kwargs.pop("shell", False):
+        raise PermissionError("Fail-closed: shell=True is unconditionally prohibited")
+    safe_argv = _validate_and_prepare_cmd(argv, requires_external_network=requires_external_network)
+    env = dict(kwargs.pop("env", None) or os.environ)
+    if _OFFLINE_MODE:
+        env["EINSOF_OFFLINE"] = "1"
+        env["PIP_NO_INDEX"] = "1"
+    return subprocess.run(safe_argv, shell=False, env=env, **kwargs)
+
+
+def _spawn_allowlisted_cmd(argv: list[str], *, requires_external_network: bool = False, **kwargs) -> subprocess.Popen:
+    """Single Tier-1 AST-audited background daemon spawn capability (shell=False enforced)."""
+    if kwargs.pop("shell", False):
+        raise PermissionError("Fail-closed: shell=True is unconditionally prohibited")
+    safe_argv = _validate_and_prepare_cmd(argv, requires_external_network=requires_external_network)
+    env = dict(kwargs.pop("env", None) or os.environ)
+    if _OFFLINE_MODE:
+        env["EINSOF_OFFLINE"] = "1"
+        env["PIP_NO_INDEX"] = "1"
+    return subprocess.Popen(safe_argv, shell=False, env=env, **kwargs)
 
 
 def print_banner():
@@ -68,13 +241,17 @@ def check_python_and_numpy(assume_yes: bool = False):
         import numpy as np
         print(f"  [OK] Python compatible y NumPy v{np.__version__} disponible.")
     except ImportError:
+        if _OFFLINE_MODE:
+            print("  [X] Modo --offline activo y NumPy no esta preinstalado localmente (fail-closed).")
+            sys.exit(1)
         cmd_str = f"{sys.executable} -m pip install --only-binary=:all: numpy"
         if not _confirm_command(cmd_str, assume_yes=assume_yes):
             print("  [X] NumPy requerido no instalado (confirmacion omitida). Instala manualmente y reintenta.")
             sys.exit(1)
         print("  [*] Instalando wheel binario precompilado de NumPy...")
-        res = subprocess.run(
+        res = _exec_allowlisted_cmd(
             [sys.executable, "-m", "pip", "install", "--only-binary=:all:", "numpy"],
+            requires_external_network=True,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
@@ -84,8 +261,9 @@ def check_python_and_numpy(assume_yes: bool = False):
             if not _confirm_command(fallback_cmd, assume_yes=assume_yes):
                 print("  [X] Fallback de compilacion NumPy omitido (requiere confirmacion).")
                 sys.exit(1)
-            res = subprocess.run(
+            res = _exec_allowlisted_cmd(
                 [sys.executable, "-m", "pip", "install", "numpy"],
+                requires_external_network=True,
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
@@ -97,10 +275,9 @@ def check_python_and_numpy(assume_yes: bool = False):
         print(f"  [OK] NumPy v{np.__version__} instalado correctamente.")
 
 
-def _probe_ollama(url: str, timeout: float = 2.0) -> tuple[bool, list[str]]:
+def _probe_ollama(url: str, timeout: float = 2.0, allow_rfc1918: bool | None = None) -> tuple[bool, list[str]]:
     try:
-        req = urllib.request.Request(f"{url.rstrip('/')}/api/tags")
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _open_allowlisted_http(f"{url.rstrip('/')}/api/tags", timeout=timeout, allow_rfc1918=allow_rfc1918) as r:
             data = json.loads(r.read().decode("utf-8"))
             models = [m["name"] for m in data.get("models", [])]
             return True, models
@@ -133,9 +310,9 @@ def check_or_start_ollama(aladin_ip: str = "", assume_yes: bool = False) -> tupl
             serve_env = os.environ.copy()
             serve_env["OLLAMA_HOST"] = "127.0.0.1:11434"
             if platform.system() == "Windows":
-                proc = subprocess.Popen(["ollama", "serve"], env=serve_env, creationflags=subprocess.CREATE_NO_WINDOW)
+                proc = _spawn_allowlisted_cmd(["ollama", "serve"], env=serve_env, creationflags=subprocess.CREATE_NO_WINDOW)
             else:
-                proc = subprocess.Popen(["ollama", "serve"], env=serve_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                proc = _spawn_allowlisted_cmd(["ollama", "serve"], env=serve_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             stop_cmd = f"Stop-Process -Id {proc.pid}" if os.name == "nt" else f"kill {proc.pid}"
             print(f"  [i] ollama serve en segundo plano | PID={proc.pid} | detener: {stop_cmd}")
             for _ in range(5):
@@ -156,9 +333,9 @@ def check_or_start_ollama(aladin_ip: str = "", assume_yes: bool = False) -> tupl
         except EOFError:
             remote_ip = ""
 
-    if remote_ip:
+    if remote_ip and not _OFFLINE_MODE:
         aladin_url = f"http://{remote_ip}:11434"
-        ok, models = _probe_ollama(aladin_url, timeout=2.5)
+        ok, models = _probe_ollama(aladin_url, timeout=2.5, allow_rfc1918=True)
         if ok:
             print(f"  [OK] Failover LAN activo -> Nodo remoto ONLINE en {aladin_url} ({len(models)} modelos).")
             return aladin_url, models, False
@@ -170,9 +347,9 @@ def check_or_start_ollama(aladin_ip: str = "", assume_yes: bool = False) -> tupl
 
 def resolve_einsof_model(endpoint: str | None, models: list[str], is_local: bool, assume_yes: bool = False) -> str:
     print("\n[3/5] Verificando catalogo real de modelos EINSOF-II...")
-    if is_local and endpoint and not models and os.environ.get("EINSOF_AUTO_PULL", "") == "1":
+    if is_local and endpoint and not models and os.environ.get("EINSOF_AUTO_PULL", "") == "1" and not _OFFLINE_MODE:
         print("  [i] Ollama local tiene 0 modelos. Descargando modelo base soberano deepseek-r1:1.5b...")
-        subprocess.run(["ollama", "pull", "deepseek-r1:1.5b"], stdin=subprocess.DEVNULL, check=False)
+        _exec_allowlisted_cmd(["ollama", "pull", "deepseek-r1:1.5b"], requires_external_network=True, stdin=subprocess.DEVNULL, check=False)
         _, models = _probe_ollama(endpoint, timeout=2.0)
 
     if not endpoint or not models:
@@ -213,7 +390,7 @@ def resolve_einsof_model(endpoint: str | None, models: list[str], is_local: bool
                 return base
             temp_mf.write_text(modelfile_content, encoding="utf-8")
             try:
-                r = subprocess.run(
+                r = _exec_allowlisted_cmd(
                     ["ollama", "create", alias_name, "-f", str(temp_mf)],
                     stdin=subprocess.DEVNULL,
                     capture_output=True,
@@ -388,7 +565,7 @@ def run_mcp_smoke_test(server_info: dict):
         {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "stiefel_metric_verify", "arguments": {"dim_d": 4, "dim_k": 16, "order": 4}}},
     ]
     stdin_payload = "\n".join(json.dumps(r) for r in reqs) + "\n"
-    proc = subprocess.run(
+    proc = _exec_allowlisted_cmd(
         [sys.executable, "-W", "ignore", "-u", str(einsof_mcp)],
         input=stdin_payload,
         capture_output=True,
@@ -434,7 +611,7 @@ def run_mcp_smoke_test(server_info: dict):
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "setup_einsof", "version": "2.0"}}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
         ]
-        m_proc = subprocess.run(
+        m_proc = _exec_allowlisted_cmd(
             [sys.executable, "-W", "ignore", "-u", str(mathesis_mcp)],
             input="\n".join(json.dumps(r) for r in m_reqs) + "\n",
             capture_output=True,
@@ -463,7 +640,7 @@ def verify_mathesis_and_atelier(start_atelier: bool = False, port: int = 8766, a
 
     def _is_atelier_up() -> bool:
         try:
-            with urllib.request.urlopen(status_url, timeout=0.8) as r:
+            with _open_allowlisted_http(status_url, timeout=0.8, allow_rfc1918=False) as r:
                 return r.status == 200
         except Exception:
             return False
@@ -481,7 +658,7 @@ def verify_mathesis_and_atelier(start_atelier: bool = False, port: int = 8766, a
         print(f"  [*] Iniciando Atelier Studio (aiide_server.py) en segundo plano en http://127.0.0.1:{port}/ ...")
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         with open(log_path, "ab") as log_fp:
-            proc = subprocess.Popen(
+            proc = _spawn_allowlisted_cmd(
                 [sys.executable, str(aiide_py), str(port)],
                 cwd=str(SUITE_DIR),
                 stdout=log_fp,
@@ -624,7 +801,7 @@ def setup_pgvector_graphrag_and_rules(assume_yes: bool = False) -> tuple[bool, s
         db_cmd = [sys.executable, str(setup_db_script)] + (["--yes"] if assume_yes else [])
         if _confirm_command(" ".join(db_cmd), assume_yes=assume_yes):
             try:
-                res = subprocess.run(
+                res = _exec_allowlisted_cmd(
                     db_cmd,
                     stdin=(subprocess.DEVNULL if assume_yes else None),
                     capture_output=assume_yes,
@@ -645,7 +822,7 @@ def setup_pgvector_graphrag_and_rules(assume_yes: bool = False) -> tuple[bool, s
         mig_cmd = [sys.executable, str(migrate_script), "--all"]
         if _confirm_command(" ".join(mig_cmd), assume_yes=assume_yes):
             try:
-                res = subprocess.run(
+                res = _exec_allowlisted_cmd(
                     mig_cmd,
                     stdin=subprocess.DEVNULL,
                     capture_output=True,
@@ -695,7 +872,13 @@ def main():
     parser.add_argument("--check-only", action="store_true", help="Ejecuta auditoria rapida sin modificar mcp_config.json")
     parser.add_argument("--start-atelier", action="store_true", help="Inicia el servidor Atelier Studio (aiide_server.py) en el puerto 8766")
     parser.add_argument("--auto", action="store_true", help="Modo onboarding automatico para alumnos sin conocimientos previos")
+    parser.add_argument("--offline", action="store_true", help="Modo Air-Gapped estricto (fail-closed contra red externa, pip install y ollama pull)")
     args = parser.parse_args()
+
+    set_bootstrap_security_policy(
+        offline=bool(args.offline),
+        allow_rfc1918_lan=bool(args.aladin_host and str(args.aladin_host).strip()),
+    )
 
     print_banner()
     check_python_and_numpy(assume_yes=args.yes)

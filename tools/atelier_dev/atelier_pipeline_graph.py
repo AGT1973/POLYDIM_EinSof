@@ -15,10 +15,132 @@ Capacidades Fundamentales:
    - Modo Compilado Final (Generación de binario o ensamblado Mathesis / C++20 optimizado).
 """
 
+import ast
+import math
+import operator
 import time
 import json
 import uuid
 from typing import Dict, Any, List, Optional, Callable
+
+
+_SAFE_BIN_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: lambda a, b: (_ for _ in ()).throw(ValueError("Exponent out of bounds")) if abs(b) > 64 else operator.pow(a, b),
+}
+_SAFE_UNARY_OPS = {
+    ast.UAdd: operator.pos,
+    ast.USub: operator.neg,
+    ast.Not: operator.not_,
+}
+_SAFE_CMP_OPS = {
+    ast.Eq: operator.eq,
+    ast.NotEq: operator.ne,
+    ast.Lt: operator.lt,
+    ast.LtE: operator.le,
+    ast.Gt: operator.gt,
+    ast.GtE: operator.ge,
+}
+_SAFE_FUNCS = {
+    "abs": abs,
+    "min": min,
+    "max": max,
+    "sum": sum,
+    "len": len,
+    "round": round,
+    "float": float,
+    "int": int,
+    "sqrt": math.sqrt,
+}
+
+
+def _eval_safe_expr(node: ast.AST, env: Dict[str, Any], depth: int = 0) -> Any:
+    if depth > 24:
+        raise ValueError("Fail-closed: AST depth limit exceeded in Atelier VM")
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, (int, float, bool, str)) or node.value is None:
+            return node.value
+        raise ValueError(f"Fail-closed: forbidden constant type {type(node.value).__name__}")
+    if isinstance(node, ast.Name):
+        if node.id.startswith("_"):
+            raise PermissionError(f"Fail-closed: dunder/private identifier rejected: {node.id}")
+        if node.id in env:
+            return env[node.id]
+        raise NameError(f"Undefined variable in Atelier VM: {node.id}")
+    if isinstance(node, ast.BinOp) and type(node.op) in _SAFE_BIN_OPS:
+        return _SAFE_BIN_OPS[type(node.op)](
+            _eval_safe_expr(node.left, env, depth + 1),
+            _eval_safe_expr(node.right, env, depth + 1),
+        )
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _SAFE_UNARY_OPS:
+        return _SAFE_UNARY_OPS[type(node.op)](_eval_safe_expr(node.operand, env, depth + 1))
+    if isinstance(node, ast.BoolOp):
+        vals = [_eval_safe_expr(v, env, depth + 1) for v in node.values]
+        return all(vals) if isinstance(node.op, ast.And) else any(vals)
+    if isinstance(node, ast.Compare):
+        left = _eval_safe_expr(node.left, env, depth + 1)
+        for op, comp in zip(node.ops, node.comparators):
+            if type(op) not in _SAFE_CMP_OPS:
+                raise PermissionError(f"Fail-closed: unsupported comparison {type(op).__name__}")
+            right = _eval_safe_expr(comp, env, depth + 1)
+            if not _SAFE_CMP_OPS[type(op)](left, right):
+                return False
+            left = right
+        return True
+    if isinstance(node, ast.IfExp):
+        cond = _eval_safe_expr(node.test, env, depth + 1)
+        return _eval_safe_expr(node.body if cond else node.orelse, env, depth + 1)
+    if isinstance(node, (ast.List, ast.Tuple)):
+        items = [_eval_safe_expr(elt, env, depth + 1) for elt in node.elts]
+        return items if isinstance(node, ast.List) else tuple(items)
+    if isinstance(node, ast.Subscript):
+        val = _eval_safe_expr(node.value, env, depth + 1)
+        idx = _eval_safe_expr(node.slice, env, depth + 1)
+        return val[idx]
+    if isinstance(node, ast.Call):
+        if not isinstance(node.func, ast.Name) or node.func.id not in _SAFE_FUNCS or node.keywords:
+            raise PermissionError("Fail-closed: arbitrary function/method call prohibited in Atelier VM")
+        args = [_eval_safe_expr(a, env, depth + 1) for a in node.args]
+        return _SAFE_FUNCS[node.func.id](*args)
+    if isinstance(node, ast.ListComp) and len(node.generators) == 1:
+        gen = node.generators[0]
+        if gen.is_async or not isinstance(gen.target, ast.Name) or gen.target.id.startswith("_"):
+            raise PermissionError("Fail-closed: unsafe comprehension target")
+        iterable = _eval_safe_expr(gen.iter, env, depth + 1)
+        out = []
+        sub_env = dict(env)
+        for idx, item in enumerate(iterable):
+            if idx >= 100_000:
+                raise ValueError("Fail-closed: comprehension iteration cap (100000) exceeded")
+            sub_env[gen.target.id] = item
+            if all(_eval_safe_expr(cond, sub_env, depth + 1) for cond in gen.ifs):
+                out.append(_eval_safe_expr(node.elt, sub_env, depth + 1))
+        return out
+    raise PermissionError(f"Fail-closed: forbidden AST construct {type(node).__name__} in Atelier VM")
+
+
+def _safe_exec_pipeline_block(code_or_spec: str, local_scope: Dict[str, Any]) -> None:
+    """Zero-Trust AST interpreter for pure numeric/list pipeline expressions (zero exec/eval/builtins)."""
+    if not isinstance(code_or_spec, str) or len(code_or_spec) > 8192:
+        raise ValueError("Fail-closed: invalid or oversized pipeline specification")
+    tree = ast.parse(code_or_spec, mode="exec")
+    if len(tree.body) > 32:
+        raise ValueError("Fail-closed: too many statements in pipeline node")
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            target_id = stmt.targets[0].id
+            if target_id.startswith("_"):
+                raise PermissionError(f"Fail-closed: assignment to private/dunder {target_id} rejected")
+            local_scope[target_id] = _eval_safe_expr(stmt.value, local_scope)
+        elif isinstance(stmt, ast.Pass):
+            continue
+        else:
+            raise PermissionError(f"Fail-closed: forbidden statement {type(stmt).__name__} in Atelier VM")
 
 
 class PipelineNode:
@@ -157,8 +279,8 @@ class AtelierPipelineGraph:
 
             try:
                 if node.node_type in ("transform", "filter", "source"):
-                    # Ejecutar bloque Python en el entorno virtual
-                    exec(node.code_or_spec, {}, local_scope)
+                    # Ejecutar bloque mediante evaluador AST puro sin exec/eval/builtins
+                    _safe_exec_pipeline_block(node.code_or_spec, local_scope)
                     current_data = local_scope.get("output_data", current_data)
                 elif node.node_type == "mathesis_mth":
                     # Interpretar especificación simbólica Mathesis en la VM

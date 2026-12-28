@@ -389,6 +389,8 @@ class PmtpShmBus:
         self._slab_locks: Dict[int, threading.RLock] = {}
         self._seen_generations: Dict[Tuple[str, int], int] = {}
         self._slab_gen_hwm: Dict[int, int] = {}
+        self._slab_section_epoch: Dict[int, int] = {}
+        self._active_local_lease_slots: Dict[Tuple[int, int, int], list] = {}
 
         if auth_key is not None:
             key_raw = bytes(auth_key)
@@ -421,22 +423,119 @@ class PmtpShmBus:
         )
         self._watchdog_thread.start()
 
+    # Crash-safe fixed-slot binary reader lease table inside lock_fd [64..2112)
+    LEASE_TABLE_OFFSET: int = 64
+    LEASE_SLOT_BYTES: int = 32
+    LEASE_MAX_SLOTS: int = 64
+    LEASE_TABLE_TOTAL_BYTES: int = 64 * 32  # 2048 bytes -> file size 2112 bytes
+    LEASE_SLOT_MAGIC_MASK: int = 0x504D5400
+
     @staticmethod
-    def _is_pid_alive(pid: int) -> bool:
-        """Cross-platform fail-closed PID liveness probe (H-04)."""
+    def _get_pid_creation_token(pid: Optional[int] = None) -> int:
+        """
+        Extracts OS-kernel process creation timestamp token (Win32 FILETIME 100ns ticks via
+        GetProcessTimes or Linux /proc/<pid>/stat field 22 starttime) to eliminate PID-reuse ABA.
+        Returns 0 if unavailable or process already gone.
+        """
+        target_pid = os.getpid() if pid is None else int(pid)
+        if isinstance(pid, bool) or target_pid <= 0:
+            return 0
+        if os.name == "nt":
+            try:
+                import ctypes
+                from ctypes import wintypes
+
+                kernel32 = ctypes.windll.kernel32
+                PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                h = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, target_pid)
+                if not h:
+                    return 0
+                try:
+                    c_ft = wintypes.FILETIME()
+                    e_ft = wintypes.FILETIME()
+                    k_ft = wintypes.FILETIME()
+                    u_ft = wintypes.FILETIME()
+                    if not kernel32.GetProcessTimes(
+                        h, ctypes.byref(c_ft), ctypes.byref(e_ft), ctypes.byref(k_ft), ctypes.byref(u_ft)
+                    ):
+                        return 0
+                    return ((int(c_ft.dwHighDateTime) & 0xFFFFFFFF) << 32) | (int(c_ft.dwLowDateTime) & 0xFFFFFFFF)
+                finally:
+                    kernel32.CloseHandle(h)
+            except Exception:
+                return 0
+        proc_stat = f"/proc/{target_pid}/stat"
+        if os.path.exists(proc_stat):
+            try:
+                with open(proc_stat, "rb") as fp:
+                    raw = fp.read(1024)
+                rparen = raw.rfind(b")")
+                if rparen != -1:
+                    fields = raw[rparen + 2 :].split()
+                    # field 22 in /proc/pid/stat is index 19 after "(comm) "
+                    if len(fields) > 19:
+                        return int(fields[19]) & 0xFFFFFFFFFFFFFFFF
+            except Exception:
+                return 0
+        return 0
+
+    @classmethod
+    def _is_pid_identity_alive(cls, pid: int, expected_create_token: int = 0) -> bool:
+        """
+        Single-handle TOCTOU-free OS kernel liveness + CreationTime probe:
+        - Windows: opens ONE handle (`SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION`), checks
+          `WaitForSingleObject(h, 0) == WAIT_TIMEOUT` (defeating `STILL_ACTIVE == 259` exit-code
+          spoofing!) AND verifies `GetProcessTimes` `CreationTime == expected_create_token` on the
+          exact same `_EPROCESS` handle (defeating Win32 aggressive PID recycling!).
+        - Linux/POSIX: checks `/proc/<pid>/stat` state != 'Z' (zombie) + `starttime` match + `os.kill(pid, 0)`.
+        """
         if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
             return False
         if os.name == "nt":
             try:
                 import ctypes
+                from ctypes import wintypes
+
                 kernel32 = ctypes.windll.kernel32
+                SYNCHRONIZE = 0x00100000
                 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                WAIT_OBJECT_0 = 0x00000000
+                WAIT_TIMEOUT = 0x00000102
                 STILL_ACTIVE = 259
-                h = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+
+                has_sync = True
+                h = kernel32.OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
                 if not h:
-                    # Access denied (err 5) means process exists under another token -> fail-closed alive
-                    return ctypes.GetLastError() == 5
+                    err = ctypes.GetLastError()
+                    if err == 5:
+                        has_sync = False
+                        h = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+                        if not h:
+                            # Foreign high-privilege live process exists; if token mismatch matters, only alive if token==0
+                            return expected_create_token == 0
+                    else:
+                        return False
                 try:
+                    if expected_create_token > 0:
+                        c_ft = wintypes.FILETIME()
+                        e_ft = wintypes.FILETIME()
+                        k_ft = wintypes.FILETIME()
+                        u_ft = wintypes.FILETIME()
+                        if kernel32.GetProcessTimes(
+                            h, ctypes.byref(c_ft), ctypes.byref(e_ft), ctypes.byref(k_ft), ctypes.byref(u_ft)
+                        ):
+                            actual_tok = ((int(c_ft.dwHighDateTime) & 0xFFFFFFFF) << 32) | (
+                                int(c_ft.dwLowDateTime) & 0xFFFFFFFF
+                            )
+                            if actual_tok != int(expected_create_token):
+                                # PID was recycled by Windows NT to a newer process!
+                                return False
+                    if has_sync:
+                        wait_rc = kernel32.WaitForSingleObject(h, 0)
+                        if wait_rc == WAIT_OBJECT_0:
+                            return False
+                        if wait_rc == WAIT_TIMEOUT:
+                            return True
                     code = ctypes.c_ulong(0)
                     if not kernel32.GetExitCodeProcess(h, ctypes.byref(code)):
                         return True
@@ -445,19 +544,43 @@ class PmtpShmBus:
                     kernel32.CloseHandle(h)
             except Exception:
                 return True
+
+        proc_stat = f"/proc/{int(pid)}/stat"
+        if os.path.exists(proc_stat):
+            try:
+                with open(proc_stat, "rb") as fp:
+                    raw = fp.read(1024)
+                rparen = raw.rfind(b")")
+                if rparen != -1:
+                    fields = raw[rparen + 2 :].split()
+                    if fields and fields[0] in (b"Z", b"X", b"x"):
+                        return False
+                    if expected_create_token > 0 and len(fields) > 19:
+                        actual_tok = int(fields[19]) & 0xFFFFFFFFFFFFFFFF
+                        if actual_tok != int(expected_create_token):
+                            return False
+            except FileNotFoundError:
+                return False
+            except Exception:
+                pass
         try:
             os.kill(int(pid), 0)
             return True
         except ProcessLookupError:
             return False
         except PermissionError:
-            return True
+            return expected_create_token == 0
         except OSError:
             return True
 
+    @classmethod
+    def _is_pid_alive(cls, pid: int) -> bool:
+        """Cross-platform fail-closed PID liveness probe (immune to Win32 exit-code 259 spoofing)."""
+        return cls._is_pid_identity_alive(pid, expected_create_token=0)
+
     @staticmethod
-    def _read_lock_owner_pid(lock_path: str) -> Optional[int]:
-        """Reads optional ASCII PID recorded at byte offset >= 1 in a PMTP lock file (byte 0 is lock sentinel)."""
+    def _read_lock_owner_identity(lock_path: str) -> Tuple[Optional[int], int]:
+        """Reads `(owner_pid, create_token)` recorded at byte offset [1..63] of a PMTP lock file."""
         try:
             flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
             fd = os.open(lock_path, flags)
@@ -466,21 +589,38 @@ class PmtpShmBus:
             finally:
                 os.close(fd)
             if len(raw) <= 1:
-                return None
-            txt = raw[1:].decode("ascii", errors="ignore").strip()
+                return None, 0
+            txt = raw[1:64].split(b"\x00", 1)[0].decode("ascii", errors="ignore").strip()
             if not txt:
-                return None
-            pid_str = txt.splitlines()[0].strip()
-            if pid_str.isdigit():
-                val = int(pid_str)
-                return val if val > 0 else None
-            return None
+                return None, 0
+            first_line = txt.splitlines()[0].strip()
+            if ":" in first_line:
+                p_s, t_s = first_line.split(":", 1)
+                if p_s.isdigit():
+                    pid_val = int(p_s)
+                    tok_val = int(t_s) if t_s.isdigit() else 0
+                    return (pid_val if pid_val > 0 else None), tok_val
+            if first_line.isdigit():
+                val = int(first_line)
+                return (val if val > 0 else None), 0
+            return None, 0
         except OSError:
-            return None
+            return None, 0
 
-    @staticmethod
-    def _open_lock_fd(shm_name: str, write_owner_pid: bool = False) -> Tuple[int, str]:
-        """Abre/crea el archivo lock dedicado (byte 0 lock + PID creador opcional en offset 1) para exclusión mutua."""
+    @classmethod
+    def _read_lock_owner_pid(cls, lock_path: str) -> Optional[int]:
+        """Reads optional ASCII PID recorded at byte offset >= 1 in a PMTP lock file (byte 0 is lock sentinel)."""
+        pid_val, _ = cls._read_lock_owner_identity(lock_path)
+        return pid_val
+
+    @classmethod
+    def _open_lock_fd(cls, shm_name: str, write_owner_pid: bool = False) -> Tuple[int, str]:
+        """
+        Abre/crea el archivo lock dedicado:
+          - Byte [0..1): sentinel de lock cross-process (msvcrt.locking / fcntl.flock).
+          - Bytes [1..64): identidad del proceso creador `<pid>:<create_token>\\n` padded con 0x00.
+          - Bytes [64..2112): tabla binaria crash-safe de 64 slots x 32B con CRC32 para reader leases.
+        """
         uid_tag = f"_{os.getuid()}" if hasattr(os, "getuid") else ""
         lock_dir = os.path.join(tempfile.gettempdir(), f"pmtp_shm_locks{uid_tag}")
         os.makedirs(lock_dir, mode=0o700, exist_ok=True)
@@ -494,7 +634,7 @@ class PmtpShmBus:
                 os.chmod(lock_dir, 0o700)
         safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in shm_name)[:120]
         lock_path = os.path.join(lock_dir, f"{safe_name}.lock")
-        open_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        open_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
         fd = os.open(lock_path, open_flags, 0o600)
         if os.name != "nt":
             st_f = os.fstat(fd)
@@ -503,20 +643,215 @@ class PmtpShmBus:
                 raise PermissionError(f"PMTP lock file inseguro/owner mismatch: {lock_path}")
             if (st_f.st_mode & 0o077) != 0:
                 os.fchmod(fd, 0o600)
+        total_file_size = cls.LEASE_TABLE_OFFSET + cls.LEASE_TABLE_TOTAL_BYTES
         try:
-            if os.fstat(fd).st_size == 0:
-                os.write(fd, b"\x00")
+            cur_sz = os.fstat(fd).st_size
+            if cur_sz == 0:
+                os.write(fd, b"\x00" * total_file_size)
+            elif cur_sz < total_file_size:
+                os.lseek(fd, cur_sz, os.SEEK_SET)
+                os.write(fd, b"\x00" * (total_file_size - cur_sz))
             if write_owner_pid:
-                pid_payload = f"{os.getpid()}\n".encode("ascii")
-                os.ftruncate(fd, 1)
-                if hasattr(os, "pwrite"):
-                    os.pwrite(fd, pid_payload, 1)
-                else:
-                    os.lseek(fd, 1, os.SEEK_SET)
-                    os.write(fd, pid_payload)
+                my_pid = os.getpid()
+                my_tok = cls._get_pid_creation_token(my_pid)
+                raw_id = f"{my_pid}:{my_tok}\n".encode("ascii")[:62]
+                header_63 = raw_id.ljust(63, b"\x00")
+                os.lseek(fd, 1, os.SEEK_SET)
+                # Zeroize owner block + all 64 lease slots on fresh owner allocation
+                os.write(fd, header_63 + (b"\x00" * cls.LEASE_TABLE_TOTAL_BYTES))
         except OSError:
             pass
         return fd, lock_path
+
+    @classmethod
+    def _pack_lease_record(cls, pid: int, create_token: int, acquired_ns: int, shm_slot: int) -> bytes:
+        import zlib
+        slot_magic = cls.LEASE_SLOT_MAGIC_MASK | (int(shm_slot) & 0x1)
+        body_28 = struct.pack(
+            "<QQQI",
+            int(pid) & 0xFFFFFFFFFFFFFFFF,
+            int(create_token) & 0xFFFFFFFFFFFFFFFF,
+            int(acquired_ns) & 0xFFFFFFFFFFFFFFFF,
+            slot_magic & 0xFFFFFFFF,
+        )
+        crc = zlib.crc32(body_28) & 0xFFFFFFFF
+        return body_28 + struct.pack("<I", crc)
+
+    @classmethod
+    def _unpack_lease_record(cls, raw_32: bytes) -> Tuple[str, int, int, int, int]:
+        """Returns `(status, pid, create_token, acquired_ns, shm_slot)` where status in {'EMPTY','VALID','CORRUPT'}."""
+        import zlib
+        if len(raw_32) != 32 or raw_32 == (b"\x00" * 32):
+            return "EMPTY", 0, 0, 0, 0
+        pid, create_tok, acq_ns, slot_magic, crc = struct.unpack("<QQQII", raw_32)
+        expected_crc = zlib.crc32(raw_32[:28]) & 0xFFFFFFFF
+        if crc != expected_crc or (slot_magic & 0xFFFFFFFE) != cls.LEASE_SLOT_MAGIC_MASK or pid == 0:
+            return "CORRUPT", int(pid), int(create_tok), int(acq_ns), int(slot_magic & 0x1)
+        return "VALID", int(pid), int(create_tok), int(acq_ns), int(slot_magic & 0x1)
+
+    def _register_reader_lease_locked(self, slab_id: int, shm_slot: int) -> int:
+        """Writes a 32-byte CRC32-authenticated reader lease entry under `_slab_guard`. Returns table slot index or -1."""
+        info = self.slabs.get(slab_id)
+        fd = info.get("lock_fd") if info is not None else None
+        if fd is None:
+            return -1
+        try:
+            os.lseek(fd, self.LEASE_TABLE_OFFSET, os.SEEK_SET)
+            table_bytes = os.read(fd, self.LEASE_TABLE_TOTAL_BYTES)
+            if len(table_bytes) < self.LEASE_TABLE_TOTAL_BYTES:
+                table_bytes = table_bytes.ljust(self.LEASE_TABLE_TOTAL_BYTES, b"\x00")
+            chosen_idx = -1
+            for idx in range(self.LEASE_MAX_SLOTS):
+                rec = table_bytes[idx * 32 : (idx + 1) * 32]
+                st, r_pid, r_tok, _, _ = self._unpack_lease_record(rec)
+                if st in ("EMPTY", "CORRUPT") or not self._is_pid_identity_alive(r_pid, r_tok):
+                    chosen_idx = idx
+                    break
+            if chosen_idx < 0:
+                return -1
+            my_pid = os.getpid()
+            my_tok = self._get_pid_creation_token(my_pid)
+            packed = self._pack_lease_record(my_pid, my_tok, time.time_ns(), shm_slot)
+            os.lseek(fd, self.LEASE_TABLE_OFFSET + chosen_idx * 32, os.SEEK_SET)
+            os.write(fd, packed)
+            key = (int(slab_id), int(shm_slot), my_pid)
+            with self._local_lock:
+                self._active_local_lease_slots.setdefault(key, []).append(chosen_idx)
+            return chosen_idx
+        except OSError:
+            return -1
+
+    def _unregister_reader_lease_locked(self, slab_id: int, shm_slot: int) -> None:
+        """Clears one matching 32-byte reader lease slot owned by `os.getpid()` under `_slab_guard`."""
+        info = self.slabs.get(slab_id)
+        fd = info.get("lock_fd") if info is not None else None
+        if fd is None:
+            return
+        my_pid = os.getpid()
+        key = (int(slab_id), int(shm_slot), my_pid)
+        hinted_idx = None
+        with self._local_lock:
+            stack = self._active_local_lease_slots.get(key)
+            if stack:
+                hinted_idx = stack.pop()
+                if not stack:
+                    self._active_local_lease_slots.pop(key, None)
+        try:
+            if hinted_idx is not None and 0 <= hinted_idx < self.LEASE_MAX_SLOTS:
+                os.lseek(fd, self.LEASE_TABLE_OFFSET + hinted_idx * 32, os.SEEK_SET)
+                rec = os.read(fd, 32)
+                st, r_pid, _, _, r_slot = self._unpack_lease_record(rec)
+                if st == "VALID" and r_pid == my_pid and r_slot == int(shm_slot):
+                    os.lseek(fd, self.LEASE_TABLE_OFFSET + hinted_idx * 32, os.SEEK_SET)
+                    os.write(fd, b"\x00" * 32)
+                    return
+            os.lseek(fd, self.LEASE_TABLE_OFFSET, os.SEEK_SET)
+            table_bytes = os.read(fd, self.LEASE_TABLE_TOTAL_BYTES)
+            for idx in range(min(self.LEASE_MAX_SLOTS, len(table_bytes) // 32)):
+                rec = table_bytes[idx * 32 : (idx + 1) * 32]
+                st, r_pid, _, _, r_slot = self._unpack_lease_record(rec)
+                if st == "VALID" and r_pid == my_pid and r_slot == int(shm_slot):
+                    os.lseek(fd, self.LEASE_TABLE_OFFSET + idx * 32, os.SEEK_SET)
+                    os.write(fd, b"\x00" * 32)
+                    return
+        except OSError:
+            pass
+
+    def _reconcile_dead_reader_leases_locked(self, slab_id: int) -> int:
+        """
+        Reaps dead or torn reader leases for `slab_id` while caller holds `_slab_guard(slab_id)`.
+        Decrements `r0`/`r1` in `state_and_readers` ONLY for confirmed dead `(pid, create_token)`
+        or torn CRC32 records, preserving synthetic raw-buffer unit tests untouched.
+        """
+        info = self.slabs.get(slab_id)
+        if info is None or info.get("released", False) or info.get("quarantined", False):
+            return 0
+        fd = info.get("lock_fd")
+        shm = info.get("shm")
+        if fd is None or shm is None or getattr(shm, "buf", None) is None:
+            return 0
+        try:
+            os.lseek(fd, self.LEASE_TABLE_OFFSET, os.SEEK_SET)
+            table_bytes = os.read(fd, self.LEASE_TABLE_TOTAL_BYTES)
+        except OSError:
+            return 0
+        if not table_bytes or table_bytes == (b"\x00" * len(table_bytes)):
+            return 0
+
+        dead_r0 = 0
+        dead_r1 = 0
+        corrupt_slots = 0
+        live_r0 = 0
+        live_r1 = 0
+        slots_to_zero: list[int] = []
+
+        n_recs = min(self.LEASE_MAX_SLOTS, len(table_bytes) // 32)
+        for idx in range(n_recs):
+            rec = table_bytes[idx * 32 : (idx + 1) * 32]
+            st, r_pid, r_tok, _, r_slot = self._unpack_lease_record(rec)
+            if st == "EMPTY":
+                continue
+            if st == "CORRUPT":
+                corrupt_slots += 1
+                slots_to_zero.append(idx)
+                continue
+            if not self._is_pid_identity_alive(r_pid, r_tok):
+                if r_slot == 0:
+                    dead_r0 += 1
+                else:
+                    dead_r1 += 1
+                slots_to_zero.append(idx)
+            else:
+                if r_slot == 0:
+                    live_r0 += 1
+                else:
+                    live_r1 += 1
+
+        if not slots_to_zero:
+            return 0
+
+        for idx in slots_to_zero:
+            try:
+                os.lseek(fd, self.LEASE_TABLE_OFFSET + idx * 32, os.SEEK_SET)
+                os.write(fd, b"\x00" * 32)
+            except OSError:
+                pass
+
+        reaped_count = dead_r0 + dead_r1
+        try:
+            hdr = self.read_header(slab_id)
+            control_bits = hdr.state_and_readers & ((1 << 63) | (1 << 62) | (1 << 61))
+            r0 = hdr.state_and_readers & 0xFFFFFFFF
+            r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
+            new_r0 = max(0, r0 - dead_r0)
+            new_r1 = max(0, r1 - dead_r1)
+            # If a process died mid-write leaving a corrupt CRC32 slot after incrementing r0/r1
+            if corrupt_slots > 0:
+                while corrupt_slots > 0 and new_r0 > live_r0:
+                    new_r0 -= 1
+                    corrupt_slots -= 1
+                    reaped_count += 1
+                while corrupt_slots > 0 and new_r1 > live_r1:
+                    new_r1 -= 1
+                    corrupt_slots -= 1
+                    reaped_count += 1
+            if new_r0 != r0 or new_r1 != r1:
+                new_sr = control_bits | (new_r1 << 32) | new_r0
+                shm.buf[self.STATE_AND_READERS_OFFSET : self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", new_sr)
+        except Exception as exc:
+            logger.debug("PMTP dead-reader header reconciliation skipped: %s", exc)
+        return reaped_count
+
+    def reap_dead_reader_leases(self, slab_id: Optional[int] = None) -> int:
+        """Public recovery sweep: reclaims reader leases stranded by `TerminateProcess` / `SIGKILL` (<2 ms)."""
+        targets = [int(slab_id)] if slab_id is not None else list(self.slabs.keys())
+        total = 0
+        for sid in targets:
+            if sid not in self.slabs:
+                continue
+            with self._slab_guard(sid):
+                total += self._reconcile_dead_reader_leases_locked(sid)
+        return total
 
     def _get_slab_lock(self, slab_id: int) -> threading.RLock:
         with self._local_lock:
@@ -633,6 +968,7 @@ class PmtpShmBus:
                 cur_info = self.slabs.get(sid)
                 if cur_info is None or cur_info.get("released", False) or cur_info.get("is_attached", False) or cur_info.get("quarantined", False):
                     continue
+                self._reconcile_dead_reader_leases_locked(sid)
                 last_act = cur_info.get("last_activity_at")
                 acq = cur_info.get("acquired_at", now_mono)
                 effective_ts = max(acq, last_act) if last_act is not None else acq
@@ -640,6 +976,7 @@ class PmtpShmBus:
                     continue
                 shm = cur_info.get("shm")
                 try:
+                    self._reconcile_dead_reader_leases_locked(sid)
                     hdr = self.read_header(sid)
                     r0 = hdr.state_and_readers & 0xFFFFFFFF
                     r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
@@ -856,14 +1193,18 @@ class PmtpShmBus:
         max_slab_bytes = 512 * 1024 * 1024  # PMTP_MAX_SLAB_BYTES (512 MiB anti-DoS cap)
         if payload_bytes <= 0 or total_nbytes > max_slab_bytes:
             raise ValueError(f"Fail-closed: total_nbytes ({total_nbytes}) excede PMTP_MAX_SLAB_BYTES ({max_slab_bytes})")
-        name = f"{self.prefix}_{self._instance_nonce}_{slab_id:04x}"
+        base_name = f"{self.prefix}_{self._instance_nonce}_{slab_id:04x}"
+        with self._local_lock:
+            cur_epoch = self._slab_section_epoch.get(int(slab_id), 0)
+        name = base_name if cur_epoch == 0 else f"{base_name}_e{cur_epoch}"
 
         # Fail-closed contra name-squatting o aislamiento memfd_create en Linux
         use_memfd = (self.backend == "memfd") and hasattr(os, "memfd_create")
         # macOS POSIX shm_open limita el nombre a 31 bytes (con '/' inicial => <= 30 chars)
         if (not use_memfd) and sys.platform == "darwin" and len(name) > 30:
             short_tag = hashlib.blake2s(self.prefix.encode("utf-8"), digest_size=5).hexdigest()
-            name = f"p_{short_tag}_{self._instance_nonce}_{slab_id:04x}"
+            base_name = f"p_{short_tag}_{self._instance_nonce}_{slab_id:04x}"
+            name = base_name if cur_epoch == 0 else f"{base_name}_e{cur_epoch}"
         flags = 0
         if use_memfd:
             shm = _MemfdShmAdapter(name=name, size=total_nbytes, seal_resize=True)
@@ -872,12 +1213,38 @@ class PmtpShmBus:
             if shm.sealed:
                 flags |= PMTP_FLAG_SEALED
         else:
-            try:
-                shm = shared_memory.SharedMemory(name=name, create=True, size=total_nbytes)
-            except FileExistsError as exc:
-                raise PermissionError(
-                    f"Fail-closed: colisión de nombre SHM detectada en '{name}' (posible name-squatting)"
-                ) from exc
+            shm = None
+            for rot_try in range(8):
+                cand_epoch = cur_epoch + rot_try
+                cand_name = base_name if cand_epoch == 0 else f"{base_name}_e{cand_epoch}"
+                try:
+                    shm = shared_memory.SharedMemory(name=cand_name, create=True, size=total_nbytes)
+                    name = cand_name
+                    if cand_epoch != cur_epoch:
+                        with self._local_lock:
+                            self._slab_section_epoch[int(slab_id)] = cand_epoch
+                    break
+                except FileExistsError as exc:
+                    # Only rotate epoch if an authentic PMTP lockfile proves the previous owner PID died
+                    # (Windows kernel handle retention after TerminateProcess). Otherwise fail-closed!
+                    uid_tag = f"_{os.getuid()}" if hasattr(os, "getuid") else ""
+                    lock_dir = os.path.join(tempfile.gettempdir(), f"pmtp_shm_locks{uid_tag}")
+                    safe_cand = "".join(c if c.isalnum() or c in "-_" else "_" for c in cand_name)[:120]
+                    cand_lp = os.path.join(lock_dir, f"{safe_cand}.lock")
+                    owner_pid, owner_tok = self._read_lock_owner_identity(cand_lp) if os.path.exists(cand_lp) else (None, 0)
+                    my_pid = os.getpid()
+                    my_tok = self._get_pid_creation_token(my_pid)
+                    is_dead_pmtp_owner = (
+                        owner_pid is not None
+                        and (
+                            not self._is_pid_identity_alive(owner_pid, owner_tok)
+                            or (owner_pid == my_pid and owner_tok == my_tok)
+                        )
+                    )
+                    if not is_dead_pmtp_owner or rot_try == 7:
+                        raise PermissionError(
+                            f"Fail-closed: colisión de nombre SHM detectada en '{cand_name}' (posible name-squatting)"
+                        ) from exc
             perm_mode = self._enforce_0600_permissions(name)
 
         self._zeroize_shm(shm)
@@ -969,6 +1336,11 @@ class PmtpShmBus:
                 if hdr.state_and_readers & (1 << 63):
                     return False
 
+                # Reconcile dead readers across BOTH slots (slot 0 and slot 1) before snapshot write
+                if (hdr.state_and_readers & 0x1FFFFFFFFFFFFFFF) != 0:
+                    if self._reconcile_dead_reader_leases_locked(slab_id) > 0:
+                        hdr = self.read_header(slab_id)
+
                 current_active = hdr.active_slot
                 target_slot = 1 - current_active
 
@@ -1051,6 +1423,7 @@ class PmtpShmBus:
                         shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", hdr.state_and_readers)
                         need_wait = True
                     else:
+                        self._register_reader_lease_locked(slab_id, slot)
                         meta_48 = bytes(shm.buf[:self.IMMUTABLE_META_BYTES])
                         mac_tag = hdr_confirm.reserved
                         self.slabs[slab_id]["last_activity_at"] = time.monotonic()
@@ -1097,6 +1470,7 @@ class PmtpShmBus:
 
             new_sr = control_bits | (r1 << 32) | r0
             shm.buf[self.STATE_AND_READERS_OFFSET:self.STATE_AND_READERS_OFFSET + 8] = struct.pack("<Q", new_sr)
+            self._unregister_reader_lease_locked(slab_id, slot)
             if slab_id in self.slabs:
                 self.slabs[slab_id]["last_activity_at"] = time.monotonic()
                 self.slabs[slab_id]["last_activity_ns"] = time.time_ns()
@@ -1293,6 +1667,7 @@ class PmtpShmBus:
                         deadline = time.perf_counter() + max(0.0, wait_ms) / 1000.0
                         while True:
                             try:
+                                self._reconcile_dead_reader_leases_locked(sid)
                                 hdr = self.read_header(sid)
                                 r0 = hdr.state_and_readers & 0xFFFFFFFF
                                 r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
@@ -1395,6 +1770,7 @@ class PmtpShmBus:
                     cur_info = self.slabs.get(sid)
                     if cur_info is not None:
                         try:
+                            self._reconcile_dead_reader_leases_locked(sid)
                             cur_hdr = self.read_header(sid)
                             r0 = cur_hdr.state_and_readers & 0xFFFFFFFF
                             r1 = (cur_hdr.state_and_readers >> 32) & 0x1FFFFFFF
@@ -1579,6 +1955,7 @@ class PmtpShmBus:
                 return
             shm = info.get("shm")
             try:
+                self._reconcile_dead_reader_leases_locked(sid)
                 hdr = self.read_header(sid)
                 if expected_gen is not None and hdr.generation != expected_gen:
                     raise RuntimeError(
@@ -1629,11 +2006,13 @@ class PmtpShmBus:
                 cur_info = self.slabs.get(sid)
                 if cur_info is None or cur_info.get("released", False) or cur_info.get("is_attached", False) or cur_info.get("quarantined", False):
                     continue
+                self._reconcile_dead_reader_leases_locked(sid)
                 last_ns = cur_info.get("last_activity_ns", cur_info.get("published_at_ns", now_ns))
                 if (now_ns - last_ns) < timeout_ns:
                     continue
                 shm = cur_info.get("shm")
                 try:
+                    self._reconcile_dead_reader_leases_locked(sid)
                     hdr = self.read_header(sid)
                     r0 = hdr.state_and_readers & 0xFFFFFFFF
                     r1 = (hdr.state_and_readers >> 32) & 0x1FFFFFFF
@@ -1757,9 +2136,86 @@ class PmtpShmBus:
                 continue
         return reaped
 
+    def reap_orphan_win32_locks(self, prefix: Optional[str] = None, ttl_seconds: Optional[float] = None) -> int:
+        """
+        Reaps orphaned Windows `%TEMP%\\pmtp_shm_locks\\*.lock` files left behind after abrupt
+        writer termination (`TerminateProcess` / power loss), using non-blocking byte-0 lock probe
+        + `(owner_pid, CreationTime)` verification + zero-live-readers check.
+        """
+        if os.name != "nt" or msvcrt is None:
+            return 0
+        lock_dir = os.path.join(tempfile.gettempdir(), "pmtp_shm_locks")
+        if not os.path.isdir(lock_dir):
+            return 0
+        eff_prefix = prefix if prefix is not None else self.prefix
+        safe_pref = "".join(c if c.isalnum() or c in "-_" else "_" for c in eff_prefix)
+        ttl_s = float(ttl_seconds) if ttl_seconds is not None else 0.0
+        now_s = time.time()
+        active_lock_paths = {
+            os.path.abspath(info["lock_path"])
+            for info in self.slabs.values()
+            if info.get("lock_path")
+        }
+        reaped = 0
+        for entry in list(os.listdir(lock_dir)):
+            if not entry.endswith(".lock") or (safe_pref and not entry.startswith(safe_pref)):
+                continue
+            lp = os.path.abspath(os.path.join(lock_dir, entry))
+            if lp in active_lock_paths:
+                continue
+            try:
+                if ttl_s > 0.0 and (now_s - os.path.getmtime(lp)) < ttl_s:
+                    continue
+            except OSError:
+                continue
+            owner_pid, owner_tok = self._read_lock_owner_identity(lp)
+            if owner_pid is None or self._is_pid_identity_alive(owner_pid, owner_tok):
+                continue
+            fd = None
+            locked = False
+            has_live_readers = False
+            try:
+                fd = os.open(lp, os.O_RDWR | getattr(os, "O_BINARY", 0), 0o600)
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                locked = True
+                os.lseek(fd, self.LEASE_TABLE_OFFSET, os.SEEK_SET)
+                tbl = os.read(fd, self.LEASE_TABLE_TOTAL_BYTES)
+                for idx in range(min(self.LEASE_MAX_SLOTS, len(tbl) // 32)):
+                    st, r_pid, r_tok, _, _ = self._unpack_lease_record(tbl[idx * 32 : (idx + 1) * 32])
+                    if st == "VALID" and self._is_pid_identity_alive(r_pid, r_tok):
+                        has_live_readers = True
+                        break
+            except OSError:
+                has_live_readers = True
+            finally:
+                if fd is not None:
+                    if locked:
+                        try:
+                            os.lseek(fd, 0, os.SEEK_SET)
+                            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                        except OSError:
+                            pass
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+            if not has_live_readers:
+                try:
+                    os.unlink(lp)
+                    reaped += 1
+                except OSError:
+                    pass
+        return reaped
+
     def clean_orphan_leases(self) -> int:
-        """Public alias for reap_expired_leases(): collects, zeroizes, and unlinks expired SHM slabs."""
-        return self.reap_expired_leases() + self.reap_orphan_posix_slabs()
+        """Public alias: reaps dead reader leases, expired SHM slabs, POSIX /dev/shm orphans, and Win32 orphan locks."""
+        return (
+            self.reap_dead_reader_leases()
+            + self.reap_expired_leases()
+            + self.reap_orphan_posix_slabs()
+            + self.reap_orphan_win32_locks()
+        )
 
     def publish_chunked_tensor(self, vec: np.ndarray, chunk_size: Optional[int] = None) -> list:
         """

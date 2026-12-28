@@ -49,6 +49,14 @@ SUBPROCESS_EXEC_ATTRS = {
     "run", "Popen", "call", "check_call", "check_output"
 }
 
+TIER0_AIR_GAPPED_CORE = (
+    "mthc.py",
+    "einsof_mvm_lab/mathesis_duck_vm.py",
+    "pmtp/pmtp_stiefel.py",
+    "pmtp/pmtp_procrustes.py",
+    "pmtp/pmtp_admissibility.py",
+)
+
 PIECES_1_TO_8_TARGETS = (
     "einsof",
     "mthc.py",
@@ -60,6 +68,7 @@ PIECES_1_TO_8_TARGETS = (
     "talos_tap",
     "atelier",
     "mcp_servers",
+    "tools",
 )
 
 def verify_hashes(base_dir):
@@ -281,8 +290,104 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
     return violations
 
 
+def audit_tier0_air_gapped_core(base_dir: str) -> bool:
+    """Certifies Tier-0 mathematical & compiler kernel files are 100% air-gapped (0 net, 0 subprocess, 0 dynamic)."""
+    violations: list[str] = []
+    for rel in TIER0_AIR_GAPPED_CORE:
+        fp = os.path.join(base_dir, rel.replace("/", os.sep))
+        if not os.path.isfile(fp):
+            violations.append(f"{rel}:MISSING_TIER0_FILE")
+            continue
+        with open(fp, "r", encoding="utf-8") as f:
+            src = f.read()
+        tree = ast.parse(src, filename=rel)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for n in node.names:
+                    root = n.name.split(".")[0]
+                    if root in FORBIDDEN_NETWORK_MODULES or root == "subprocess":
+                        violations.append(f"{rel}:{node.lineno}:tier0_forbidden_import:{root}")
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                root = node.module.split(".")[0]
+                if root in FORBIDDEN_NETWORK_MODULES or root == "subprocess":
+                    violations.append(f"{rel}:{node.lineno}:tier0_forbidden_import_from:{root}")
+        violations.extend(scan_python_tree_zero_trust(src, rel, enforce_pinned_importlib=True))
+    if violations:
+        print(f"    [!] Violaciones AST en Tier-0 Air-Gapped Core: {violations}")
+        return False
+    print(f"    [+] [PASS] Tier-0 Air-Gapped Core ({len(TIER0_AIR_GAPPED_CORE)} módulos núcleo): 0 red, 0 subprocess, 0 código dinámico")
+    return True
+
+
+def audit_bootstrapper_capabilities(base_dir: str) -> list[str]:
+    """Enforces Tier-1 capability confinement on setup_einsof.py (all subprocess/HTTP routed via allowlisted gates)."""
+    setup_path = os.path.join(base_dir, "setup_einsof.py")
+    if not os.path.isfile(setup_path):
+        return ["setup_einsof.py:MISSING"]
+    with open(setup_path, "r", encoding="utf-8") as f:
+        src = f.read()
+    tree = ast.parse(src, filename="setup_einsof.py")
+
+    subproc_aliases = {"subprocess"}
+    direct_subproc: set[str] = set()
+    urllib_req_aliases = {"request"}
+    direct_urlopen: set[str] = set()
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "subprocess":
+                    subproc_aliases.add(alias.asname or "subprocess")
+                elif alias.name == "urllib.request":
+                    urllib_req_aliases.add(alias.asname or "request")
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            if node.module == "subprocess":
+                for alias in node.names:
+                    if alias.name in SUBPROCESS_EXEC_ATTRS:
+                        direct_subproc.add(alias.asname or alias.name)
+            elif node.module == "urllib.request":
+                for alias in node.names:
+                    if alias.name in ("urlopen", "build_opener"):
+                        direct_urlopen.add(alias.asname or alias.name)
+
+    allowed_subproc_wrappers = {"_exec_allowlisted_cmd", "_spawn_allowlisted_cmd"}
+    allowed_http_wrappers = {"_open_allowlisted_http"}
+    violations: list[str] = []
+
+    def _walk_scope(scope_node, scope_name: str):
+        for child in ast.iter_child_nodes(scope_node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                _walk_scope(child, child.name)
+                continue
+            if isinstance(child, ast.Call):
+                # Check raw subprocess execution outside capability gates
+                is_raw_subproc = False
+                if isinstance(child.func, ast.Name) and child.func.id in direct_subproc:
+                    is_raw_subproc = True
+                elif isinstance(child.func, ast.Attribute) and child.func.attr in SUBPROCESS_EXEC_ATTRS:
+                    if isinstance(child.func.value, ast.Name) and child.func.value.id in subproc_aliases:
+                        is_raw_subproc = True
+                if is_raw_subproc and scope_name not in allowed_subproc_wrappers:
+                    violations.append(f"setup_einsof.py:{child.lineno}:unconfined_subprocess_outside_gate:{scope_name}")
+
+                # Check raw urlopen/opener.open outside _open_allowlisted_http
+                is_raw_http = False
+                if isinstance(child.func, ast.Name) and child.func.id in direct_urlopen:
+                    is_raw_http = True
+                elif isinstance(child.func, ast.Attribute) and child.func.attr in ("urlopen", "build_opener"):
+                    is_raw_http = True
+                if is_raw_http and scope_name not in allowed_http_wrappers:
+                    violations.append(f"setup_einsof.py:{child.lineno}:unconfined_http_outside_gate:{scope_name}")
+            _walk_scope(child, scope_name)
+
+    _walk_scope(tree, "<module>")
+    return violations
+
+
 def audit_mcp_servers_ast(base_dir):
-    print("\n[5/6] Auditoría Estática AST Global (Piezas 1–8 + mcp_servers/*.py: Cero shell=True/os.system/eval/exec/getattr)...")
+    print("\n[5/6] Auditoría Estática AST Global (Tier-0 Core + Tier-1 Piezas 1–8 + setup_einsof.py + tools/*.py)...")
+    if not audit_tier0_air_gapped_core(base_dir):
+        return False
     mcp_dir = os.path.join(base_dir, "mcp_servers")
     if not os.path.isdir(mcp_dir):
         print(f"    [!] No existe {mcp_dir}")
@@ -299,7 +404,7 @@ def audit_mcp_servers_ast(base_dir):
             if abs_p not in seen_abs:
                 seen_abs.add(abs_p)
                 rel = os.path.relpath(abs_p, base_dir).replace(os.sep, "/")
-                scanned_files.append((abs_p, rel, rel.startswith("mcp_servers/")))
+                scanned_files.append((abs_p, rel, rel.startswith("mcp_servers/") or rel == "setup_einsof.py" or rel.startswith("tools/")))
         elif os.path.isdir(full):
             for root, dirs, files in os.walk(full):
                 dirs[:] = [d for d in dirs if d not in ("__pycache__", "_HISTORICO", ".git")]
@@ -313,7 +418,7 @@ def audit_mcp_servers_ast(base_dir):
                         continue
                     seen_abs.add(abs_p)
                     rel = os.path.relpath(abs_p, base_dir).replace(os.sep, "/")
-                    scanned_files.append((abs_p, rel, rel.startswith("mcp_servers/")))
+                    scanned_files.append((abs_p, rel, rel.startswith("mcp_servers/") or rel == "setup_einsof.py" or rel.startswith("tools/")))
 
     if not scanned_files:
         print("    [!] No se encontraron archivos .py para auditar.")
@@ -321,35 +426,37 @@ def audit_mcp_servers_ast(base_dir):
 
     violations: list[str] = []
     mcp_count = 0
-    for abs_p, rel, is_mcp in scanned_files:
-        if is_mcp:
+    tools_count = 0
+    for abs_p, rel, enforce_pin in scanned_files:
+        if rel.startswith("mcp_servers/"):
             mcp_count += 1
+        elif rel.startswith("tools/"):
+            tools_count += 1
         with open(abs_p, "r", encoding="utf-8") as f:
             src = f.read()
-        violations.extend(scan_python_tree_zero_trust(src, rel, enforce_pinned_importlib=is_mcp))
+        violations.extend(scan_python_tree_zero_trust(src, rel, enforce_pinned_importlib=enforce_pin))
+
+    violations.extend(audit_bootstrapper_capabilities(base_dir))
 
     if violations:
-        print(f"    [!] Violaciones AST en Piezas 1-8: {violations}")
+        print(f"    [!] Violaciones AST en Tier-1 (Piezas 1-8 + setup_einsof + tools): {violations}")
         return False
     print(
-        f"    [+] [PASS] Piezas 1-8 ({len(scanned_files)} archivos activos, {mcp_count} en mcp_servers/): "
-        "0 eval/exec/compile/os.system/popen/shell=True/getattr evasivo, 0 spec_from_file_location sin pin SHA-256"
+        f"    [+] [PASS] Tier-1 Perímetro Completo ({len(scanned_files)} archivos activos: {mcp_count} MCP, {tools_count} tools/, setup_einsof.py): "
+        "0 eval/exec/compile/os.system/popen/shell=True/getattr evasivo, 100% capacidades confinadas"
     )
     return True
 
 
 def certify_sandbox_exit():
-    print("\n[6/6] PROTOCOLO DE DESCONFINAMIENTO GRADUAL DE SANDBOX")
+    print("\n[6/6] PROTOCOLO DE DESCONFINAMIENTO GRADUAL DE SANDBOX (RETÍCULO DE 2 NIVELES)")
     print("=" * 75)
-    print("  CERTIFICACIÓN AST DEL NÚCLEO DE COMPILACIÓN mthc.py + MANIFEST + MCP (EXIT CODE 0)")
-    print("  Alcance explícito: audita mthc.py, setup_mathesis.py, tests/test_mthc_hardening_kit.py,")
-    print("  primer_ejecutable.mth, MANIFEST.json y mcp_servers/*.py (NO cubre setup_einsof.py ni tools/).")
-    print("  1. Integridad Criptográfica: Hashes SHA-256 verificados.")
-    print("  2. Superficie de Red en mthc.py: 0 imports de sockets/HTTP.")
-    print("  3. Código Dinámico en mthc.py: 0 eval/exec/subprocess.")
-    print("  4. Cadena de Suministro: NumPy verificado.")
-    print("  5. MANIFEST.json: todos los hashes LF verificados contra disco.")
-    print("  6. mcp_servers/*.py: 0 eval/exec/shell=True y 0 importlib dinámico sin pin SHA-256.")
+    print("  CERTIFICACIÓN AST ZERO-TRUST TIER-0 (AIR-GAPPED) + TIER-1 (CAPABILITY-BOUNDED) — EXIT CODE 0")
+    print("  - Tier-0 Air-Gapped Core: mthc.py, mathesis_duck_vm.py, pmtp_stiefel/procrustes/admissibility")
+    print("    (0 red/sockets/HTTP, 0 subprocess, 0 eval/exec/código dinámico).")
+    print("  - Tier-1 Capability-Bounded: Piezas 1-8 completas + mcp_servers/*.py + setup_einsof.py + tools/*.py")
+    print("    (0 eval/exec/shell=True/importlib sin SHA-256; setup_einsof.py confinado a --offline,")
+    print("    loopback-por-defecto sin proxies/30x redirects y binarios verificados fuera de CWD).")
     print("=" * 75)
 
 def main():

@@ -196,16 +196,37 @@ class PmtpOrthogonalProcrustes:
 
         M = np.dot(A.T, B)
         try:
-            sv = np.linalg.svd(M, compute_uv=False)
+            U_m, sv, Vt_m = np.linalg.svd(M, full_matrices=False)
         except np.linalg.LinAlgError as exc:
             raise ValueError(f"Fail-closed: SVD falló en compute_grassmannian_distance: {exc}") from exc
-        if not bool(np.all(np.isfinite(sv))):
-            raise ValueError("Fail-closed: valores singulares no finitos en compute_grassmannian_distance")
+        if not (bool(np.all(np.isfinite(sv))) and bool(np.all(np.isfinite(U_m))) and bool(np.all(np.isfinite(Vt_m)))):
+            raise ValueError("Fail-closed: factores SVD no finitos en compute_grassmannian_distance")
 
+        # Formulación dual Kahan-Björck-Golub (1973) libre de cancelación sqrt(1 - sigma^2):
+        # - Para ángulos grandes (sigma_i < sqrt(2)/2): theta_i = arccos(sigma_i) es estable.
+        # - Para ángulos pequeños (sigma_i >= sqrt(2)/2): proyectamos sobre direcciones principales
+        #   B_p = B V_m, A_p = A U_m con re-ortogonalización Gram-Schmidt en 2 pasadas (CGS2),
+        #   obteniendo sin(theta_i) = ||r_i||_2 con precisión ~1e-16 (sin piso sqrt(eps) ~ 3e-8).
         sigma = np.clip(sv, 0.0, 1.0)
-        sin_theta = np.clip(np.sqrt(np.maximum(0.0, 1.0 - sigma * sigma)), 0.0, 1.0)
-        theta = np.arcsin(sin_theta)
-        return float(np.linalg.norm(theta))
+        threshold = math.sqrt(0.5)
+        small_mask = sigma >= threshold
+        theta = np.empty(k, dtype=np.float64)
+
+        if np.any(~small_mask):
+            theta[~small_mask] = np.arccos(sigma[~small_mask])
+
+        if np.any(small_mask):
+            A_p = np.dot(A, U_m[:, small_mask])
+            B_p = np.dot(B, Vt_m.T[:, small_mask])
+            # CGS2 contra toda la base ortonormal A para anular deriva de redondeo O(eps)
+            R1 = B_p - np.dot(A, np.dot(A.T, B_p))
+            R2 = R1 - np.dot(A, np.dot(A.T, R1))
+            sin_small = np.empty(R2.shape[1], dtype=np.float64)
+            for j in range(R2.shape[1]):
+                sin_small[j] = min(1.0, _neumaier_frobenius_norm(R2[:, j]))
+            theta[small_mask] = np.arcsin(sin_small)
+
+        return _neumaier_frobenius_norm(theta)
 
     @classmethod
     def anchor_handshake(

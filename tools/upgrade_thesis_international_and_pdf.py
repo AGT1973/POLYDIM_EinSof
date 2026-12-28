@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""
-Upgrades E:\SUITE\docs\TESIS_DOCTORAL_TOMO_COMPLETO.md with:
+r"""
+Upgrades docs/TESIS_DOCTORAL_TOMO_COMPLETO.md with:
   - Thematic integration of all 32 figures (7 custom vector SVGs + 25 curated PNGs/SVGs)
-  - Structural fixes (duplicate 7.8 -> 7.9, Appendix A..G contiguous, local E:\ paths -> canonical)
+  - Structural fixes (duplicate 7.8 -> 7.9, Appendix A..G contiguous, canonical repository paths)
   - Auto-generated Indice de Figuras, Indice de Tablas e Indice de Teoremas
   - Clickable <a href> hyperlinks on cover, body, and bibliography
   - International PhD Thesis HTML5 + MathML + inline SVG -> PDF compilation via Pandoc + Chrome Headless
