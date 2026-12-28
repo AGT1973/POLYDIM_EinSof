@@ -469,25 +469,36 @@ def tool_compile_mathesis(args: dict) -> dict:
                         if os.name == "nt"
                         else {"PATH": "/usr/bin:/bin"}
                     )
-                    run_kwargs: dict = {
-                        "stdin": subprocess.DEVNULL,
-                        "capture_output": True,
-                        "text": True,
-                        "timeout": 10,
-                        "cwd": str(SLAB_DIR),
-                        "env": run_env,
-                    }
                     if os.name == "nt":
-                        run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                        exec_proc = subprocess.run(
+                            [str(tmp_out)],
+                            shell=False,
+                            stdin=subprocess.DEVNULL,
+                            capture_output=True,
+                            text=True,
+                            timeout=10,
+                            cwd=str(SLAB_DIR),
+                            env=run_env,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                        )
                     else:
                         def _limit_sandbox() -> None:
                             import resource
                             resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
                             resource.setrlimit(resource.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))
                             resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
-                        run_kwargs["preexec_fn"] = _limit_sandbox
 
-                    exec_proc = subprocess.run([str(tmp_out)], **run_kwargs)
+                        exec_proc = subprocess.run(
+                            [str(tmp_out)],
+                            shell=False,
+                            stdin=subprocess.DEVNULL,
+                            capture_output=True,
+                            text=True,
+                            timeout=10,
+                            cwd=str(SLAB_DIR),
+                            env=run_env,
+                            preexec_fn=_limit_sandbox,
+                        )
                     res["execution_exit_code"] = exec_proc.returncode
                     res["execution_stdout"] = exec_proc.stdout.strip()
                     res["execution_stderr"] = exec_proc.stderr.strip()

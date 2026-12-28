@@ -42,7 +42,10 @@ FORBIDDEN_DYNAMIC_CALLS = {
 }
 
 FORBIDDEN_OS_SHELL_CALLS = {
-    "system", "popen"
+    "system", "popen", "startfile",
+    "execl", "execle", "execlp", "execlpe", "execv", "execve", "execvp", "execvpe",
+    "spawnl", "spawnle", "spawnlp", "spawnlpe", "spawnv", "spawnve", "spawnvp", "spawnvpe",
+    "posix_spawn", "posix_spawnp",
 }
 
 SUBPROCESS_EXEC_ATTRS = {
@@ -69,6 +72,7 @@ PIECES_1_TO_8_TARGETS = (
     "atelier",
     "mcp_servers",
     "tools",
+    "scripts",
 )
 
 def verify_hashes(base_dir):
@@ -202,14 +206,36 @@ def audit_manifest_integrity(base_dir):
     return True
 
 
+def _has_real_ast_sha256_compare_digest(scope_node: ast.AST) -> bool:
+    """Verifica por AST real (no comentarios/strings) que el scope invoque sha256 y compare_digest."""
+    has_sha256_call = False
+    has_compare_digest_call = False
+    for n in ast.walk(scope_node):
+        if not isinstance(n, ast.Call):
+            continue
+        fn = n.func
+        name = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else None)
+        if name == "sha256":
+            has_sha256_call = True
+        elif name == "compare_digest":
+            has_compare_digest_call = True
+        elif name == "new" and n.args and isinstance(n.args[0], ast.Constant) and str(n.args[0].value).lower() == "sha256":
+            has_sha256_call = True
+    return has_sha256_call and has_compare_digest_call
+
+
 def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importlib: bool = False) -> list[str]:
-    """Escanea un AST Python contra eval/exec/compile, os.system/popen, shell=True y evasiones getattr."""
+    """Escanea AST Python contra eval/exec/compile, os.system/popen/exec*/spawn*/startfile,
+    shell=True, **kwargs evasivos, alias tracking, globals()/locals() subscript, setattr,
+    importlib.import_module y comentarios falsos de SHA-256 (V-05)."""
     tree = ast.parse(src, filename=rel_label)
     os_aliases = {"os"}
     subproc_aliases = {"subprocess"}
     builtins_aliases = {"builtins", "__builtins__"}
+    importlib_aliases = {"importlib"}
     direct_os_shell_names: set[str] = set()
     direct_subproc_names: set[str] = set()
+    direct_import_module_names: set[str] = set()
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -222,6 +248,8 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                     subproc_aliases.add(local)
                 elif root_mod == "builtins":
                     builtins_aliases.add(local)
+                elif root_mod == "importlib":
+                    importlib_aliases.add(local)
         elif isinstance(node, ast.ImportFrom) and node.module:
             root_mod = node.module.split(".")[0]
             for alias in node.names:
@@ -232,7 +260,57 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                     direct_subproc_names.add(local)
                 elif root_mod == "builtins" and alias.name in FORBIDDEN_DYNAMIC_CALLS:
                     direct_os_shell_names.add(local)
+                elif root_mod == "importlib" and alias.name == "import_module":
+                    direct_import_module_names.add(local)
 
+    # Alias tracking: detectar asignaciones simples `f = eval`, `s = os.system`, `g = globals()["eval"]`
+    dangerous_var_aliases: set[str] = set()
+    subproc_var_aliases: set[str] = set()
+    def _expr_is_forbidden_callable(expr: ast.AST) -> str | None:
+        if isinstance(expr, ast.Name):
+            if expr.id in FORBIDDEN_DYNAMIC_CALLS or expr.id in direct_os_shell_names or expr.id in dangerous_var_aliases:
+                return expr.id
+        elif isinstance(expr, ast.Attribute):
+            base_id = expr.value.id if isinstance(expr.value, ast.Name) else None
+            if base_id in os_aliases and expr.attr in FORBIDDEN_OS_SHELL_CALLS:
+                return f"os.{expr.attr}"
+            if base_id in builtins_aliases and expr.attr in FORBIDDEN_DYNAMIC_CALLS:
+                return f"builtins.{expr.attr}"
+            if base_id in importlib_aliases and expr.attr == "import_module":
+                return "importlib.import_module"
+        elif isinstance(expr, ast.Subscript) and isinstance(expr.value, ast.Call) and isinstance(expr.value.func, ast.Name):
+            if expr.value.func.id in ("globals", "locals", "vars"):
+                if isinstance(expr.slice, ast.Constant) and str(expr.slice.value) in (FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS):
+                    return f"{expr.value.func.id}[{expr.slice.value}]"
+        return None
+
+    def _expr_is_subproc_callable(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name) and (expr.id in direct_subproc_names or expr.id in subproc_var_aliases):
+            return True
+        if isinstance(expr, ast.Attribute) and expr.attr in SUBPROCESS_EXEC_ATTRS:
+            if isinstance(expr.value, ast.Name) and expr.value.id in subproc_aliases:
+                return True
+        return False
+
+    # 2 pasadas para resolver alias encadenados cortos (a = eval; b = a)
+    for _ in range(2):
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign):
+                bad = _expr_is_forbidden_callable(node.value)
+                is_sp = _expr_is_subproc_callable(node.value)
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        if bad:
+                            dangerous_var_aliases.add(tgt.id)
+                        if is_sp:
+                            subproc_var_aliases.add(tgt.id)
+            elif isinstance(node, ast.AnnAssign) and node.value is not None and isinstance(node.target, ast.Name):
+                if _expr_is_forbidden_callable(node.value):
+                    dangerous_var_aliases.add(node.target.id)
+                if _expr_is_subproc_callable(node.value):
+                    subproc_var_aliases.add(node.target.id)
+
+    privileged_mods = os_aliases | subproc_aliases | builtins_aliases | importlib_aliases
     fn_scopes = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
     violations: list[str] = []
 
@@ -241,15 +319,22 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
             continue
         if isinstance(node.func, ast.Name):
             fn_name = node.func.id
-            if fn_name in FORBIDDEN_DYNAMIC_CALLS or fn_name in direct_os_shell_names:
+            if fn_name in FORBIDDEN_DYNAMIC_CALLS or fn_name in direct_os_shell_names or fn_name in dangerous_var_aliases:
                 violations.append(f"{rel_label}:{node.lineno}:forbidden_call:{fn_name}")
+            elif enforce_pinned_importlib and fn_name in direct_import_module_names:
+                violations.append(f"{rel_label}:{node.lineno}:dynamic_import_module:{fn_name}")
             elif fn_name == "getattr" and len(node.args) >= 2:
                 arg1 = node.args[1]
-                if isinstance(arg1, ast.Constant) and str(arg1.value) in (FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS):
+                if isinstance(arg1, ast.Constant) and str(arg1.value) in (FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS | {"import_module"}):
                     violations.append(f"{rel_label}:{node.lineno}:getattr_evasion:{arg1.value}")
                 elif not isinstance(arg1, ast.Constant) and isinstance(node.args[0], ast.Name):
-                    if node.args[0].id in (os_aliases | subproc_aliases | builtins_aliases):
+                    if node.args[0].id in privileged_mods:
                         violations.append(f"{rel_label}:{node.lineno}:dynamic_getattr_on_privileged_module:{node.args[0].id}")
+            elif fn_name == "setattr" and len(node.args) >= 2:
+                if isinstance(node.args[0], ast.Name) and node.args[0].id in privileged_mods:
+                    violations.append(f"{rel_label}:{node.lineno}:setattr_privileged_module:{node.args[0].id}")
+                elif isinstance(node.args[1], ast.Constant) and str(node.args[1].value) in (FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS):
+                    violations.append(f"{rel_label}:{node.lineno}:setattr_forbidden_attr:{node.args[1].value}")
 
         elif isinstance(node.func, ast.Attribute):
             attr = node.func.attr
@@ -258,6 +343,8 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                 violations.append(f"{rel_label}:{node.lineno}:os_{attr}")
             elif base_id in builtins_aliases and attr in FORBIDDEN_DYNAMIC_CALLS:
                 violations.append(f"{rel_label}:{node.lineno}:builtins_{attr}")
+            elif enforce_pinned_importlib and base_id in importlib_aliases and attr == "import_module":
+                violations.append(f"{rel_label}:{node.lineno}:dynamic_importlib_import_module")
 
             if enforce_pinned_importlib and attr == "spec_from_file_location":
                 enclosing = [
@@ -266,18 +353,19 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                 ]
                 pinned = False
                 if enclosing:
-                    scope_src = ast.get_source_segment(src, enclosing[-1]) or ""
-                    pinned = ("sha256" in scope_src and "compare_digest" in scope_src)
+                    pinned = _has_real_ast_sha256_compare_digest(enclosing[-1])
                 if not pinned:
                     violations.append(f"{rel_label}:{node.lineno}:unpinned_spec_from_file_location")
 
-        is_subproc_call = (
-            (isinstance(node.func, ast.Name) and node.func.id in direct_subproc_names)
-            or (
-                isinstance(node.func, ast.Attribute)
-                and node.func.attr in SUBPROCESS_EXEC_ATTRS
-                and (not isinstance(node.func.value, ast.Name) or node.func.value.id in subproc_aliases)
-            )
+        elif isinstance(node.func, ast.Subscript):
+            bad_sub = _expr_is_forbidden_callable(node.func)
+            if bad_sub:
+                violations.append(f"{rel_label}:{node.lineno}:subscript_evasion:{bad_sub}")
+
+        is_subproc_call = _expr_is_subproc_callable(node.func) or (
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr in SUBPROCESS_EXEC_ATTRS
+            and (not isinstance(node.func.value, ast.Name) or node.func.value.id in subproc_aliases)
         )
         for kw in node.keywords:
             if kw.arg == "shell":
@@ -286,6 +374,8 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                         violations.append(f"{rel_label}:{node.lineno}:shell=True")
                 elif is_subproc_call:
                     violations.append(f"{rel_label}:{node.lineno}:non_constant_shell_kwarg")
+            elif kw.arg is None and is_subproc_call:
+                violations.append(f"{rel_label}:{node.lineno}:subprocess_kwargs_unpack")
 
     return violations
 
@@ -418,7 +508,7 @@ def audit_mcp_servers_ast(base_dir):
                         continue
                     seen_abs.add(abs_p)
                     rel = os.path.relpath(abs_p, base_dir).replace(os.sep, "/")
-                    scanned_files.append((abs_p, rel, rel.startswith("mcp_servers/") or rel == "setup_einsof.py" or rel.startswith("tools/")))
+                    scanned_files.append((abs_p, rel, rel.startswith("mcp_servers/") or rel == "setup_einsof.py" or rel.startswith("tools/") or rel.startswith("scripts/")))
 
     if not scanned_files:
         print("    [!] No se encontraron archivos .py para auditar.")

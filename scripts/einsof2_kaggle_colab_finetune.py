@@ -19,13 +19,13 @@ import math
 import json
 import subprocess
 
+import importlib.util
+
 # Auto-instalación de dependencias en Kaggle si faltan
 for pkg in ["trl", "peft", "bitsandbytes"]:
-    try:
-        __import__(pkg)
-    except ImportError:
+    if importlib.util.find_spec(pkg) is None:
         print(f"[*] Instalando {pkg} en entorno Kaggle...")
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", pkg], check=True)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", pkg], check=True, shell=False, timeout=180)
 
 import torch
 import numpy as np

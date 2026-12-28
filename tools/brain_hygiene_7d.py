@@ -28,6 +28,7 @@ import os
 import shutil
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -46,14 +47,34 @@ DB_PASS = os.environ.get("PGPASSWORD", "")
 
 ALADIN_EMBED_URL = os.environ.get("ALADIN_OLLAMA_EMBED_URL", "http://192.168.100.21:11434/api/embeddings")
 ALADIN_EMBED_MODEL = "nomic-embed-text:latest"
+MAX_EMBED_RESPONSE_BYTES = 64 * 1024
 
 HEAVY_EXTENSIONS = {".safetensors", ".pt", ".pth", ".bin", ".ckpt", ".gguf", ".onnx", ".zip", ".tar", ".gz"}
 STEP_OUTPUT_CAP_BYTES = 100 * 1024
 LOG_CAP_BYTES = 1 * 1024 * 1024
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"Redirect {code} blocked", headers, fp)
+
+
+def _is_reparse_link(path: Path) -> bool:
+    """Detecta symlinks POSIX/Windows y junctions NTFS (V-07)."""
+    if path.is_symlink():
+        return True
+    is_junction = getattr(os.path, "isjunction", None)
+    if callable(is_junction):
+        try:
+            if is_junction(str(path)):
+                return True
+        except OSError:
+            return True
+    return False
+
+
 def _neumaier_unit_stiefel(text: str, dim: int = 1536) -> Tuple[List[float], float, float]:
-    """Proyección determinista a S^(dim-1) con acumulador compensado de Neumaier."""
+    """Proyección determinista a S^(dim-1) sin overflow/underflow usando (x/max_abs)/scaled_norm + fsum."""
     h = hashlib.sha256(text[:400].encode("utf-8", errors="ignore")).digest()
     seed = int.from_bytes(h[:8], "big")
     rng = np.random.default_rng(seed % (2**31))
@@ -64,38 +85,41 @@ def _neumaier_unit_stiefel(text: str, dim: int = 1536) -> Tuple[List[float], flo
     rng2 = np.random.default_rng(cseed % (2**31))
     v = base + 0.15 * rng2.standard_normal(dim)
 
-    s, c = 0.0, 0.0
-    for x in v * v:
-        t = s + float(x)
-        c += (s - t) + float(x) if abs(s) >= abs(float(x)) else (float(x) - t) + s
-        s = t
-    norm = math.sqrt(s + c)
-    v_unit = v / norm
+    max_abs = float(np.max(np.abs(v)))
+    if not math.isfinite(max_abs) or max_abs <= 0.0:
+        raise ValueError("Vector degenerado en _neumaier_unit_stiefel.")
+    scaled = v / max_abs
+    scaled_norm = math.sqrt(math.fsum((scaled * scaled).tolist()))
+    v_unit = scaled / scaled_norm
 
-    s2, c2 = 0.0, 0.0
-    for x in v_unit * v_unit:
-        t = s2 + float(x)
-        c2 += (s2 - t) + float(x) if abs(s2) >= abs(float(x)) else (float(x) - t) + s2
-        s2 = t
-    norm_calc = math.sqrt(s2 + c2)
+    norm_calc = math.sqrt(math.fsum((v_unit * v_unit).tolist()))
     defect = abs(norm_calc - 1.0)
     return v_unit.tolist(), norm_calc, defect
 
 
 def _try_aladin_embed_768(text: str) -> Optional[List[float]]:
-    """Intenta generar embedding 768D en ALADIN (timeout corto 2s, no bloqueante)."""
+    """Intenta generar embedding 768D en ALADIN (sin proxies/3xx, tope 64 KB, filtro isfinite)."""
     try:
+        if not ALADIN_EMBED_URL.startswith(("http://", "https://")):
+            return None
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
         req = urllib.request.Request(
             ALADIN_EMBED_URL,
             data=json.dumps({"model": ALADIN_EMBED_MODEL, "prompt": text[:4000]}).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=2.0) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        with opener.open(req, timeout=2.0) as resp:
+            raw = resp.read(MAX_EMBED_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_EMBED_RESPONSE_BYTES:
+                return None
+            data = json.loads(raw.decode("utf-8"))
             emb = data.get("embedding")
             if isinstance(emb, list) and len(emb) == 768:
-                return [float(x) for x in emb]
+                vals = [float(x) for x in emb]
+                if not all(math.isfinite(x) for x in vals):
+                    return None
+                return vals
     except Exception:
         return None
     return None
@@ -131,10 +155,14 @@ def scan_brain_folder(conv_dir: Path, now_ts: float) -> Dict[str, Any]:
         except OSError:
             steps_count = 0
 
-    for root, _dirs, files in os.walk(conv_dir):
+    for root, dirs, files in os.walk(conv_dir, followlinks=False):
         rpath = Path(root)
+        # Bloquear traversal por symlinks y NTFS junctions (V-07)
+        dirs[:] = [d for d in dirs if not _is_reparse_link(rpath / d)]
         for fname in files:
             fp = rpath / fname
+            if _is_reparse_link(fp):
+                continue
             try:
                 st = fp.stat()
             except OSError:
@@ -243,8 +271,11 @@ def persist_to_pgvector(info: Dict[str, Any], summary_text: str, use_aladin_embe
     vec1536, stiefel_norm, stiefel_defect = _neumaier_unit_stiefel(summary_text, dim=1536)
     vec768 = _try_aladin_embed_768(summary_text) if use_aladin_embed else None
 
-    vec1536_str = "[" + ",".join(f"{x:.8f}" for x in vec1536) + "]"
-    vec768_str = ("[" + ",".join(f"{x:.8f}" for x in vec768) + "]") if vec768 else None
+    vec1536_str = "[" + ",".join(f"{x:.17g}" for x in vec1536) + "]"
+    vec768_str = ("[" + ",".join(f"{x:.17g}" for x in vec768) + "]") if vec768 else None
+    # Nota FP32 de pgvector::vector (eps_32 ~ 1.19e-7): cota separada <= 1e-6 tras roundtrip en BD
+    fp32_arr = np.asarray(vec1536, dtype=np.float32).astype(np.float64)
+    fp32_defect = abs(math.sqrt(math.fsum((fp32_arr * fp32_arr).tolist())) - 1.0)
 
     meta = {
         "conv_id": conv_id,
@@ -253,6 +284,10 @@ def persist_to_pgvector(info: Dict[str, Any], summary_text: str, use_aladin_embe
         "steps_count": info["steps_count"],
         "heavy_mb_archived": info["heavy_mb"],
         "latest_mtime_iso": info["latest_mtime_iso"],
+        "stiefel_defect_fp64": stiefel_defect,
+        "stiefel_defect_fp32": fp32_defect,
+        "embed_model_768": ALADIN_EMBED_MODEL if vec768 else None,
+        "embed_model_1536": "sha256_hash_only",
         "source": "brain_hygiene_7d.py",
     }
 
@@ -360,19 +395,63 @@ def persist_to_pgvector(info: Dict[str, Any], summary_text: str, use_aladin_embe
         conn.close()
 
 
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def archive_heavy_files(info: Dict[str, Any], archive_root: Path, dry_run: bool) -> Tuple[int, float]:
+    """Archiva de forma atómica copy -> verify SHA-256 -> journal -> unlink (V-07)."""
     conv_dir: Path = info["path"]
-    dest_conv = archive_root / info["conv_id"]
+    conv_root_resolved = conv_dir.resolve()
+    archive_root_resolved = archive_root.resolve()
+    dest_conv = (archive_root_resolved / info["conv_id"]).resolve()
+    if archive_root_resolved not in dest_conv.parents:
+        raise ValueError(f"Ruta de archivo fuera de archive_root: {dest_conv}")
+
     moved_count = 0
     moved_bytes = 0
-    for fp, sz, _reason in info["heavy_files"]:
+    journal_entries: List[Dict[str, Any]] = []
+    for fp, sz, reason in info["heavy_files"]:
+        if _is_reparse_link(fp):
+            continue
+        fp_resolved = fp.resolve()
+        if conv_root_resolved not in fp_resolved.parents:
+            continue
         rel = fp.relative_to(conv_dir)
-        target = dest_conv / rel
+        target = (dest_conv / rel).resolve()
+        if dest_conv not in target.parents:
+            raise ValueError(f"Path traversal detectado en destino: {target}")
         if not dry_run:
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(fp), str(target))
+            src_sha = _sha256_file(fp)
+            tmp_target = target.with_name(target.name + ".tmp_copy")
+            shutil.copy2(str(fp), str(tmp_target))
+            dst_sha = _sha256_file(tmp_target)
+            if dst_sha != src_sha:
+                tmp_target.unlink(missing_ok=True)
+                raise IOError(f"SHA-256 mismatch archivando {fp}: src={src_sha[:12]} dst={dst_sha[:12]}")
+            os.replace(str(tmp_target), str(target))
+            journal_entries.append({
+                "src": str(fp),
+                "dst": str(target),
+                "bytes": sz,
+                "sha256": src_sha,
+                "reason": reason,
+                "archived_at": datetime.now(timezone.utc).isoformat(),
+            })
+            fp.unlink()
         moved_count += 1
         moved_bytes += sz
+    if not dry_run and journal_entries:
+        dest_conv.mkdir(parents=True, exist_ok=True)
+        journal_path = dest_conv / "archive_journal.jsonl"
+        with journal_path.open("a", encoding="utf-8", newline="\n") as jf:
+            for ent in journal_entries:
+                jf.write(json.dumps(ent, ensure_ascii=False) + "\n")
     return moved_count, round(moved_bytes / (1024.0 * 1024.0), 2)
 
 
@@ -400,7 +479,7 @@ def main() -> int:
     excluded = set(args.exclude_conv)
     scanned: List[Dict[str, Any]] = []
     for entry in sorted(args.brain_root.iterdir()):
-        if not entry.is_dir() or entry.name in ("tempmediaStorage", ".system_generated"):
+        if not entry.is_dir() or _is_reparse_link(entry) or entry.name in ("tempmediaStorage", ".system_generated"):
             continue
         if entry.name in excluded:
             continue

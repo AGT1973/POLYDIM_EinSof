@@ -27,6 +27,7 @@ import math
 import os
 import platform
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -96,22 +97,47 @@ class HardwareRetrievalProfile:
 
 
 def _neumaier_unit_sphere(vec: Sequence[float]) -> np.ndarray:
-    """Proyecta un vector FP64 sobre S^{D-1} con suma compensada exacta."""
+    """Proyecta un vector FP64 sobre S^{D-1} sin overflow/underflow usando (x/max_abs)/scaled_norm + fsum."""
     arr = np.asarray(vec, dtype=np.float64).ravel()
     if arr.size == 0:
         raise ValueError("El vector de consulta no puede estar vacío.")
     if not np.all(np.isfinite(arr)):
         raise ValueError("El vector de consulta contiene NaN o Inf.")
-    norm_sq = math.fsum((arr * arr).tolist())
-    if norm_sq <= 0.0:
+    max_abs = float(np.max(np.abs(arr)))
+    if max_abs <= 0.0:
         raise ValueError("Vector nulo (norma 0) rechazado por invariante S^{D-1}.")
-    unit = arr / math.sqrt(norm_sq)
+    scaled = arr / max_abs
+    scaled_norm = math.sqrt(math.fsum((scaled * scaled).tolist()))
+    if not math.isfinite(scaled_norm) or scaled_norm <= 0.0:
+        raise ValueError("Vector degenerado: norma escalada inválida.")
+    unit = scaled / scaled_norm
+    if not np.all(np.isfinite(unit)):
+        raise ValueError("Resultado no finito tras normalización S^{D-1}.")
     return unit
 
 
+def _escape_like_pattern(token: str) -> str:
+    """Escapa caracteres comodín SQL LIKE en orden estricto: \\ -> % -> _."""
+    escaped = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 def _tokenize(text: str) -> List[str]:
-    """Tokenizador determinista multilingüe para Okapi BM25."""
-    return re.findall(r"[a-zA-Z0-9_áéíóúüñÁÉÍÓÚÜÑ]{2,}", (text or "").lower())
+    """Tokenizador determinista Unicode/NFC multilingüe y matemático para Okapi BM25."""
+    normalized = unicodedata.normalize("NFC", (text or "")).lower()
+    # Conserva identificadores con '_' (ej. entity_ref), palabras Unicode NFC (ç, ß, acentos) y símbolos matemáticos
+    raw = re.findall(r"(?:\w+|[\u0370-\u03ff\u2200-\u22ff\u00b1\u00b2\u00b3\u2070-\u209f]+|[+\-*/=^<>≤≥≠≈∈∉∑∏∫√∇∂ψφλμσπ]+)", normalized, flags=re.UNICODE)
+    out: List[str] = []
+    for tok in raw:
+        if len(tok) >= 2:
+            out.append(tok)
+        elif any(ch in "πψφλμσ∇∂∑∏∫√±=+-*/<>≤≥≠≈∈" or ("\u0370" <= ch <= "\u03ff") or ("\u2200" <= ch <= "\u22ff") for ch in tok):
+            out.append(tok)
+        elif tok.isalpha():
+            # Variables matemáticas de 1 letra (ej. 'x', 'y') solo si la entrada es corta/expresión
+            if len(normalized) <= 64:
+                out.append(tok)
+    return out
 
 
 def detect_retrieval_hardware(conn: Any) -> HardwareRetrievalProfile:
@@ -228,12 +254,18 @@ def fuse_rrf(
     """Fusión Reciprocal Rank Fusion (RRF) determinista sobre rankings denso y léxico."""
     dense_ranks: Dict[int, Tuple[int, float]] = {}
     for idx, (doc_id, sim) in enumerate(dense_ranked, start=1):
-        dense_ranks[doc_id] = (idx, float(sim))
+        sim_f = float(sim)
+        if not math.isfinite(sim_f):
+            raise ValueError(f"cosine_similarity no finita para doc_id={doc_id}: {sim}")
+        dense_ranks[doc_id] = (idx, sim_f)
 
     lex_ranks: Dict[int, Tuple[int, float]] = {}
     for idx, (doc_id, bm25) in enumerate(lexical_ranked, start=1):
-        if bm25 > 0.0:
-            lex_ranks[doc_id] = (idx, float(bm25))
+        bm25_f = float(bm25)
+        if not math.isfinite(bm25_f):
+            raise ValueError(f"bm25_score no finito para doc_id={doc_id}: {bm25}")
+        if bm25_f > 0.0:
+            lex_ranks[doc_id] = (idx, bm25_f)
 
     all_ids = set(dense_ranks.keys()) | set(lex_ranks.keys())
     fused: List[Dict[str, Any]] = []
@@ -256,7 +288,14 @@ def fuse_rrf(
             }
         )
 
-    fused.sort(key=lambda x: (-x["rrf_score"], -(x["bm25_score"] or 0.0), -(x["cosine_similarity"] or -1.0)))
+    fused.sort(
+        key=lambda x: (
+            -x["rrf_score"],
+            -(x["bm25_score"] if x["bm25_score"] is not None else 0.0),
+            -(x["cosine_similarity"] if x["cosine_similarity"] is not None else float("-inf")),
+            x["id"],
+        )
+    )
     return fused[:top_k]
 
 
@@ -478,10 +517,10 @@ def search_bm25_rrf_windows_hybrid(
                     "full_text": row[3],
                 }
 
-        # 2. Rama léxica PG16 nativa (websearch_to_tsquery + ILIKE literal)
+        # 2. Rama léxica PG16 nativa (websearch_to_tsquery + ILIKE literal escapado con ESCAPE '\')
         if tokens:
-            like_patterns = [f"%{tok}%" for tok in tokens[:4]]
-            like_clauses = " OR ".join([f"(t.{text_col} ILIKE %s OR COALESCE(t.{title_col},'') ILIKE %s)" for _ in like_patterns])
+            like_patterns = [_escape_like_pattern(tok) for tok in tokens[:4]]
+            like_clauses = " OR ".join([f"(t.{text_col} ILIKE %s ESCAPE '\\' OR COALESCE(t.{title_col},'') ILIKE %s ESCAPE '\\')" for _ in like_patterns])
             like_params: List[Any] = []
             for pat in like_patterns:
                 like_params.extend([pat, pat])
@@ -662,7 +701,7 @@ def kag_graph_latent_search(
 
     node_res = hybrid_search_auto(
         conn=conn,
-        query_text=query_text or "stiefel",
+        query_text=query_text or "",
         query_vec=q_vec,
         table_name="polydim_v2027_graph_nodes",
         top_k=top_k,
@@ -774,6 +813,8 @@ if __name__ == "__main__":
         dbname=os.environ.get("PGDATABASE", "polydim_vec_db"),
         user=os.environ.get("PGUSER", "postgres"),
         password=os.environ.get("PGPASSWORD"),
+        connect_timeout=5,
+        options="-c statement_timeout=10000",
     )
     try:
         prof = detect_retrieval_hardware(conn)

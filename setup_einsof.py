@@ -182,28 +182,86 @@ def _validate_and_prepare_cmd(argv: list[str], *, requires_external_network: boo
     return [resolved_exe] + list(argv[1:])
 
 
-def _exec_allowlisted_cmd(argv: list[str], *, requires_external_network: bool = False, **kwargs) -> subprocess.CompletedProcess:
-    """Single Tier-1 AST-audited synchronous subprocess capability (shell=False enforced)."""
-    if kwargs.pop("shell", False):
+def _exec_allowlisted_cmd(
+    argv: list[str],
+    *,
+    requires_external_network: bool = False,
+    shell: bool = False,
+    env: dict | None = None,
+    capture_output: bool = False,
+    text: bool | None = None,
+    encoding: str | None = None,
+    errors: str | None = None,
+    timeout: float | None = None,
+    check: bool = False,
+    cwd: str | os.PathLike | None = None,
+    stdin=None,
+    stdout=None,
+    stderr=None,
+    input=None,
+    creationflags: int = 0,
+) -> subprocess.CompletedProcess:
+    """Single Tier-1 AST-audited synchronous subprocess capability (shell=False enforced, no **kwargs)."""
+    if shell:
         raise PermissionError("Fail-closed: shell=True is unconditionally prohibited")
     safe_argv = _validate_and_prepare_cmd(argv, requires_external_network=requires_external_network)
-    env = dict(kwargs.pop("env", None) or os.environ)
+    merged_env = dict(env or os.environ)
     if _OFFLINE_MODE:
-        env["EINSOF_OFFLINE"] = "1"
-        env["PIP_NO_INDEX"] = "1"
-    return subprocess.run(safe_argv, shell=False, env=env, **kwargs)
+        merged_env["EINSOF_OFFLINE"] = "1"
+        merged_env["PIP_NO_INDEX"] = "1"
+    return subprocess.run(
+        safe_argv,
+        shell=False,
+        env=merged_env,
+        capture_output=capture_output,
+        text=text,
+        encoding=encoding,
+        errors=errors,
+        timeout=timeout,
+        check=check,
+        cwd=cwd,
+        stdin=stdin,
+        stdout=stdout,
+        stderr=stderr,
+        input=input,
+        creationflags=creationflags,
+    )
 
 
-def _spawn_allowlisted_cmd(argv: list[str], *, requires_external_network: bool = False, **kwargs) -> subprocess.Popen:
-    """Single Tier-1 AST-audited background daemon spawn capability (shell=False enforced)."""
-    if kwargs.pop("shell", False):
+def _spawn_allowlisted_cmd(
+    argv: list[str],
+    *,
+    requires_external_network: bool = False,
+    shell: bool = False,
+    env: dict | None = None,
+    stdin=None,
+    stdout=None,
+    stderr=None,
+    cwd: str | os.PathLike | None = None,
+    creationflags: int = 0,
+    start_new_session: bool = False,
+    close_fds: bool = True,
+) -> subprocess.Popen:
+    """Single Tier-1 AST-audited background daemon spawn capability (shell=False enforced, no **kwargs)."""
+    if shell:
         raise PermissionError("Fail-closed: shell=True is unconditionally prohibited")
     safe_argv = _validate_and_prepare_cmd(argv, requires_external_network=requires_external_network)
-    env = dict(kwargs.pop("env", None) or os.environ)
+    merged_env = dict(env or os.environ)
     if _OFFLINE_MODE:
-        env["EINSOF_OFFLINE"] = "1"
-        env["PIP_NO_INDEX"] = "1"
-    return subprocess.Popen(safe_argv, shell=False, env=env, **kwargs)
+        merged_env["EINSOF_OFFLINE"] = "1"
+        merged_env["PIP_NO_INDEX"] = "1"
+    return subprocess.Popen(
+        safe_argv,
+        shell=False,
+        env=merged_env,
+        stdin=stdin,
+        stdout=stdout,
+        stderr=stderr,
+        cwd=cwd,
+        creationflags=creationflags,
+        start_new_session=start_new_session,
+        close_fds=close_fds,
+    )
 
 
 def print_banner():
