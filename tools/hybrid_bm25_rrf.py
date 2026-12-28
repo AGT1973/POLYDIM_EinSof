@@ -252,6 +252,15 @@ def fuse_rrf(
     top_k: int = 10,
 ) -> List[Dict[str, Any]]:
     """Fusión Reciprocal Rank Fusion (RRF) determinista sobre rankings denso y léxico."""
+    if not isinstance(rrf_k, int) or isinstance(rrf_k, bool) or rrf_k < 1:
+        raise ValueError(f"rrf_k debe ser entero >= 1 (recibido {rrf_k!r}).")
+    if not (math.isfinite(weight_dense) and weight_dense >= 0.0):
+        raise ValueError(f"weight_dense debe ser finito >= 0 (recibido {weight_dense!r}).")
+    if not (math.isfinite(weight_lexical) and weight_lexical >= 0.0):
+        raise ValueError(f"weight_lexical debe ser finito >= 0 (recibido {weight_lexical!r}).")
+    if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k < 0:
+        raise ValueError(f"top_k debe ser entero >= 0 (recibido {top_k!r}).")
+
     dense_ranks: Dict[int, Tuple[int, float]] = {}
     for idx, (doc_id, sim) in enumerate(dense_ranked, start=1):
         sim_f = float(sim)
@@ -273,10 +282,12 @@ def fuse_rrf(
         d_info = dense_ranks.get(doc_id)
         l_info = lex_ranks.get(doc_id)
         rrf_score = 0.0
-        if d_info is not None:
+        if d_info is not None and weight_dense > 0.0:
             rrf_score += weight_dense / (rrf_k + d_info[0])
-        if l_info is not None:
+        if l_info is not None and weight_lexical > 0.0:
             rrf_score += weight_lexical / (rrf_k + l_info[0])
+        if rrf_score <= 0.0:
+            continue
         fused.append(
             {
                 "id": doc_id,
@@ -726,19 +737,31 @@ def kag_graph_latent_search(
             "hardware_profile": node_res["hardware_profile"],
         }
 
-    # Enriquecer metadata de dominio de los nodos recuperados
+    # Enriquecer metadata de dominio/comunidad y enrutar activamente por las comunidades seleccionadas
     seed_ids = [n["id"] for n in filtered_nodes]
+    matched_cids = {c["community_id"] for c in communities}
     domain_map: Dict[int, str] = {}
+    comm_map: Dict[int, Optional[int]] = {}
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT node_id, domain FROM public.polydim_v2027_graph_nodes WHERE node_id = ANY(%s);",
+            "SELECT node_id, domain, community_id FROM public.polydim_v2027_graph_nodes WHERE node_id = ANY(%s);",
             (seed_ids,),
         )
-        for nid, dom in cur.fetchall():
+        for nid, dom, ncid in cur.fetchall():
             domain_map[int(nid)] = dom
+            comm_map[int(nid)] = int(ncid) if ncid is not None else None
 
     for n in filtered_nodes:
         n["domain"] = domain_map.get(n["id"], "unknown")
+        n["community_id"] = comm_map.get(n["id"])
+        n["community_matched"] = n["community_id"] in matched_cids
+
+    # Priorizar nodos dentro de las comunidades enrutadas (sin descartar coincidencias léxicas exactas si el pool es disjunto)
+    in_comm = [n for n in filtered_nodes if n["community_matched"]]
+    community_routed = bool(in_comm)
+    if community_routed:
+        filtered_nodes = in_comm + [n for n in filtered_nodes if not n["community_matched"]]
+        seed_ids = [n["id"] for n in filtered_nodes]
 
     # Expansión multi-hop causal sobre polydim_v2027_graph_edges
     causal_paths: List[Dict[str, Any]] = []
@@ -787,6 +810,7 @@ def kag_graph_latent_search(
     return {
         "backend": node_res["backend"],
         "abstained": False,
+        "community_routed": community_routed,
         "communities": communities,
         "nodes": filtered_nodes,
         "causal_paths": causal_paths,

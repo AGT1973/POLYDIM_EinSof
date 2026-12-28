@@ -255,3 +255,147 @@ def test_06_control_x_live_pg16_abstention():
             hybrid_search_auto(conn, "test", query_vec=np.zeros(768))
     finally:
         conn.close()
+
+
+def test_07_piece10_numeric_karcher_and_rrf_regressions():
+    """Regresiones Pieza 10: overflow/subnormal/NaN, Karcher cut-locus, fuse_rrf y >300 tokens sin colisión."""
+    import math
+    from kag_graphrag_latent_enricher import CutLocusError, _exact_unit_retract, _safe_scaled_norm
+
+    # 1. Overflow (1e200), tiny (1e-200) y subnormal (1e-320)
+    for scale in (1e200, 1e-200, 1e-320):
+        vec = np.array([3.0 * scale, 4.0 * scale], dtype=np.float64)
+        u, defect = _exact_unit_retract(vec)
+        assert defect <= 1e-15, f"scale={scale}: defect={defect}"
+        assert abs(_safe_scaled_norm(u) - 1.0) <= 1e-15
+        assert np.allclose(u, [0.6, 0.8], rtol=1e-12, atol=1e-12)
+
+    # 2. NaN / Inf / cero fallan cerrado
+    for bad in ([np.nan, 1.0], [np.inf, 0.0], [0.0, 0.0]):
+        with pytest.raises(ValueError):
+            _exact_unit_retract(np.array(bad, dtype=np.float64))
+
+    # 3. Karcher: antípodas -> CutLocusError; peso NaN/negativo -> ValueError
+    with pytest.raises(CutLocusError):
+        compute_stiefel_karcher_centroid([np.array([1.0, 0.0]), np.array([-1.0, 0.0])])
+    with pytest.raises(ValueError):
+        compute_stiefel_karcher_centroid([np.array([1.0, 0.0])], weights=[float("nan")])
+    with pytest.raises(ValueError):
+        compute_stiefel_karcher_centroid([np.array([1.0, 0.0])], weights=[-1.0])
+
+    # 4. fuse_rrf valida rrf_k y pesos finitos no negativos
+    for bad_kwargs in (
+        {"rrf_k": 0},
+        {"rrf_k": -5},
+        {"weight_dense": float("nan")},
+        {"weight_lexical": float("inf")},
+        {"weight_dense": -0.1},
+    ):
+        with pytest.raises(ValueError):
+            fuse_rrf([(1, 0.9)], [(1, 1.0)], **bad_kwargs)
+
+    # 5. text_to_locality_stiefel preserva tokens >300 y evita colisión foo__bar vs bigrama (foo, bar)
+    prefix = " ".join(f"tok{i}" for i in range(320))
+    v_a, _ = text_to_locality_stiefel(prefix + " qxz_tail_alpha", dim=768)
+    v_b, _ = text_to_locality_stiefel(prefix + " qxz_tail_beta", dim=768)
+    assert float(np.dot(v_a, v_b)) < 0.999999
+
+    v_uni, _ = text_to_locality_stiefel("alpha__beta", dim=768)
+    v_bi, _ = text_to_locality_stiefel("alpha beta", dim=768)
+    assert not math.isclose(float(np.dot(v_uni, v_bi)), 1.0, abs_tol=1e-6)
+
+
+def test_08_piece10_abbel_and_migrate_regressions(tmp_path: Path):
+    """Regresiones Pieza 10: gate no tautológico ABBEL, homónimos/symlinks/ocultos/SAVEPOINT en migrador."""
+    import migrate_markdown_to_graphrag as mig
+
+    # 1. ABBEL rechaza alpha/gamma negativos y rechaza vector de entrada no normalizado antes de retraer
+    with pytest.raises(ValueError):
+        abbel_belief_to_mathesis("p", "o", alpha=-0.5, gamma=1.0)
+    with pytest.raises(ValueError):
+        mathesis_to_abbel_posterior(MagicMock(), posterior_vec=np.full(1536, 5.0 / np.sqrt(1536)))
+
+    # 2. Identidad canónica por rel_path evita colisión de homónimos y bloquea symlink externo
+    a_dir = tmp_path / "a"
+    b_dir = tmp_path / "b"
+    a_dir.mkdir()
+    b_dir.mkdir()
+    fa = a_dir / "README.md"
+    fb = b_dir / "README.md"
+    fa.write_text("# A\ncontenido suficientemente largo para seccion A", encoding="utf-8")
+    fb.write_text("# B\ncontenido suficientemente largo para seccion B", encoding="utf-8")
+    rel_a, key_a = mig._canonical_rel_key(fa, root_dir=tmp_path)
+    rel_b, key_b = mig._canonical_rel_key(fb, root_dir=tmp_path)
+    assert rel_a != rel_b and key_a != key_b
+
+    # 3. _discover_markdown_files no filtra archivos por un ancestro oculto fuera de root ni por 'build_' en nombre
+    hidden_root = tmp_path / ".hidden_parent" / "docs"
+    hidden_root.mkdir(parents=True)
+    ok_md = hidden_root / "build_notes.md"
+    ok_md.write_text("# Build Notes\ncontenido visible valido", encoding="utf-8")
+    found = mig._discover_markdown_files(hidden_root)
+    assert [p.resolve() for p in found] == [ok_md.resolve()]
+
+    # 4. ingest_file protege arista MASTER_NODE_ID con SAVEPOINT y hace rollback si falla escritura principal
+    sql_log: list[str] = []
+
+    class FakeCur:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def execute(self, sql, params=None):
+            s = " ".join(str(sql).split())
+            sql_log.append(s)
+            if "INSERT INTO einsof_graph_edges" in s and "DOCUMENTED_IN" in s:
+                raise RuntimeError("fk_violation_9999")
+        def fetchone(self):
+            last = sql_log[-1] if sql_log else ""
+            if "SELECT node_id, properties" in last:
+                return None
+            if "RETURNING node_id" in last:
+                return (42,)
+            if "SELECT 1 FROM einsof_graph_nodes" in last:
+                return (1,)
+            return None
+
+    class FakeConn:
+        def __init__(self):
+            self.commits = 0
+            self.rollbacks = 0
+        def cursor(self):
+            return FakeCur()
+        def commit(self):
+            self.commits += 1
+        def rollback(self):
+            self.rollbacks += 1
+
+    fconn = FakeConn()
+    n_ing = mig.ingest_file(fa, fconn, root_dir=tmp_path)
+    assert n_ing == 1 and fconn.commits == 1 and fconn.rollbacks == 0
+    assert any("SAVEPOINT sp_master_edge" in s for s in sql_log)
+    assert any("ROLLBACK TO SAVEPOINT sp_master_edge" in s for s in sql_log)
+
+
+def test_09_piece10_ast_bypasses_blocked():
+    """Regresión Pieza 10: todos los bypasses AST vivos reportados quedan bloqueados."""
+    import audit_zero_trust_ast as az
+
+    bypasses = {
+        "importlib_alias": "import importlib as il\nil.import_module('os')",
+        "from_importlib_alias": "from importlib import import_module as im\nim('os')",
+        "globals_concat": "globals()['ev' + 'al']('1')",
+        "locals_concat": "locals()['ex' + 'ec']('pass')",
+        "vars_concat": "vars(__builtins__)['ev' + 'al']('1')",
+        "getattr_concat": "import builtins\ngetattr(builtins, 'ev' + 'al')('1')",
+        "ctypes_cdll": "import ctypes\nctypes.CDLL('libc.so.6')",
+        "ctypes_windll": "import ctypes\nctypes.WinDLL('kernel32')",
+        "from_ctypes_cdll": "from ctypes import CDLL as C\nC('libc.so.6')",
+        "getattr_ctypes": "import ctypes\ngetattr(ctypes, 'CDLL')('x')",
+        "ctypes_pythonapi": "import ctypes\nctypes.pythonapi",
+        "sys_modules": "import sys\nsys.modules['buil' + 'tins'].eval('1')",
+        "builtins_dunder_import": "import builtins\nbuiltins.__import__('os')",
+    }
+    for name, code in bypasses.items():
+        v = az.scan_python_tree_zero_trust(code, f"probe_{name}.py", enforce_pinned_importlib=True)
+        assert v, f"AST bypass sigue vivo: {name}"

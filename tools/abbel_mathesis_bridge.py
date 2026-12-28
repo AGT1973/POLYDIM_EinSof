@@ -25,6 +25,7 @@ Salida (Mathesis -> ABBEL):
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -75,6 +76,9 @@ def abbel_belief_to_mathesis(
     Convierte un ciclo de actualización de creencia ABBEL (prior + nueva observación)
     en un estado continuo contraído en S^{D-1} vía `mathesis_run` (AVX+FMA3).
     """
+    if not (math.isfinite(alpha) and math.isfinite(gamma) and alpha >= 0.0 and gamma >= 0.0 and (alpha + gamma) > 0.0):
+        raise ValueError(f"alpha y gamma deben ser finitos >= 0 con alpha+gamma > 0 (recibido alpha={alpha}, gamma={gamma}).")
+
     if prior_vec is not None:
         v_prior, _ = _exact_unit_retract(np.asarray(prior_vec, dtype=np.float64))
     else:
@@ -85,18 +89,20 @@ def abbel_belief_to_mathesis(
     v_post, defect = _exact_unit_retract(v_post_raw)
 
     shm_published = False
-    if publish_shm and slab_tag and SEQLOCK_AVAILABLE:
+    if publish_shm:
+        if not slab_tag:
+            raise ValueError("publish_shm=True requiere `slab_tag` no vacío.")
+        if not SEQLOCK_AVAILABLE:
+            raise RuntimeError("publish_shm=True solicitado pero PmtpSeqlockBuffer no está disponible.")
         prev = _ACTIVE_SHM_SLABS.pop(slab_tag, None)
         if prev is not None and hasattr(prev, "close"):
-            try:
-                prev.close()
-            except Exception:
-                pass
+            prev.close()
         buf = mathesis_publish_seqlock(slab_tag, v_post, is_immutable=False)
-        if buf is not None:
-            # Mantener vivo el descriptor mmap en Windows mientras exista el slab activo
-            _ACTIVE_SHM_SLABS[slab_tag] = buf
-            shm_published = True
+        if buf is None:
+            raise RuntimeError(f"Falló publicación Seqlock SHM para slab_tag={slab_tag!r}.")
+        # Mantener vivo el descriptor mmap en Windows mientras exista el slab activo
+        _ACTIVE_SHM_SLABS[slab_tag] = buf
+        shm_published = True
 
     return {
         "direction": "ABBEL_TO_MATHESIS",
@@ -131,9 +137,19 @@ def mathesis_to_abbel_posterior(
     if posterior_vec is None:
         raise ValueError("Se requiere `posterior_vec` o un `slab_tag` válido en PmtpSeqlockBuffer.")
 
-    v_post, defect = _exact_unit_retract(np.asarray(posterior_vec, dtype=np.float64))
+    raw_arr = np.asarray(posterior_vec, dtype=np.float64).ravel()
+    if raw_arr.size == 0 or not np.all(np.isfinite(raw_arr)):
+        raise ValueError("posterior_vec de entrada vacío o no finito (rechazado antes de retraer).")
+    raw_norm = mathesis_norm(raw_arr)
+    raw_defect = abs(raw_norm - 1.0)
+    if raw_defect > 1e-12:
+        raise ValueError(
+            f"Violación de invariante Stiefel en INPUT Mathesis->ABBEL: norm={raw_norm:.12g}, defect={raw_defect:.3e} (> 1e-12)."
+        )
+
+    v_post, defect = _exact_unit_retract(raw_arr)
     if defect > 1e-15:
-        raise RuntimeError(f"Violación de invariante Stiefel en salida Mathesis->ABBEL: defect={defect:.3e}")
+        raise RuntimeError(f"Violación de invariante Stiefel post-retracción: defect={defect:.3e}")
 
     kag_out = kag_graph_latent_search(
         conn=conn,

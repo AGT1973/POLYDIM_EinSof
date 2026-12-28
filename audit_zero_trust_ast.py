@@ -224,18 +224,39 @@ def _has_real_ast_sha256_compare_digest(scope_node: ast.AST) -> bool:
     return has_sha256_call and has_compare_digest_call
 
 
+FORBIDDEN_CTYPES_ATTRS = {
+    "CDLL", "WinDLL", "OleDLL", "PyDLL", "pythonapi", "CFUNCTYPE", "WINFUNCTYPE",
+    "cast", "memmove", "memset", "find_library",
+}
+
+
+def _const_str(node: ast.AST) -> str | None:
+    """Resuelve constantes string y concatenaciones estáticas ('ev' + 'al')."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left = _const_str(node.left)
+        right = _const_str(node.right)
+        if left is not None and right is not None:
+            return left + right
+    return None
+
+
 def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importlib: bool = False) -> list[str]:
     """Escanea AST Python contra eval/exec/compile, os.system/popen/exec*/spawn*/startfile,
-    shell=True, **kwargs evasivos, alias tracking, globals()/locals() subscript, setattr,
-    importlib.import_module y comentarios falsos de SHA-256 (V-05)."""
+    shell=True, **kwargs evasivos, alias tracking, globals()/locals()/vars() subscript (incl. concat),
+    sys.modules subscript, ctypes CDLL/WinDLL/pythonapi, setattr, importlib.import_module y SHA-256 falso (V-05)."""
     tree = ast.parse(src, filename=rel_label)
     os_aliases = {"os"}
     subproc_aliases = {"subprocess"}
     builtins_aliases = {"builtins", "__builtins__"}
     importlib_aliases = {"importlib"}
+    ctypes_aliases = {"ctypes"}
+    sys_aliases = {"sys"}
     direct_os_shell_names: set[str] = set()
     direct_subproc_names: set[str] = set()
     direct_import_module_names: set[str] = set()
+    direct_ctypes_names: set[str] = set()
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -250,6 +271,10 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                     builtins_aliases.add(local)
                 elif root_mod == "importlib":
                     importlib_aliases.add(local)
+                elif root_mod == "ctypes":
+                    ctypes_aliases.add(local)
+                elif root_mod == "sys":
+                    sys_aliases.add(local)
         elif isinstance(node, ast.ImportFrom) and node.module:
             root_mod = node.module.split(".")[0]
             for alias in node.names:
@@ -262,13 +287,28 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                     direct_os_shell_names.add(local)
                 elif root_mod == "importlib" and alias.name == "import_module":
                     direct_import_module_names.add(local)
+                elif root_mod == "ctypes" and alias.name in FORBIDDEN_CTYPES_ATTRS:
+                    direct_ctypes_names.add(local)
 
-    # Alias tracking: detectar asignaciones simples `f = eval`, `s = os.system`, `g = globals()["eval"]`
+    # Alias tracking: detectar asignaciones simples `f = eval`, `s = os.system`, `g = globals()["ev"+"al"]`
     dangerous_var_aliases: set[str] = set()
     subproc_var_aliases: set[str] = set()
+    forbidden_attr_names = FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS | FORBIDDEN_CTYPES_ATTRS | {"import_module"}
+
+    def _is_sys_modules_subscript(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Subscript) and isinstance(expr.value, ast.Attribute):
+            if expr.value.attr == "modules" and isinstance(expr.value.value, ast.Name) and expr.value.value.id in sys_aliases:
+                return True
+        return False
+
     def _expr_is_forbidden_callable(expr: ast.AST) -> str | None:
         if isinstance(expr, ast.Name):
-            if expr.id in FORBIDDEN_DYNAMIC_CALLS or expr.id in direct_os_shell_names or expr.id in dangerous_var_aliases:
+            if (
+                expr.id in FORBIDDEN_DYNAMIC_CALLS
+                or expr.id in direct_os_shell_names
+                or expr.id in direct_ctypes_names
+                or expr.id in dangerous_var_aliases
+            ):
                 return expr.id
         elif isinstance(expr, ast.Attribute):
             base_id = expr.value.id if isinstance(expr.value, ast.Name) else None
@@ -278,10 +318,20 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                 return f"builtins.{expr.attr}"
             if base_id in importlib_aliases and expr.attr == "import_module":
                 return "importlib.import_module"
-        elif isinstance(expr, ast.Subscript) and isinstance(expr.value, ast.Call) and isinstance(expr.value.func, ast.Name):
-            if expr.value.func.id in ("globals", "locals", "vars"):
-                if isinstance(expr.slice, ast.Constant) and str(expr.slice.value) in (FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS):
-                    return f"{expr.value.func.id}[{expr.slice.value}]"
+            if base_id in ctypes_aliases and expr.attr in FORBIDDEN_CTYPES_ATTRS:
+                return f"ctypes.{expr.attr}"
+            if _is_sys_modules_subscript(expr.value) and expr.attr in forbidden_attr_names:
+                return f"sys.modules.{expr.attr}"
+        elif isinstance(expr, ast.Subscript):
+            if _is_sys_modules_subscript(expr):
+                return "sys.modules[...]"
+            if isinstance(expr.value, ast.Call) and isinstance(expr.value.func, ast.Name):
+                if expr.value.func.id in ("globals", "locals", "vars"):
+                    key = _const_str(expr.slice)
+                    if key is not None and key in (FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS | FORBIDDEN_CTYPES_ATTRS):
+                        return f"{expr.value.func.id}[{key}]"
+                    if key is None:
+                        return f"{expr.value.func.id}[<dynamic>]"
         return None
 
     def _expr_is_subproc_callable(expr: ast.AST) -> bool:
@@ -310,31 +360,66 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                 if _expr_is_subproc_callable(node.value):
                     subproc_var_aliases.add(node.target.id)
 
-    privileged_mods = os_aliases | subproc_aliases | builtins_aliases | importlib_aliases
+    privileged_mods = os_aliases | subproc_aliases | builtins_aliases | importlib_aliases | ctypes_aliases | sys_aliases
     fn_scopes = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    # Solo pmtp/native_loader.py:load_verified_cdll puede referenciar ctypes.CDLL si invoca _verify_native_internal (fail-closed)
+    verified_cdll_nodes: set[int] = set()
+    if rel_label.replace("\\", "/") == "pmtp/native_loader.py":
+        for fn in fn_scopes:
+            if fn.name == "load_verified_cdll":
+                has_verify_gate = any(
+                    isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "_verify_native_internal"
+                    for c in ast.walk(fn)
+                )
+                if has_verify_gate:
+                    if fn.returns is not None:
+                        for ann_n in ast.walk(fn.returns):
+                            if isinstance(ann_n, ast.Attribute) and ann_n.attr == "CDLL":
+                                verified_cdll_nodes.add(id(ann_n))
+                    for body_n in fn.body:
+                        for sub_n in ast.walk(body_n):
+                            if (
+                                isinstance(sub_n, ast.Attribute)
+                                and isinstance(sub_n.value, ast.Name)
+                                and sub_n.value.id in ctypes_aliases
+                                and sub_n.attr == "CDLL"
+                            ):
+                                verified_cdll_nodes.add(id(sub_n))
     violations: list[str] = []
 
     for node in ast.walk(tree):
+        # Bloquear acceso directo a ctypes.pythonapi / ctypes.CDLL / WinDLL aun sin invocación directa
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            if node.value.id in ctypes_aliases and node.attr in FORBIDDEN_CTYPES_ATTRS:
+                if id(node) not in verified_cdll_nodes:
+                    violations.append(f"{rel_label}:{node.lineno}:ctypes_{node.attr}")
+                continue
         if not isinstance(node, ast.Call):
             continue
         if isinstance(node.func, ast.Name):
             fn_name = node.func.id
-            if fn_name in FORBIDDEN_DYNAMIC_CALLS or fn_name in direct_os_shell_names or fn_name in dangerous_var_aliases:
+            if (
+                fn_name in FORBIDDEN_DYNAMIC_CALLS
+                or fn_name in direct_os_shell_names
+                or fn_name in direct_ctypes_names
+                or fn_name in dangerous_var_aliases
+            ):
                 violations.append(f"{rel_label}:{node.lineno}:forbidden_call:{fn_name}")
             elif enforce_pinned_importlib and fn_name in direct_import_module_names:
                 violations.append(f"{rel_label}:{node.lineno}:dynamic_import_module:{fn_name}")
             elif fn_name == "getattr" and len(node.args) >= 2:
-                arg1 = node.args[1]
-                if isinstance(arg1, ast.Constant) and str(arg1.value) in (FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS | {"import_module"}):
-                    violations.append(f"{rel_label}:{node.lineno}:getattr_evasion:{arg1.value}")
-                elif not isinstance(arg1, ast.Constant) and isinstance(node.args[0], ast.Name):
+                arg1_str = _const_str(node.args[1])
+                if arg1_str is not None and arg1_str in forbidden_attr_names:
+                    violations.append(f"{rel_label}:{node.lineno}:getattr_evasion:{arg1_str}")
+                elif arg1_str is None and isinstance(node.args[0], ast.Name):
                     if node.args[0].id in privileged_mods:
                         violations.append(f"{rel_label}:{node.lineno}:dynamic_getattr_on_privileged_module:{node.args[0].id}")
             elif fn_name == "setattr" and len(node.args) >= 2:
+                arg1_str = _const_str(node.args[1])
                 if isinstance(node.args[0], ast.Name) and node.args[0].id in privileged_mods:
                     violations.append(f"{rel_label}:{node.lineno}:setattr_privileged_module:{node.args[0].id}")
-                elif isinstance(node.args[1], ast.Constant) and str(node.args[1].value) in (FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS):
-                    violations.append(f"{rel_label}:{node.lineno}:setattr_forbidden_attr:{node.args[1].value}")
+                elif arg1_str is not None and arg1_str in forbidden_attr_names:
+                    violations.append(f"{rel_label}:{node.lineno}:setattr_forbidden_attr:{arg1_str}")
 
         elif isinstance(node.func, ast.Attribute):
             attr = node.func.attr
@@ -345,6 +430,8 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                 violations.append(f"{rel_label}:{node.lineno}:builtins_{attr}")
             elif enforce_pinned_importlib and base_id in importlib_aliases and attr == "import_module":
                 violations.append(f"{rel_label}:{node.lineno}:dynamic_importlib_import_module")
+            elif _is_sys_modules_subscript(node.func.value) and attr in forbidden_attr_names:
+                violations.append(f"{rel_label}:{node.lineno}:sys_modules_call:{attr}")
 
             if enforce_pinned_importlib and attr == "spec_from_file_location":
                 enclosing = [

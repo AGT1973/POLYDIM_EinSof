@@ -44,8 +44,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 # Proteger stdout exclusivamente para JSON-RPC 2.0 y forzar UTF-8 en stdio Windows (cp1252-safe)
-for _stream_name in ("stdin", "stdout", "stderr"):
-    _st = getattr(sys, _stream_name, None)
+for _st in (sys.stdin, sys.stdout, sys.stderr):
     if _st is not None and hasattr(_st, "reconfigure"):
         try:
             _st.reconfigure(encoding="utf-8", errors="replace")

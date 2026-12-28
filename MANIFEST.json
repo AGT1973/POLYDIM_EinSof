@@ -65,7 +65,11 @@
     ],
     "10_graphrag": [
       "tools/kag_graphrag_latent_enricher.py",
-      "tools/migrate_markdown_to_graphrag.py"
+      "tools/migrate_markdown_to_graphrag.py",
+      "tools/abbel_mathesis_bridge.py",
+      "tools/hybrid_bm25_rrf.py",
+      "tests/test_bm25_kag_abbel_mathesis.py",
+      "docs/KAG_GRAPHRAG_ABBEL_MATHESIS_BM25_RRF.md"
     ],
     "11_suite_1clic": [
       "hello_polydim.py",
@@ -75,16 +79,20 @@
   },
   "files": {
     "ENTRY_CONTRACT.yaml": {
-      "sha256_lf": "3261c2db12bbc91c86a210abe8dd1c731d1f420be8f2d671dd378c0d8a746791",
-      "bytes": 3117
+      "sha256_lf": "2bdd191da83133a70f3698a64ef7a31fdc4dc9c310ffc137136c4beef7c2fe73",
+      "bytes": 3051
     },
     "README.md": {
       "sha256_lf": "752f00e4281cc60356015ac110287abcb426f16e489e6511f70706282e54883a",
       "bytes": 8607
     },
     "audit_zero_trust_ast.py": {
-      "sha256_lf": "d95ba333bfb92a757f7e1de331e4528fc0fe9b7f49440b773c9f2755836636e8",
-      "bytes": 27073
+      "sha256_lf": "d0abe854e1d7e22ba483751b668b173410463acc29d37f380c3fb2f3ac7ac5c6",
+      "bytes": 31232
+    },
+    "docs/KAG_GRAPHRAG_ABBEL_MATHESIS_BM25_RRF.md": {
+      "sha256_lf": "1963164323993dbcd3f2ea22e3b41924a127a22faa7edcc3e42607d7bf893d9e",
+      "bytes": 7679
     },
     "docs/POLYDIM_EINSOFOS_ENTERPRISE_WHITEBOOK_V1550.md": {
       "sha256_lf": "c0fbddd2a75e8678c3292f6eb24ce272880016c2cc2f3cd3cce8e66405577719",
@@ -167,8 +175,8 @@
       "bytes": 2901
     },
     "mcp_servers/everyday_mvm_mcp.py": {
-      "sha256_lf": "77e8c54cf78c95e613d5d1863d522daf7491766cbab9929e4df16e1ff2a9e576",
-      "bytes": 47627
+      "sha256_lf": "6f7ef5e3065ab5df1082f75f60bf58f444674215bdcd657c9de84eb4910bad65",
+      "bytes": 46429
     },
     "mcp_servers/mathesis_mcp_server.py": {
       "sha256_lf": "a5d8d260d6da62eefe0384dcec6e415b44a09f0589ee5ee793d452e3d66f87a5",
@@ -582,6 +590,10 @@
       "sha256_lf": "489e390315f1dbe93f5f121e9f44a9a3adb9365ea8210a8f427808e59fc31dcd",
       "bytes": 24859
     },
+    "tests/test_bm25_kag_abbel_mathesis.py": {
+      "sha256_lf": "aca3d121f8d2b4e8a9dad2440f1fb1ac1ed319400cb392a2e2ae95f66746c44e",
+      "bytes": 16229
+    },
     "tests/test_sota_b1_b2_b3_redteam.py": {
       "sha256_lf": "a25fb2ca5549a05ab2e944527b595ee69c637a506abaca196321f204d483acc3",
       "bytes": 22014
@@ -593,6 +605,10 @@
     "tests/test_talos_tap_hardening_p1.py": {
       "sha256_lf": "832cf50b8f73bbb794022a310062c8d1848840c8705c4f378ff3a54323ab9562",
       "bytes": 13708
+    },
+    "tools/abbel_mathesis_bridge.py": {
+      "sha256_lf": "5c163acd17dff15d01916266aa695024cf96fc024032d70d8a7f0c1abca2dada",
+      "bytes": 8671
     },
     "tools/atelier_dev/atelier_pipeline_graph.py": {
       "sha256_lf": "2fbab5ab6faacf960855a2f6d8e75a2bc02fbb8209d95834efa66222a3aa7d75",
@@ -623,16 +639,16 @@
       "bytes": 23606
     },
     "tools/hybrid_bm25_rrf.py": {
-      "sha256_lf": "dc063d0959f38db57c454da979a3a67cb52bcf712ff913eb25360996a3010b3d",
-      "bytes": 29747
+      "sha256_lf": "69626f4aed75f7f580f87b4dee4e99d1d53b6b3f438b020704008ae3920a104f",
+      "bytes": 31282
     },
     "tools/kag_graphrag_latent_enricher.py": {
-      "sha256_lf": "69e31343e01e27fb5b0df8a50a84fdfc072d7046245a4d3aea87d27851f9aa43",
-      "bytes": 23119
+      "sha256_lf": "6ee6a7530ba69c4de43427e679b7c4e404f58ef9d9c2455807691c599a3fc657",
+      "bytes": 30735
     },
     "tools/migrate_markdown_to_graphrag.py": {
-      "sha256_lf": "0127221108d0a8924759f80bdf697bb7f2b971f10847ec230f3f06c8b13ff5c8",
-      "bytes": 12239
+      "sha256_lf": "1d3057095ac639fc3f3097bac2e0a0ab08d349c082fc25df4392602bd0a44351",
+      "bytes": 15347
     },
     "tools/remember.py": {
       "sha256_lf": "9903632a46dc877a6788bd6e06887ee0939a65d56720aa3f2c75a5f3d2409405",
@@ -651,5 +667,5 @@
       "bytes": 89422
     }
   },
-  "file_count": 144
+  "file_count": 147
 }
