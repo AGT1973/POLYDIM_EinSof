@@ -431,11 +431,46 @@ class PmtpShmBus:
     LEASE_SLOT_MAGIC_MASK: int = 0x504D5400
 
     @staticmethod
+    def _darwin_pid_stat_and_token(pid: int) -> Optional[Tuple[str, int]]:
+        """
+        macOS/Darwin fallback (no `/proc`): queries `/bin/ps` (`LC_ALL=C`, `TZ=UTC`, `shell=False`)
+        for process state and creation timestamp `lstart`, returning `(stat_code, token_64bit)` or
+        `None` if the process is no longer present. Token is deterministic within UTC and always > 0.
+        """
+        import subprocess
+
+        try:
+            r = subprocess.run(
+                ["/bin/ps", "-p", str(int(pid)), "-o", "stat=,lstart="],
+                capture_output=True,
+                text=True,
+                timeout=2.0,
+                env={"LC_ALL": "C", "TZ": "UTC", "PATH": "/bin:/usr/bin"},
+                check=False,
+            )
+            if r.returncode != 0:
+                return None
+            line = (r.stdout or "").strip()
+            if not line:
+                return None
+            parts = line.split(None, 1)
+            if len(parts) != 2:
+                return None
+            stat_code, lstart_str = parts[0].strip(), parts[1].strip()
+            if not lstart_str:
+                return None
+            tok = int.from_bytes(hashlib.blake2b(lstart_str.encode("ascii", errors="ignore"), digest_size=8).digest(), "big")
+            tok = (tok & 0xFFFFFFFFFFFFFFFF) | 1
+            return stat_code, tok
+        except Exception:
+            return None
+
+    @staticmethod
     def _get_pid_creation_token(pid: Optional[int] = None) -> int:
         """
         Extracts OS-kernel process creation timestamp token (Win32 FILETIME 100ns ticks via
-        GetProcessTimes or Linux /proc/<pid>/stat field 22 starttime) to eliminate PID-reuse ABA.
-        Returns 0 if unavailable or process already gone.
+        GetProcessTimes, Linux /proc/<pid>/stat field 22 starttime, or macOS/Darwin `/bin/ps`
+        `lstart` in UTC) to eliminate PID-reuse ABA. Returns 0 if unavailable or process gone.
         """
         target_pid = os.getpid() if pid is None else int(pid)
         if isinstance(pid, bool) or target_pid <= 0:
@@ -477,6 +512,9 @@ class PmtpShmBus:
                         return int(fields[19]) & 0xFFFFFFFFFFFFFFFF
             except Exception:
                 return 0
+        if sys.platform == "darwin":
+            info = PmtpShmBus._darwin_pid_stat_and_token(target_pid)
+            return info[1] if info is not None else 0
         return 0
 
     @classmethod
@@ -563,6 +601,15 @@ class PmtpShmBus:
                 return False
             except Exception:
                 pass
+        elif sys.platform == "darwin":
+            info = cls._darwin_pid_stat_and_token(int(pid))
+            if info is None:
+                return False
+            stat_code, actual_tok = info
+            if stat_code[:1] in ("Z", "X"):
+                return False
+            if expected_create_token > 0 and actual_tok != int(expected_create_token):
+                return False
         try:
             os.kill(int(pid), 0)
             return True
