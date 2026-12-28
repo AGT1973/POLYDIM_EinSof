@@ -172,12 +172,26 @@ def _mint_slab_token(slab_id: int, mvm_id: str, shape: Tuple[int, int]) -> str:
 
 
 def _verify_slab_token(slab_id: int, token: Optional[str], meta: Dict[str, Any]) -> bool:
+    if not isinstance(meta, dict):
+        return False
     expected = meta.get("slab_token", "")
-    if not expected:
-        return True
+    if not isinstance(expected, str) or not expected:
+        return False
     if not isinstance(token, str) or not token:
         return False
-    return hmac.compare_digest(token, expected)
+    if not hmac.compare_digest(token, expected):
+        return False
+    mvm_id = meta.get("mvm_id")
+    shape = meta.get("shape")
+    if not isinstance(mvm_id, str) or not mvm_id:
+        return False
+    if not isinstance(shape, (tuple, list)) or len(shape) != 2:
+        return False
+    try:
+        bound_expected = _mint_slab_token(int(slab_id), mvm_id, (int(shape[0]), int(shape[1])))
+    except (TypeError, ValueError):
+        return False
+    return hmac.compare_digest(token, bound_expected)
 
 
 def _allocate_next_slab_id(swarm: EverydayMvmSwarm) -> int:
@@ -732,8 +746,21 @@ def tool_mvm_duck_eval_mth(args: dict) -> dict:
     if not isinstance(source_code, str) or not source_code.strip():
         return {"status": "ERROR", "exit_code": 1, "error": "source_code (.mth) required"}
     slabs_arg = args.get("slabs")
-    default_d = int(args.get("default_d", 64))
-    default_k = int(args.get("default_k", 4))
+    raw_d = args.get("default_d", 64)
+    raw_k = args.get("default_k", 4)
+    if isinstance(raw_d, bool) or isinstance(raw_k, bool):
+        return {"status": "ERROR", "exit_code": 1, "error": "default_d and default_k must be integers"}
+    try:
+        default_d = int(raw_d)
+        default_k = int(raw_k)
+    except (TypeError, ValueError):
+        return {"status": "ERROR", "exit_code": 1, "error": "default_d and default_k must be integers"}
+    if default_d < 1 or default_k < 1 or default_k > default_d or default_d > 4096 or (default_d * default_k) > 4_194_304:
+        return {
+            "status": "ERROR",
+            "exit_code": 1,
+            "error": f"Invalid St(k, D) bounds: D={default_d}, k={default_k} (requires 1 <= k <= D <= 4096, D*k <= 4194304)",
+        }
     raw_max_steps = args.get("max_steps", 128)
     if isinstance(raw_max_steps, bool) or not isinstance(raw_max_steps, int) or raw_max_steps < 1:
         return {"status": "ERROR", "exit_code": 1, "error": "max_steps must be a positive integer <= 256"}
@@ -1081,10 +1108,26 @@ def handle_request(req: dict) -> None:
         send_jsonrpc_response(req_id, error={"code": -32601, "message": f"Unknown method: {method}"})
 
 
+MAX_RPC_LINE_BYTES = 1024 * 1024  # 1 MiB cap per JSON-RPC stdio frame
+
+
 def main() -> None:
     try:
-        for line in sys.stdin:
-            line = line.strip()
+        while True:
+            raw_line = sys.stdin.readline(MAX_RPC_LINE_BYTES + 1)
+            if not raw_line:
+                break
+            if len(raw_line) > MAX_RPC_LINE_BYTES and not raw_line.endswith("\n"):
+                while True:
+                    chunk = sys.stdin.readline(65536)
+                    if not chunk or chunk.endswith("\n"):
+                        break
+                send_jsonrpc_response(
+                    None,
+                    error={"code": -32600, "message": f"Invalid Request: frame exceeds {MAX_RPC_LINE_BYTES} bytes"},
+                )
+                continue
+            line = raw_line.strip()
             if not line:
                 continue
             try:

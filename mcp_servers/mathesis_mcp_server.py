@@ -401,7 +401,13 @@ def tool_lindblad_trex_inversion(args: dict) -> dict:
     """Ejecuta la inversion analitica Lindblad-TREX y proyeccion Stiefel (Ecuacion 6.7b)."""
     script_path = _resolve_suite_file("invert_lindblad_trex_jobs_17_18.py")
     if script_path is not None:
-        proc = subprocess.run([sys.executable, str(script_path)], capture_output=True, text=True, timeout=20)
+        proc = subprocess.run(
+            [sys.executable, str(script_path)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
         if proc.returncode == 0:
             data = json.loads(proc.stdout.strip())
             data["exit_code"] = 0
@@ -436,7 +442,7 @@ def tool_compile_mathesis(args: dict) -> dict:
         cmd = [sys.executable, str(mthc_path), str(tmp_mth), "-o", str(tmp_out)]
         if os.name != "nt":
             cmd.extend(["--target", "elf64"])
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         if proc.returncode != 0 and tmp_out.exists():
             try:
                 tmp_out.unlink()
@@ -464,6 +470,7 @@ def tool_compile_mathesis(args: dict) -> dict:
                         else {"PATH": "/usr/bin:/bin"}
                     )
                     run_kwargs: dict = {
+                        "stdin": subprocess.DEVNULL,
                         "capture_output": True,
                         "text": True,
                         "timeout": 10,
@@ -944,14 +951,30 @@ def tool_cag_truth_gate(args: dict) -> dict:
         category = str(args.get("category", "")).strip()
         if not key:
             return {"status": "ERROR", "exit_code": 1, "error": "Parámetro 'key' requerido para consultar cache."}
+        _SECRET_VAULT_CATEGORIES = {
+            "api_key", "api_keys", "credentials", "accounts",
+            "kaggle_api", "github_identity", "infra_ssh",
+        }
+        if category.lower() in _SECRET_VAULT_CATEGORIES:
+            return {"status": "ERROR", "exit_code": 1, "error": "Categoría restringida en active_vault (fail-closed)."}
         try:
             import psycopg2
             conn = psycopg2.connect("dbname=polydim_active_db user=postgres host=localhost port=5432")
             cur = conn.cursor()
             if category:
-                cur.execute("SELECT key_name, value, updated_at FROM active_vault WHERE category = %s AND key_name ILIKE %s LIMIT 1;", (category, f"%{key}%"))
+                cur.execute(
+                    "SELECT key_name, value, updated_at FROM active_vault "
+                    "WHERE category = %s AND key_name = %s LIMIT 1;",
+                    (category, key),
+                )
             else:
-                cur.execute("SELECT key_name, value, updated_at FROM active_vault WHERE key_name ILIKE %s LIMIT 1;", (f"%{key}%",))
+                cur.execute(
+                    "SELECT key_name, value, updated_at FROM active_vault "
+                    "WHERE category IN ('truth_seals', 'reference_data', 'benchmarks', "
+                    "'pmtp_sota_certification', 'quantum_verification', 'quantum_benchmarks') "
+                    "AND key_name = %s LIMIT 1;",
+                    (key,),
+                )
             row = cur.fetchone()
             cur.close()
             conn.close()
@@ -1032,9 +1055,20 @@ def tool_cag_truth_gate(args: dict) -> dict:
             return {"status": "ERROR", "exit_code": 1, "error": "command requerido"}
         negative_control = str(args.get("negative_control_command", "")).strip()
 
+        def _build_clean_subprocess_env() -> dict[str, str]:
+            safe_keys = (
+                "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC",
+                "TEMP", "TMP", "HOME", "USERPROFILE", "LANG", "LC_ALL",
+            )
+            clean = {k: os.environ[k] for k in safe_keys if k in os.environ}
+            clean["PYTHONIOENCODING"] = "utf-8"
+            clean["PYTHONDONTWRITEBYTECODE"] = "1"
+            clean["PYTHONPATH"] = str(_SUITE_ROOT)
+            return clean
+
         def _parse_safe_argv(cmd_str: str) -> tuple[list[str] | None, str]:
-            # Fail-closed: rechaza operadores de shell antes de shlex.split
-            for bad in ("&&", "||", ";", "|", ">", "<", "`", "$(", "\n", "\r"):
+            # Fail-closed: rechaza operadores de shell y controles antes de shlex.split
+            for bad in ("&&", "||", ";", "|", ">", "<", "`", "$(", "\n", "\r", "\x00"):
                 if bad in cmd_str:
                     return None, f"Operador de shell prohibido en cag_truth_gate: {bad!r}"
             try:
@@ -1044,28 +1078,97 @@ def tool_cag_truth_gate(args: dict) -> dict:
             if not argv:
                 return None, "Comando vacio"
             exe = os.path.basename(argv[0].strip("\"'")).lower()
-            allowed_exes = {
+            allow_unsafe_exec = os.environ.get("POLYDIM_ALLOW_MCP_EXEC") == "1"
+            base_allowed_exes = {
                 "python", "python.exe", "python3", "python3.exe", "py", "py.exe",
-                "pytest", "pytest.exe", "lean", "lean.exe", "cargo", "cargo.exe",
-                "rustc", "rustc.exe", "git", "git.exe", "node", "node.exe",
-                "npm", "npm.cmd", "echo", "true", "false",
+                "pytest", "pytest.exe", "lean", "lean.exe",
+                "git", "git.exe", "echo", "true", "false",
             }
+            extended_exes = {
+                "cargo", "cargo.exe", "rustc", "rustc.exe",
+                "node", "node.exe", "npm", "npm.cmd",
+            }
+            allowed_exes = base_allowed_exes | (extended_exes if allow_unsafe_exec else set())
             if exe not in allowed_exes:
                 return None, f"Ejecutable no permitido por allowlist fail-closed: {exe!r}"
-            allow_unsafe_exec = os.environ.get("POLYDIM_ALLOW_MCP_EXEC") == "1"
-            interpreters = {
-                "python", "python.exe", "python3", "python3.exe", "py", "py.exe",
-                "node", "node.exe", "npm", "npm.cmd", "cargo", "cargo.exe", "rustc", "rustc.exe",
-            }
-            if exe in interpreters and not allow_unsafe_exec:
-                forbidden_flags = {"-c", "-e", "--eval", "--exec", "-r", "--require", "--import", "-m"}
+
+            py_exes = {"python", "python.exe", "python3", "python3.exe", "py", "py.exe"}
+            if exe in py_exes and not allow_unsafe_exec:
+                forbidden_py = {"-", "-c", "-m", "-i", "-e", "--eval", "--exec"}
+                script_targets: list[str] = []
+                version_only = False
                 for arg_tok in argv[1:]:
-                    if arg_tok in forbidden_flags or arg_tok.startswith(("--eval=", "--exec=", "-c", "-e")):
-                        return None, f"Flag inline prohibido en {exe!r} sin POLYDIM_ALLOW_MCP_EXEC=1: {arg_tok!r}"
-                # Exige que cualquier script objetivo exista dentro del workspace autorizado
-                if len(argv) >= 2 and not argv[1].startswith("-"):
-                    if _resolve_suite_file(argv[1]) is None:
-                        return None, f"Objetivo fuera de la suite o inexistente (fail-closed): {argv[1]!r}"
+                    if arg_tok in forbidden_py or arg_tok.startswith(("-c", "-m", "-i", "--eval=", "--exec=")):
+                        return None, f"Flag o lectura stdin prohibida en {exe!r}: {arg_tok!r}"
+                    if arg_tok in ("-V", "--version", "-h", "--help"):
+                        version_only = True
+                    elif re.fullmatch(r"-3(\.\d+)?", arg_tok) or arg_tok in ("-B", "-u", "-O", "-S", "-E"):
+                        continue
+                    elif arg_tok.startswith("-"):
+                        return None, f"Flag de interprete no permitido sin POLYDIM_ALLOW_MCP_EXEC=1: {arg_tok!r}"
+                    else:
+                        script_targets.append(arg_tok)
+                if not script_targets and not version_only:
+                    return None, f"Se requiere un script dentro de la suite para {exe!r}"
+                if script_targets and _resolve_suite_file(script_targets[0]) is None:
+                    return None, f"Objetivo fuera de la suite o inexistente (fail-closed): {script_targets[0]!r}"
+
+            elif exe in {"git", "git.exe"} and not allow_unsafe_exec:
+                allowed_git_sub = {"status", "rev-parse", "log", "diff", "show", "--version", "-v"}
+                forbidden_git_prefixes = (
+                    "-c", "--config-env", "--exec-path", "--upload-pack",
+                    "--receive-pack", "--git-dir", "--work-tree",
+                )
+                sub_seen = None
+                for arg_tok in argv[1:]:
+                    low_tok = arg_tok.lower()
+                    if (
+                        low_tok in forbidden_git_prefixes
+                        or any(low_tok.startswith(p + "=") for p in forbidden_git_prefixes)
+                        or (arg_tok.startswith(("-c", "-C")) and not low_tok.startswith("--"))
+                    ):
+                        return None, f"Flag git peligroso bloqueado en cag_truth_gate: {arg_tok!r}"
+                    if sub_seen is None:
+                        if low_tok in ("--version", "-v"):
+                            sub_seen = low_tok
+                        elif not arg_tok.startswith("-"):
+                            sub_seen = low_tok
+                if sub_seen not in allowed_git_sub:
+                    return None, f"Subcomando git no permitido (solo lectura): {sub_seen!r}"
+
+            elif exe in {"pytest", "pytest.exe"} and not allow_unsafe_exec:
+                forbidden_pytest = {"-o", "--override-ini", "--confcutdir", "-p", "-c", "--rootdir", "--import-mode"}
+                value_flags_pytest = {"-k", "-m", "--maxfail", "--tb", "--durations"}
+                suite_root_res = _SUITE_ROOT.resolve(strict=False)
+                skip_next = False
+                for arg_tok in argv[1:]:
+                    if skip_next:
+                        skip_next = False
+                        continue
+                    if arg_tok in forbidden_pytest or any(arg_tok.startswith(p + "=") for p in forbidden_pytest):
+                        return None, f"Flag pytest bloqueado en cag_truth_gate: {arg_tok!r}"
+                    if arg_tok in value_flags_pytest:
+                        skip_next = True
+                        continue
+                    if not arg_tok.startswith("-"):
+                        path_part = arg_tok.split("::", 1)[0]
+                        if not path_part:
+                            return None, f"Objetivo pytest vacio: {arg_tok!r}"
+                        cand = (suite_root_res / path_part).resolve(strict=False)
+                        try:
+                            cand.relative_to(suite_root_res)
+                        except ValueError:
+                            return None, f"Objetivo pytest fuera de la suite: {arg_tok!r}"
+                        if not cand.exists():
+                            return None, f"Objetivo pytest inexistente en la suite: {arg_tok!r}"
+
+            elif exe in {"lean", "lean.exe"} and not allow_unsafe_exec:
+                for arg_tok in argv[1:]:
+                    if arg_tok in ("--run", "--plugin", "--load-dynlib") or arg_tok.startswith(("--plugin=", "--load-dynlib=")):
+                        return None, f"Flag lean dinamico bloqueado: {arg_tok!r}"
+                    if not arg_tok.startswith("-") and _resolve_suite_file(arg_tok) is None:
+                        return None, f"Archivo lean fuera de la suite: {arg_tok!r}"
+
             return argv, ""
 
         cmd_argv, cmd_err = _parse_safe_argv(command)
@@ -1078,9 +1181,20 @@ def tool_cag_truth_gate(args: dict) -> dict:
                 "is_truth": False,
             }
 
-        # 1. Ejecutar comando objetivo en silicio (SIN shell=True)
+        clean_env = _build_clean_subprocess_env()
+
+        # 1. Ejecutar comando objetivo en silicio (SIN shell=True, stdin aislado, env sanitizado)
         t_sub = time.perf_counter()
-        proc = subprocess.run(cmd_argv, shell=False, capture_output=True, text=True, timeout=60)
+        proc = subprocess.run(
+            cmd_argv,
+            shell=False,
+            stdin=subprocess.DEVNULL,
+            env=clean_env,
+            cwd=str(_SUITE_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         dur_cmd = round((time.perf_counter() - t_sub) * 1000.0, 2)
 
         if proc.returncode != 0:
@@ -1105,7 +1219,16 @@ def tool_cag_truth_gate(args: dict) -> dict:
                     "error": f"negative_control_command rechazado: {neg_err}",
                     "is_truth": False,
                 }
-            proc_neg = subprocess.run(neg_argv, shell=False, capture_output=True, text=True, timeout=60)
+            proc_neg = subprocess.run(
+                neg_argv,
+                shell=False,
+                stdin=subprocess.DEVNULL,
+                env=clean_env,
+                cwd=str(_SUITE_ROOT),
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
             if proc_neg.returncode == 0:
                 return {
                     "status": "FALSIFIED_BY_CONTROL_X",
@@ -1123,7 +1246,7 @@ def tool_cag_truth_gate(args: dict) -> dict:
         h.update(str(proc.returncode).encode('utf-8'))
         truth_seal = h.hexdigest()
 
-        # Registrar en PostgreSQL 16
+        # Registrar en PostgreSQL 16 respetando UNIQUE (category, key_name)
         try:
             import psycopg2
             conn = psycopg2.connect("dbname=polydim_active_db user=postgres host=localhost port=5432")
@@ -1136,10 +1259,11 @@ def tool_cag_truth_gate(args: dict) -> dict:
                 "duration_ms": dur_cmd
             }
             seal_key = f"SEAL_{truth_seal[:16]}"
-            cur.execute("DELETE FROM active_vault WHERE key_name = %s;", (seal_key,))
             cur.execute("""
                 INSERT INTO active_vault (category, key_name, value, updated_at)
-                VALUES ('truth_seals', %s, %s, NOW());
+                VALUES ('truth_seals', %s, %s, NOW())
+                ON CONFLICT (category, key_name)
+                DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();
             """, (seal_key, json.dumps(seal_record)))
             conn.commit()
             cur.close()
@@ -1434,9 +1558,25 @@ def handle_request(req: dict):
         send_jsonrpc_response(req_id, error={"code": -32601, "message": f"Metodo desconocido: {method}"})
 
 
+MAX_RPC_LINE_BYTES = 1024 * 1024  # 1 MiB cap per JSON-RPC stdio frame
+
+
 def main():
-    for line in sys.stdin:
-        line = line.strip()
+    while True:
+        raw_line = sys.stdin.readline(MAX_RPC_LINE_BYTES + 1)
+        if not raw_line:
+            break
+        if len(raw_line) > MAX_RPC_LINE_BYTES and not raw_line.endswith("\n"):
+            while True:
+                chunk = sys.stdin.readline(65536)
+                if not chunk or chunk.endswith("\n"):
+                    break
+            send_jsonrpc_response(
+                None,
+                error={"code": -32600, "message": f"Invalid Request: frame exceeds {MAX_RPC_LINE_BYTES} bytes"},
+            )
+            continue
+        line = raw_line.strip()
         if not line:
             continue
         try:

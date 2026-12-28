@@ -230,10 +230,14 @@ def test_redteam_audit_mcp_fail_closed_hardening():
     import mathesis_mcp_server as m_mcp
     from mcp_servers import everyday_mvm_mcp as e_mcp
 
-    # 1. Missing/None slab_token MUST be rejected when slab has a minted token
+    # 1. Missing/None/forged slab_token MUST be rejected; HMAC-bound minted token passes
     assert e_mcp._verify_slab_token(1, None, {"slab_token": "deadbeef" * 4}) is False
     assert e_mcp._verify_slab_token(1, "", {"slab_token": "deadbeef" * 4}) is False
-    assert e_mcp._verify_slab_token(1, "deadbeef" * 4, {"slab_token": "deadbeef" * 4}) is True
+    assert e_mcp._verify_slab_token(1, "deadbeef" * 4, {"slab_token": "deadbeef" * 4}) is False
+    minted_rt = e_mcp._mint_slab_token(1, "MVM-RT", (64, 4))
+    meta_rt = {"slab_token": minted_rt, "mvm_id": "MVM-RT", "shape": (64, 4)}
+    assert e_mcp._verify_slab_token(1, minted_rt, meta_rt) is True
+    assert e_mcp._verify_slab_token(2, minted_rt, meta_rt) is False
 
     # 2. Ollama embed URL anti-SSRF validation
     assert e_mcp._is_allowed_embed_url("http://192.168.100.21:11434/api/embeddings") is True
