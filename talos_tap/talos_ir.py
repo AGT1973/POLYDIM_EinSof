@@ -1,7 +1,7 @@
 """TALOS-IR (talos.ir.v1): single canonical, provider-agnostic latent+sideband contract.
 
 Reuses canonical serialization and checkpoint fingerprinting from
-E:\\PMTP\\transducer_t2\\schema_t2.py (zero duplication).
+transducer_t2/schema_t2.py (zero duplication).
 """
 from __future__ import annotations
 

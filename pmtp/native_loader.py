@@ -99,6 +99,7 @@ def _verify_windows_authenticode(path: Path) -> tuple[bool, str]:
     try:
         res = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=15,

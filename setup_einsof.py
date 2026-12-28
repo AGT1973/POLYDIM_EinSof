@@ -73,13 +73,23 @@ def check_python_and_numpy(assume_yes: bool = False):
             print("  [X] NumPy requerido no instalado (confirmacion omitida). Instala manualmente y reintenta.")
             sys.exit(1)
         print("  [*] Instalando wheel binario precompilado de NumPy...")
-        res = subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:", "numpy"], capture_output=True, text=True)
+        res = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--only-binary=:all:", "numpy"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+        )
         if res.returncode != 0:
             fallback_cmd = f"{sys.executable} -m pip install numpy"
             if not _confirm_command(fallback_cmd, assume_yes=assume_yes):
                 print("  [X] Fallback de compilacion NumPy omitido (requiere confirmacion).")
                 sys.exit(1)
-            res = subprocess.run([sys.executable, "-m", "pip", "install", "numpy"], capture_output=True, text=True)
+            res = subprocess.run(
+                [sys.executable, "-m", "pip", "install", "numpy"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+            )
         if res.returncode != 0:
             print(f"  [X] Error instalando NumPy: {res.stderr.strip()[:300]}")
             sys.exit(1)
@@ -162,7 +172,7 @@ def resolve_einsof_model(endpoint: str | None, models: list[str], is_local: bool
     print("\n[3/5] Verificando catalogo real de modelos EINSOF-II...")
     if is_local and endpoint and not models and os.environ.get("EINSOF_AUTO_PULL", "") == "1":
         print("  [i] Ollama local tiene 0 modelos. Descargando modelo base soberano deepseek-r1:1.5b...")
-        subprocess.run(["ollama", "pull", "deepseek-r1:1.5b"], check=False)
+        subprocess.run(["ollama", "pull", "deepseek-r1:1.5b"], stdin=subprocess.DEVNULL, check=False)
         _, models = _probe_ollama(endpoint, timeout=2.0)
 
     if not endpoint or not models:
@@ -203,7 +213,12 @@ def resolve_einsof_model(endpoint: str | None, models: list[str], is_local: bool
                 return base
             temp_mf.write_text(modelfile_content, encoding="utf-8")
             try:
-                r = subprocess.run(["ollama", "create", alias_name, "-f", str(temp_mf)], capture_output=True, text=True)
+                r = subprocess.run(
+                    ["ollama", "create", alias_name, "-f", str(temp_mf)],
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                )
                 if r.returncode == 0:
                     print(f"  [OK] Perfil '{alias_name}' creado sobre '{base}'.")
                     return alias_name
@@ -611,6 +626,7 @@ def setup_pgvector_graphrag_and_rules(assume_yes: bool = False) -> tuple[bool, s
             try:
                 res = subprocess.run(
                     db_cmd,
+                    stdin=(subprocess.DEVNULL if assume_yes else None),
                     capture_output=assume_yes,
                     text=True,
                     timeout=(30 if assume_yes else None),
@@ -629,7 +645,13 @@ def setup_pgvector_graphrag_and_rules(assume_yes: bool = False) -> tuple[bool, s
         mig_cmd = [sys.executable, str(migrate_script), "--all"]
         if _confirm_command(" ".join(mig_cmd), assume_yes=assume_yes):
             try:
-                res = subprocess.run(mig_cmd, capture_output=True, text=True, timeout=120)
+                res = subprocess.run(
+                    mig_cmd,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
                 if res.returncode == 0:
                     print("  [OK] Archivos Markdown migrados e indexados en GraphRAG (memoria permanente sin amnesia).")
                 else:

@@ -19,13 +19,13 @@ from typing import Any
 import edge_tts
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT_LAB = pathlib.Path(r"E:\SUITE\einsof_mvm_lab")
+ROOT_LAB = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT_LAB))
 import build_video3_mvm_pptx as deck  # noqa: E402
 
 FONT_REG_PATH = r"C:\Windows\Fonts\segoeui.ttf"
 FONT_BOLD_PATH = r"C:\Windows\Fonts\segoeuib.ttf"
-AVATAR_PATH = pathlib.Path(r"E:\SUITE\_______pptx\polydim_avatar.png")
+AVATAR_PATH = ROOT_LAB.parent / "_______pptx" / "polydim_avatar.png"
 
 THUMB_ES = deck.OUT_PPTX_DIR / "miniaturas" / "thumb_mvms_es_principal.jpg"
 THUMB_EN = deck.OUT_PPTX_DIR / "miniaturas" / "thumb_mvms_en_principal.jpg"
@@ -361,6 +361,7 @@ def build_video_for_lang(lang: str, data: dict[str, Any], assets_dir: pathlib.Pa
                 "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "128k",
                 str(seg_mp4),
             ],
+            stdin=subprocess.DEVNULL,
             check=True,
         )
         real_seg_dur = probe_duration(seg_mp4)
@@ -382,6 +383,7 @@ def build_video_for_lang(lang: str, data: dict[str, Any], assets_dir: pathlib.Pa
             "-c", "copy", "-movflags", "+faststart",
             str(out_mp4),
         ],
+        stdin=subprocess.DEVNULL,
         check=True,
     )
     final_dur = probe_duration(out_mp4)

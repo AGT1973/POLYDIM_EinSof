@@ -25,9 +25,9 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
 
-ROOT_LAB = pathlib.Path(r"E:\SUITE\einsof_mvm_lab")
+ROOT_LAB = pathlib.Path(__file__).resolve().parent
 RESULTS_PATH = ROOT_LAB / "bench_video3_mvm_results.json"
-OUT_PPTX_DIR = pathlib.Path(r"E:\SUITE\_______pptx")
+OUT_PPTX_DIR = ROOT_LAB.parent / "_______pptx"
 ASSETS_ES = OUT_PPTX_DIR / "assets_polydim_video3_mvms_es"
 ASSETS_EN = OUT_PPTX_DIR / "assets_polydim_video3_mvms_en"
 PPTX_ES = OUT_PPTX_DIR / "POLYDIM_VIDEO3_MVMS_ES_2026_12.pptx"

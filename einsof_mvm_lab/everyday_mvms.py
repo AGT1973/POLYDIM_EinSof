@@ -440,7 +440,13 @@ class EverydayMvmSwarm:
                 f"COMPILED_BINARY_SHA256_MISMATCH for {spec.mvm_id}: "
                 f"expected={expected_hash}, got={current_hash}"
             )
-        proc = subprocess.run([str(bin_path)], capture_output=True, text=True, timeout=15)
+        proc = subprocess.run(
+            [str(bin_path)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
         rc = int(proc.returncode)
         return (rc == 0), rc
 

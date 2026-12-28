@@ -5,7 +5,7 @@ Live-Verified QLoRA Model Catalog & Hardware Feasibility (2026-11-21)
 Audited live via:
   - Hugging Face Hub API (`https://huggingface.co/api/models/...`)
   - Ollama Registry (`https://registry.ollama.ai/v2/library/...`)
-  - Direct safetensors inspection of local adapters in E:\\POLYDIM_EINSOF
+  - Direct safetensors inspection of local adapters in POLYDIM_ADAPTERS_ROOT
 
 Corrects stale vetoes from session 166c95da while enforcing Rule 1 (Radical
 Honesty) & Regla 0 Suprema on VRAM hardware feasibility and closed APIs.
@@ -13,12 +13,18 @@ Honesty) & Regla 0 Suprema on VRAM hardware feasibility and closed APIs.
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from typing import Any, Dict, List
+
+_ADAPTERS_ROOT = Path(
+    os.environ.get("POLYDIM_ADAPTERS_ROOT", str(Path(__file__).resolve().parents[3] / "POLYDIM_EINSOF"))
+)
 
 REAL_TRAINED_ADAPTERS_ON_DISK: List[Dict[str, Any]] = [
     {
         "slug": "gemma4-31b-stiefel",
-        "source_dir": r"E:\POLYDIM_EINSOF\downloaded_gemma4_adapter\einsof2-gemma4-31b-stiefel_adapter",
+        "source_dir": str(_ADAPTERS_ROOT / "downloaded_gemma4_adapter" / "einsof2-gemma4-31b-stiefel_adapter"),
         "hf_base_model": "google/gemma-4-31B-it",
         "hf_polydim_repo": "Polydim-Einsof/einsof2-gemma4-31b-stiefel-adapter",
         "family": "gemma4",
@@ -40,7 +46,7 @@ REAL_TRAINED_ADAPTERS_ON_DISK: List[Dict[str, Any]] = [
     },
     {
         "slug": "glm4-9b-stiefel",
-        "source_dir": r"E:\POLYDIM_EINSOF\harvest_glm4_complete\einsof2_glm4_stiefel_adapter",
+        "source_dir": str(_ADAPTERS_ROOT / "harvest_glm4_complete" / "einsof2_glm4_stiefel_adapter"),
         "hf_base_model": "THUDM/glm-4-9b-chat",
         "hf_polydim_repo": "Polydim-Einsof/einsof2-glm4-9b-stiefel-adapter",
         "family": "glm4",
@@ -59,7 +65,7 @@ REAL_TRAINED_ADAPTERS_ON_DISK: List[Dict[str, Any]] = [
     },
     {
         "slug": "deepseek-prover-v2-7b-stiefel",
-        "source_dir": r"E:\POLYDIM_EINSOF\kaggle_output_deepseek_prover\einsof2-deepseek-prover-v2-stiefel_adapter",
+        "source_dir": str(_ADAPTERS_ROOT / "kaggle_output_deepseek_prover" / "einsof2-deepseek-prover-v2-stiefel_adapter"),
         "hf_base_model": "deepseek-ai/DeepSeek-Prover-V2-7B",
         "hf_polydim_repo": "Polydim-Einsof/einsof2-deepseek-prover-v2-stiefel-adapter",
         "family": "deepseek_prover",
@@ -81,7 +87,7 @@ REAL_TRAINED_ADAPTERS_ON_DISK: List[Dict[str, Any]] = [
     },
     {
         "slug": "deepseek-coder-v2-lite-16b-moe-stiefel",
-        "source_dir": r"E:\POLYDIM_EINSOF\harvest_deepseek_complete\einsof2_deepseek_v4_stiefel_adapter",
+        "source_dir": str(_ADAPTERS_ROOT / "harvest_deepseek_complete" / "einsof2_deepseek_v4_stiefel_adapter"),
         "hf_base_model": "deepseek-ai/DeepSeek-Coder-V2-Lite-Instruct",
         "hf_polydim_repo": "Polydim-Einsof/einsof2-deepseek-v4-stiefel-adapter",
         "family": "deepseek_coder",
@@ -100,7 +106,7 @@ REAL_TRAINED_ADAPTERS_ON_DISK: List[Dict[str, Any]] = [
     },
     {
         "slug": "moonlight-16b-a3b-moe-stiefel",
-        "source_dir": r"E:\POLYDIM_EINSOF\harvest_kimi_complete\einsof2_kimi_stiefel_adapter",
+        "source_dir": str(_ADAPTERS_ROOT / "harvest_kimi_complete" / "einsof2_kimi_stiefel_adapter"),
         "hf_base_model": "moonshotai/Moonlight-16B-A3B-Instruct",
         "hf_polydim_repo": "Polydim-Einsof/einsof2-kimi-16b-stiefel-adapter",
         "family": "moonlight",

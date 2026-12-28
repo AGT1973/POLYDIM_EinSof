@@ -244,9 +244,11 @@ def benchmark_tokenizers(records: List[Dict[str, Any]] | None = None) -> Dict[st
         results["tiktoken_error"] = str(e)
 
     # 2. Local open-weight HF tokenizers (Qwen3, Granite-4)
+    _pmtp_base = Path(__file__).resolve().parents[2] / "PMTP"
+    _kit_base = _pmtp_base / "student_kit_einsof_pmtp" / "kaggle_einsof3_outputs"
     hf_toks = {
-        "qwen3_local": Path(r"E:\PMTP\student_kit_einsof_pmtp\kaggle_einsof3_outputs\account_1_v7\einsof3_qwen3_v7_out\tokenizer.json"),
-        "granite4_local": Path(r"E:\PMTP\student_kit_einsof_pmtp\kaggle_einsof3_outputs\account_2_v7\einsof3_granite_v7_out\tokenizer.json"),
+        "qwen3_local": _kit_base / "account_1_v7" / "einsof3_qwen3_v7_out" / "tokenizer.json",
+        "granite4_local": _kit_base / "account_2_v7" / "einsof3_granite_v7_out" / "tokenizer.json",
     }
     try:
         from tokenizers import Tokenizer  # type: ignore

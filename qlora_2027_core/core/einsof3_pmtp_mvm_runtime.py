@@ -12,7 +12,7 @@ OpenAI gpt-oss-20b/120b) with:
      Rejects bool, None, duplicate JSON keys, |n| > 2^53, NaN/Inf, ragged lists,
      and nesting depth > 16; separates NumericLeaves from NFKC LabelSideband and
      projects onto St(k, D) in FP64 with HMAC-BLAKE2s capability receipt.
-  2. Mathesis Real-Time Execution (`MathesisDuckVM` when in E:\\SUITE, or portable
+  2. Mathesis Real-Time Execution (`MathesisDuckVM` when in the POLYDIM SUITE repo, or portable
      fail-closed Order-4 Stiefel `.mth` VM on Kaggle/Colab standalone runtimes):
      Enforces `HALT_EQUILIBRIUM` and unnormalized Frobenius Stiefel defect <= 1e-12.
   3. PMTP Zero-Copy Shared Memory (`PmtpShmBus` / `multiprocessing.shared_memory`)

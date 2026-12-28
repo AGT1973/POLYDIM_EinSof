@@ -67,7 +67,13 @@ def interrogate_hardware() -> dict:
             import psycopg2
             conn = psycopg2.connect(dsn)
             cur = conn.cursor()
-            cur.execute("SELECT key_name FROM active_vault WHERE key_name ILIKE '%ibm_quantum%' OR key_name ILIKE '%qpu%';")
+            cur.execute(
+                "SELECT key_name FROM active_vault WHERE "
+                "(category = 'api_keys' AND key_name = 'ibm_quantum_api_token') OR "
+                "(category = 'credentials' AND key_name = 'ibm_quantum_api_key') OR "
+                "(category = 'quantum_verification' AND key_name = 'IBM_QPU_PMTP_QNX_BRIDGE_LATEST') "
+                "LIMIT 1;"
+            )
             if cur.fetchone():
                 hw_info["qpu_bridge"] = True
             conn.close()

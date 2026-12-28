@@ -26,7 +26,7 @@ _PMTP_ROOT = Path(__file__).resolve().parent.parent
 if str(_PMTP_ROOT) not in sys.path:
     sys.path.insert(0, str(_PMTP_ROOT))
 
-_SUITE_ROOT = Path(r"E:\SUITE")
+_SUITE_ROOT = Path(__file__).resolve().parent.parent
 if _SUITE_ROOT.exists() and str(_SUITE_ROOT) not in sys.path:
     sys.path.insert(0, str(_SUITE_ROOT))
 

@@ -71,7 +71,10 @@ def resolve_hf_token() -> str:
             connect_timeout=3,
         )
         cur = conn.cursor()
-        cur.execute("SELECT value FROM active_vault WHERE key_name = 'HuggingFace_Polydim_Einsof' LIMIT 1;")
+        cur.execute(
+            "SELECT value FROM active_vault "
+            "WHERE category = 'api_keys' AND key_name = 'HuggingFace_Polydim_Einsof' LIMIT 1;"
+        )
         row = cur.fetchone()
         cur.close()
         conn.close()

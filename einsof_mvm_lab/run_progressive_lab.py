@@ -125,18 +125,18 @@ def persist_to_pg16(summary: Dict[str, Any]) -> bool:
         import psycopg  # type: ignore
         with psycopg.connect("dbname=polydim_active_db user=postgres host=127.0.0.1 port=5432", connect_timeout=5) as conn:
             with conn.cursor() as cur:
-                cur.execute("DELETE FROM active_vault WHERE key_name = %s;", ("EINSOF_MVM_LAB_LATEST_RUN",))
                 cur.execute(
-                    "INSERT INTO active_vault (category, key_name, value) VALUES (%s, %s, %s);",
+                    "INSERT INTO active_vault (category, key_name, value) VALUES (%s, %s, %s) "
+                    "ON CONFLICT (category, key_name) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();",
                     ("benchmarks", "EINSOF_MVM_LAB_LATEST_RUN", payload_json),
                 )
             conn.commit()
         return True
     except ImportError:
         sql = (
-            "DELETE FROM active_vault WHERE key_name = 'EINSOF_MVM_LAB_LATEST_RUN';\n"
             "INSERT INTO active_vault (category, key_name, value) "
-            "VALUES ('benchmarks', 'EINSOF_MVM_LAB_LATEST_RUN', :'payload');\n"
+            "VALUES ('benchmarks', 'EINSOF_MVM_LAB_LATEST_RUN', :'payload') "
+            "ON CONFLICT (category, key_name) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();\n"
         )
         proc = subprocess.run(
             ["psql", "-U", "postgres", "-d", "polydim_active_db", "-v", f"payload={payload_json}"],

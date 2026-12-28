@@ -21,9 +21,9 @@ canonical_lf_sha256:
   tests/test_mthc_hardening_kit.py: "fece4ed7c06718e05a657c048e64fcf45294bd656e776ba649dafc041f1787f7"
   primer_ejecutable.mth: "e9ab5569f8c54cdb6a193678bbe64d43e7be77fc2a0860183a6c60201ed8986d"
   hello_polydim.py: "3d356ac24abf40ac0c3d814be7f29eb8ae6827dd62c1c3479e498d054c876229"
-  audit_zero_trust_ast.py: "d2843f3f6fe4c045bab829439eaba31206133d1d4ac9c697fbc2a8187dedac2a"
-  einsof_mvm_lab/everyday_mvms.py: "e3430193fc3060651bb263863945293fd7ca15d7d938cbd18bcdbd2f871f9c31"
-  setup_einsof.py: "30c9455a31842b60df510369ebdc6f8dd06fd36580c319460d751c7d23fdebc1"
+  audit_zero_trust_ast.py: "a129d2e9a6744ffe8c70ca57f2f1b0ee7bd716b1fbb427530004553383bb1169"
+  einsof_mvm_lab/everyday_mvms.py: "b38180f471db7ae77a2feb0aff59a3f53861ea696afd02b8e5d8c4148f1eaff8"
+  setup_einsof.py: "5de53e17ea89efa48c0b4053c84688581a15f293de05f41e232e7a82673a48aa"
   pmtp/safe_zip.py: "dfd1f69f6c2e946186e9bd6087fa9cdd540d211e457a0de1d8b915324efbbda9"
 
 tiers:
