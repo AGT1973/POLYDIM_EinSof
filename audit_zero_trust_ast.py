@@ -38,8 +38,29 @@ FORBIDDEN_NETWORK_MODULES = {
 }
 
 FORBIDDEN_DYNAMIC_CALLS = {
-    "eval", "exec", "__import__"
+    "eval", "exec", "__import__", "compile"
 }
+
+FORBIDDEN_OS_SHELL_CALLS = {
+    "system", "popen"
+}
+
+SUBPROCESS_EXEC_ATTRS = {
+    "run", "Popen", "call", "check_call", "check_output"
+}
+
+PIECES_1_TO_8_TARGETS = (
+    "einsof",
+    "mthc.py",
+    "setup_mathesis.py",
+    "setup_einsof.py",
+    "einsof_mvm_lab",
+    "pmtp",
+    "talos_in",
+    "talos_tap",
+    "atelier",
+    "mcp_servers",
+)
 
 def verify_hashes(base_dir):
     print("\n[1/6] Verificación de Integridad Criptográfica (SHA-256)...")
@@ -172,47 +193,148 @@ def audit_manifest_integrity(base_dir):
     return True
 
 
+def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importlib: bool = False) -> list[str]:
+    """Escanea un AST Python contra eval/exec/compile, os.system/popen, shell=True y evasiones getattr."""
+    tree = ast.parse(src, filename=rel_label)
+    os_aliases = {"os"}
+    subproc_aliases = {"subprocess"}
+    builtins_aliases = {"builtins", "__builtins__"}
+    direct_os_shell_names: set[str] = set()
+    direct_subproc_names: set[str] = set()
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root_mod = alias.name.split(".")[0]
+                local = alias.asname or root_mod
+                if root_mod == "os":
+                    os_aliases.add(local)
+                elif root_mod == "subprocess":
+                    subproc_aliases.add(local)
+                elif root_mod == "builtins":
+                    builtins_aliases.add(local)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            root_mod = node.module.split(".")[0]
+            for alias in node.names:
+                local = alias.asname or alias.name
+                if root_mod == "os" and alias.name in FORBIDDEN_OS_SHELL_CALLS:
+                    direct_os_shell_names.add(local)
+                elif root_mod == "subprocess" and alias.name in SUBPROCESS_EXEC_ATTRS:
+                    direct_subproc_names.add(local)
+                elif root_mod == "builtins" and alias.name in FORBIDDEN_DYNAMIC_CALLS:
+                    direct_os_shell_names.add(local)
+
+    fn_scopes = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    violations: list[str] = []
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if isinstance(node.func, ast.Name):
+            fn_name = node.func.id
+            if fn_name in FORBIDDEN_DYNAMIC_CALLS or fn_name in direct_os_shell_names:
+                violations.append(f"{rel_label}:{node.lineno}:forbidden_call:{fn_name}")
+            elif fn_name == "getattr" and len(node.args) >= 2:
+                arg1 = node.args[1]
+                if isinstance(arg1, ast.Constant) and str(arg1.value) in (FORBIDDEN_DYNAMIC_CALLS | FORBIDDEN_OS_SHELL_CALLS):
+                    violations.append(f"{rel_label}:{node.lineno}:getattr_evasion:{arg1.value}")
+                elif not isinstance(arg1, ast.Constant) and isinstance(node.args[0], ast.Name):
+                    if node.args[0].id in (os_aliases | subproc_aliases | builtins_aliases):
+                        violations.append(f"{rel_label}:{node.lineno}:dynamic_getattr_on_privileged_module:{node.args[0].id}")
+
+        elif isinstance(node.func, ast.Attribute):
+            attr = node.func.attr
+            base_id = node.func.value.id if isinstance(node.func.value, ast.Name) else None
+            if base_id in os_aliases and attr in FORBIDDEN_OS_SHELL_CALLS:
+                violations.append(f"{rel_label}:{node.lineno}:os_{attr}")
+            elif base_id in builtins_aliases and attr in FORBIDDEN_DYNAMIC_CALLS:
+                violations.append(f"{rel_label}:{node.lineno}:builtins_{attr}")
+
+            if enforce_pinned_importlib and attr == "spec_from_file_location":
+                enclosing = [
+                    s for s in fn_scopes
+                    if getattr(s, "lineno", 0) <= node.lineno <= getattr(s, "end_lineno", 0)
+                ]
+                pinned = False
+                if enclosing:
+                    scope_src = ast.get_source_segment(src, enclosing[-1]) or ""
+                    pinned = ("sha256" in scope_src and "compare_digest" in scope_src)
+                if not pinned:
+                    violations.append(f"{rel_label}:{node.lineno}:unpinned_spec_from_file_location")
+
+        is_subproc_call = (
+            (isinstance(node.func, ast.Name) and node.func.id in direct_subproc_names)
+            or (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr in SUBPROCESS_EXEC_ATTRS
+                and (not isinstance(node.func.value, ast.Name) or node.func.value.id in subproc_aliases)
+            )
+        )
+        for kw in node.keywords:
+            if kw.arg == "shell":
+                if isinstance(kw.value, ast.Constant):
+                    if kw.value.value is True:
+                        violations.append(f"{rel_label}:{node.lineno}:shell=True")
+                elif is_subproc_call:
+                    violations.append(f"{rel_label}:{node.lineno}:non_constant_shell_kwarg")
+
+    return violations
+
+
 def audit_mcp_servers_ast(base_dir):
-    print("\n[5/6] Auditoría Estática AST de mcp_servers/*.py (Cero shell=True/eval/exec/importlib sin pin)...")
+    print("\n[5/6] Auditoría Estática AST Global (Piezas 1–8 + mcp_servers/*.py: Cero shell=True/os.system/eval/exec/getattr)...")
     mcp_dir = os.path.join(base_dir, "mcp_servers")
     if not os.path.isdir(mcp_dir):
         print(f"    [!] No existe {mcp_dir}")
         return False
-    py_files = sorted(fn for fn in os.listdir(mcp_dir) if fn.endswith(".py"))
-    if not py_files:
-        print("    [!] No hay archivos .py en mcp_servers/")
+
+    scanned_files: list[tuple[str, str, bool]] = []
+    seen_abs: set[str] = set()
+    for target in PIECES_1_TO_8_TARGETS:
+        full = os.path.join(base_dir, target.replace("/", os.sep))
+        if not os.path.exists(full):
+            continue
+        if os.path.isfile(full) and full.endswith(".py"):
+            abs_p = os.path.abspath(full)
+            if abs_p not in seen_abs:
+                seen_abs.add(abs_p)
+                rel = os.path.relpath(abs_p, base_dir).replace(os.sep, "/")
+                scanned_files.append((abs_p, rel, rel.startswith("mcp_servers/")))
+        elif os.path.isdir(full):
+            for root, dirs, files in os.walk(full):
+                dirs[:] = [d for d in dirs if d not in ("__pycache__", "_HISTORICO", ".git")]
+                for fn in sorted(files):
+                    if not fn.endswith(".py"):
+                        continue
+                    if fn.startswith("test_") or fn.endswith("_test.py"):
+                        continue
+                    abs_p = os.path.abspath(os.path.join(root, fn))
+                    if abs_p in seen_abs:
+                        continue
+                    seen_abs.add(abs_p)
+                    rel = os.path.relpath(abs_p, base_dir).replace(os.sep, "/")
+                    scanned_files.append((abs_p, rel, rel.startswith("mcp_servers/")))
+
+    if not scanned_files:
+        print("    [!] No se encontraron archivos .py para auditar.")
         return False
-    violations = []
-    for fn in py_files:
-        fp = os.path.join(mcp_dir, fn)
-        with open(fp, "r", encoding="utf-8") as f:
+
+    violations: list[str] = []
+    mcp_count = 0
+    for abs_p, rel, is_mcp in scanned_files:
+        if is_mcp:
+            mcp_count += 1
+        with open(abs_p, "r", encoding="utf-8") as f:
             src = f.read()
-        tree = ast.parse(src, filename=fn)
-        # Collect function scopes for pinned dynamic import verification
-        fn_scopes = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                if isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_DYNAMIC_CALLS:
-                    violations.append(f"{fn}:{node.lineno}:forbidden_call:{node.func.id}")
-                for kw in node.keywords:
-                    if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
-                        violations.append(f"{fn}:{node.lineno}:shell=True")
-                if isinstance(node.func, ast.Attribute) and node.func.attr == "spec_from_file_location":
-                    # Must sit inside a function that also checks sha256 + compare_digest
-                    enclosing = [
-                        s for s in fn_scopes
-                        if getattr(s, "lineno", 0) <= node.lineno <= getattr(s, "end_lineno", 0)
-                    ]
-                    pinned = False
-                    if enclosing:
-                        scope_src = ast.get_source_segment(src, enclosing[-1]) or ""
-                        pinned = ("sha256" in scope_src and "compare_digest" in scope_src)
-                    if not pinned:
-                        violations.append(f"{fn}:{node.lineno}:unpinned_spec_from_file_location")
+        violations.extend(scan_python_tree_zero_trust(src, rel, enforce_pinned_importlib=is_mcp))
+
     if violations:
-        print(f"    [!] Violaciones AST en mcp_servers/: {violations}")
+        print(f"    [!] Violaciones AST en Piezas 1-8: {violations}")
         return False
-    print(f"    [+] [PASS] mcp_servers/ ({len(py_files)} archivos): 0 eval/exec/shell=True, 0 spec_from_file_location sin pin SHA-256")
+    print(
+        f"    [+] [PASS] Piezas 1-8 ({len(scanned_files)} archivos activos, {mcp_count} en mcp_servers/): "
+        "0 eval/exec/compile/os.system/popen/shell=True/getattr evasivo, 0 spec_from_file_location sin pin SHA-256"
+    )
     return True
 
 

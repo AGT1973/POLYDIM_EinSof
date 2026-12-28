@@ -30,10 +30,29 @@ from mcp_servers import everyday_mvm_mcp as mvm_srv
 from pmtp.pmtp_admissibility import PmtpAdmissibilityGate
 
 
+MAX_RPC_LINE_BYTES = 1024 * 1024  # 1 MiB cap per JSON-RPC stdio frame
+MAX_UNIFIED_DIM_D = 4096
+MAX_UNIFIED_ELEMS = 4_194_304
+
+
+def _validate_stiefel_dims(raw_d: Any, raw_k: Any) -> tuple[int, int]:
+    if isinstance(raw_d, bool) or isinstance(raw_k, bool):
+        raise ValueError("dim_d and rank_k must be integers")
+    d = int(raw_d)
+    k = int(raw_k)
+    if d < 1 or k < 1 or k > d or d > MAX_UNIFIED_DIM_D or (d * k) > MAX_UNIFIED_ELEMS:
+        raise ValueError(
+            f"Invalid St(k, D) bounds: D={d}, k={k} (requires 1 <= k <= D <= {MAX_UNIFIED_DIM_D}, D*k <= {MAX_UNIFIED_ELEMS})"
+        )
+    return d, k
+
+
 def tool_mathesis_duck_eval(args: Dict[str, Any]) -> Dict[str, Any]:
     source = str(args.get("mth_source", ""))
-    default_d = int(args.get("dim_d", 32))
-    default_k = int(args.get("rank_k", 2))
+    try:
+        default_d, default_k = _validate_stiefel_dims(args.get("dim_d", 32), args.get("rank_k", 2))
+    except (TypeError, ValueError) as exc:
+        return {"ok": False, "error": {"code": "INVALID_DIMENSIONS", "message": str(exc)}}
     req_reg = args.get("required_output_reg")
     vm = MathesisDuckVM()
     try:
@@ -123,8 +142,10 @@ def tool_mathesis_auto_transduce_and_eval(args: Dict[str, Any]) -> Dict[str, Any
     """Accepts plain Markdown, JSON, or draft .mth from non-LoRA AIs, transduces to canonical .mth, and executes in MathesisDuckVM."""
     payload = args.get("input")
     fmt = str(args.get("format", "auto")).lower()
-    dim_d = int(args.get("dim_d", 32))
-    rank_k = int(args.get("rank_k", 2))
+    try:
+        dim_d, rank_k = _validate_stiefel_dims(args.get("dim_d", 32), args.get("rank_k", 2))
+    except (TypeError, ValueError) as exc:
+        return {"ok": False, "error": {"code": "INVALID_DIMENSIONS", "message": str(exc)}}
     if payload is None:
         return {"ok": False, "error": {"code": "MISSING_INPUT", "repair_hint": "Pass 'input' as .mth string, Markdown string, or JSON object/string."}}
 
@@ -243,9 +264,30 @@ def _send(req_id: Any, result: Any = None, error: Any = None) -> None:
 
 
 def handle_request(req: Dict[str, Any]) -> None:
-    method = req.get("method", "")
+    if not isinstance(req, dict) or req.get("jsonrpc") != "2.0":
+        req_id_err = req.get("id") if isinstance(req, dict) else None
+        if isinstance(req_id_err, bool) or not isinstance(req_id_err, (str, int, type(None))):
+            req_id_err = None
+        _send(req_id_err, error={"code": -32600, "message": "Invalid Request: expected JSON-RPC 2.0 object"})
+        return
     req_id = req.get("id")
-    params = req.get("params") or {}
+    if isinstance(req_id, bool) or not isinstance(req_id, (str, int, type(None))):
+        _send(None, error={"code": -32600, "message": "Invalid Request: invalid id"})
+        return
+    method = req.get("method")
+    if not isinstance(method, str) or not method:
+        _send(req_id, error={"code": -32600, "message": "Invalid Request: method must be non-empty string"})
+        return
+    raw_params = req.get("params")
+    if raw_params is None:
+        params: Dict[str, Any] = {}
+    elif isinstance(raw_params, dict):
+        params = raw_params
+    else:
+        if req_id is not None:
+            _send(req_id, error={"code": -32602, "message": "Invalid params: expected object"})
+        return
+
     if method == "initialize":
         _send(req_id, {
             "protocolVersion": "2024-11-05",
@@ -254,11 +296,21 @@ def handle_request(req: Dict[str, Any]) -> None:
         })
     elif method == "notifications/initialized":
         return
+    elif method == "ping":
+        if req_id is not None:
+            _send(req_id, {})
     elif method == "tools/list":
         _send(req_id, {"tools": UNIFIED_TOOLS})
     elif method == "tools/call":
         name = params.get("name", "")
-        args = params.get("arguments") or {}
+        raw_args = params.get("arguments")
+        if raw_args is None:
+            args: Dict[str, Any] = {}
+        elif isinstance(raw_args, dict):
+            args = raw_args
+        else:
+            _send(req_id, error={"code": -32602, "message": "Invalid params: arguments must be an object"})
+            return
         fn = _HANDLERS.get(name)
         if fn is None:
             _send(req_id, error={"code": -32601, "message": f"Unknown tool: {name}"})
@@ -274,8 +326,18 @@ def handle_request(req: Dict[str, Any]) -> None:
 
 
 def main() -> None:
-    for line in sys.stdin:
-        raw = line.strip()
+    while True:
+        raw_line = sys.stdin.readline(MAX_RPC_LINE_BYTES + 1)
+        if not raw_line:
+            break
+        if len(raw_line) > MAX_RPC_LINE_BYTES and not raw_line.endswith("\n"):
+            while True:
+                chunk = sys.stdin.readline(65536)
+                if not chunk or chunk.endswith("\n"):
+                    break
+            _send(None, error={"code": -32600, "message": f"Invalid Request: frame exceeds {MAX_RPC_LINE_BYTES} bytes"})
+            continue
+        raw = raw_line.strip()
         if not raw:
             continue
         try:

@@ -118,7 +118,10 @@ def _resolve_cerebras_key() -> str:
         import psycopg2
         conn = psycopg2.connect(dbname="polydim_active_db", user="postgres", host="localhost", connect_timeout=2)
         cur = conn.cursor()
-        cur.execute("SELECT value FROM active_vault WHERE key_name IN ('cerebras_api_key', 'Cerebras_HighSpeed') LIMIT 1;")
+        cur.execute(
+            "SELECT value FROM active_vault "
+            "WHERE category = 'api_key' AND key_name IN ('cerebras_api_key', 'Cerebras_HighSpeed') LIMIT 1;"
+        )
         row = cur.fetchone()
         conn.close()
         if row and row[0]:
@@ -813,14 +816,19 @@ def _standalone_qr_polar(A: np.ndarray, order: int = 4) -> tuple[np.ndarray, flo
     return X, max(defect_inf, math.sqrt(max(0.0, frob_sq)) / math.sqrt(k)), "ACCEPTED_QR_NS4"
 
 
+MAX_SLAB_ELEMS = 16_777_216  # 128 MiB FP64 cap per tensor allocation
+MAX_PROCRUSTES_ANCHORS = 4096
+MAX_RPC_LINE_BYTES = 1024 * 1024  # 1 MiB cap per JSON-RPC stdio frame
+
+
 def compute_stiefel_retraction(d: int = 1024, k: int = 64, order: int = 4) -> dict:
     if not isinstance(d, int) or not isinstance(k, int) or isinstance(d, bool) or isinstance(k, bool):
         return {"status": "ERROR", "exit_code": 1, "error": "dim_d y dim_k deben ser enteros."}
-    if d < 1 or k < 1 or k > d or d > MAX_DIM_D:
+    if d < 1 or k < 1 or k > d or d > MAX_DIM_D or (d * k) > MAX_SLAB_ELEMS:
         return {
             "status": "ERROR",
             "exit_code": 1,
-            "error": f"Dimensiones invalidas para St(k, D): D={d}, k={k} (requiere 1 <= k <= D <= {MAX_DIM_D})."
+            "error": f"Dimensiones invalidas para St(k, D): D={d}, k={k} (requiere 1 <= k <= D <= {MAX_DIM_D}, D*k <= {MAX_SLAB_ELEMS})."
         }
 
     t0 = time.perf_counter_ns()
@@ -987,11 +995,28 @@ def handle_json_rpc(line: str):
             result_content = [{"type": "text", "text": res_text}]
         elif tool_name == "procrustes_anchor_align":
             try:
-                d = int(args.get("dim_d", 1024))
-                k = int(args.get("dim_k", 16))
-                n_anc = int(args.get("num_anchors", 64))
-                if d < 1 or k < 1 or k > d or d > MAX_DIM_D or n_anc < k:
-                    raise ValueError(f"Parametros Procrustes invalidos: D={d}, k={k}, N={n_anc}")
+                raw_d = args.get("dim_d", 1024)
+                raw_k = args.get("dim_k", 16)
+                raw_n = args.get("num_anchors", 64)
+                if isinstance(raw_d, bool) or isinstance(raw_k, bool) or isinstance(raw_n, bool):
+                    raise ValueError("dim_d, dim_k y num_anchors deben ser enteros (no bool)")
+                d = int(raw_d)
+                k = int(raw_k)
+                n_anc = int(raw_n)
+                if (
+                    d < 1
+                    or k < 1
+                    or k > d
+                    or d > MAX_DIM_D
+                    or n_anc < k
+                    or n_anc > MAX_PROCRUSTES_ANCHORS
+                    or (d * k) > MAX_SLAB_ELEMS
+                    or (n_anc * d) > MAX_SLAB_ELEMS
+                ):
+                    raise ValueError(
+                        f"Parametros Procrustes invalidos o exceden cota: D={d}, k={k}, N={n_anc} "
+                        f"(max N={MAX_PROCRUSTES_ANCHORS}, max elems={MAX_SLAB_ELEMS})"
+                    )
                 t0 = time.perf_counter()
                 rng = np.random.default_rng(20261119)
                 xm = rng.standard_normal((n_anc, d))
@@ -1143,7 +1168,21 @@ def send_response(resp_obj: dict):
 
 
 def main():
-    for raw_line in sys.stdin:
+    while True:
+        raw_line = sys.stdin.readline(MAX_RPC_LINE_BYTES + 1)
+        if not raw_line:
+            break
+        if len(raw_line) > MAX_RPC_LINE_BYTES and not raw_line.endswith("\n"):
+            while True:
+                chunk = sys.stdin.readline(65536)
+                if not chunk or chunk.endswith("\n"):
+                    break
+            send_response({
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32600, "message": f"Invalid Request: frame exceeds {MAX_RPC_LINE_BYTES} bytes"}
+            })
+            continue
         raw_line = raw_line.strip()
         if raw_line:
             handle_json_rpc(raw_line)
