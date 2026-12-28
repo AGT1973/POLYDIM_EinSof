@@ -12,12 +12,6 @@ import sys
 import numpy as np
 import pytest
 
-try:
-    import torch
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
 
 def test_rope_compensator_isometry():
     print("=" * 80)
@@ -65,22 +59,33 @@ def test_rope_compensator_isometry():
     assert norm_drift <= 1e-14, f"Fallo de isometría: deriva {norm_drift}"
     print("  * VEREDICTO TEST 1:           PASSED (Isometría exacta confirmada en NumPy)")
 
-    # Si torch está disponible, verificar también en PyTorch
-    if HAS_TORCH:
-        tx = torch.from_numpy(x_unit)
-        t_norm_before = torch.norm(tx, dim=-1)
-        t_cos_a = torch.from_numpy(cos_a)
-        t_sin_a = torch.from_numpy(sin_a)
-        tx_even = tx[..., 0:2*dim_pairs:2]
-        tx_odd  = tx[..., 1:2*dim_pairs:2]
-        tx_rot_even = tx_even * t_cos_a - tx_odd * t_sin_a
-        tx_rot_odd  = tx_even * t_sin_a + tx_odd * t_cos_a
-        tx_rot = tx.clone()
-        tx_rot[..., 0:2*dim_pairs:2] = tx_rot_even
-        tx_rot[..., 1:2*dim_pairs:2] = tx_rot_odd
-        t_drift = torch.max(torch.abs(torch.norm(tx_rot, dim=-1) - t_norm_before)).item()
-        assert t_drift <= 1e-14, f"Fallo de isometría en PyTorch: deriva {t_drift}"
-        print("  * VEREDICTO TEST 1 (PyTorch): PASSED")
+
+@pytest.mark.slow
+def test_rope_compensator_isometry_pytorch():
+    torch = pytest.importorskip("torch")
+    batch, seq_len, d_embed = 2, 16, 2048
+    rng = np.random.default_rng(42)
+    x = rng.standard_normal((batch, seq_len, d_embed)).astype(np.float64)
+    x_unit = x / np.linalg.norm(x, axis=-1, keepdims=True)
+    dim_pairs = d_embed // 2
+    indices = np.arange(dim_pairs, dtype=np.float64)
+    delta_theta = (500000.0 ** (-2.0 * indices / d_embed)) - (10000.0 ** (-2.0 * indices / d_embed))
+    angles = np.arange(seq_len, dtype=np.float64)[:, None] * delta_theta[None, :]
+    cos_a = np.cos(angles)
+    sin_a = np.sin(angles)
+
+    tx = torch.from_numpy(x_unit)
+    t_norm_before = torch.norm(tx, dim=-1)
+    t_cos_a = torch.from_numpy(cos_a)
+    t_sin_a = torch.from_numpy(sin_a)
+    tx_even = tx[..., 0:2*dim_pairs:2]
+    tx_odd  = tx[..., 1:2*dim_pairs:2]
+    tx_rot = tx.clone()
+    tx_rot[..., 0:2*dim_pairs:2] = tx_even * t_cos_a - tx_odd * t_sin_a
+    tx_rot[..., 1:2*dim_pairs:2] = tx_even * t_sin_a + tx_odd * t_cos_a
+    t_drift = torch.max(torch.abs(torch.norm(tx_rot, dim=-1) - t_norm_before)).item()
+    assert t_drift <= 1e-14, f"Fallo de isometría en PyTorch: deriva {t_drift}"
+    print("  * VEREDICTO TEST 1 (PyTorch): PASSED")
 
 
 def test_phase_alignment_recovery():

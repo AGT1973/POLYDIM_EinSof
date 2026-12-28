@@ -68,6 +68,7 @@ def test_aladin_ping_offline(offline_client: AladinTelepathyClient):
 # 2. test_aladin_send_ptr_offline
 # Enviar slab_ptr cuando offline -> retorna False sin exception.
 # ---------------------------------------------------------------------------
+@pytest.mark.slow
 def test_aladin_send_ptr_offline(offline_client: AladinTelepathyClient):
     """send_slab_ptr() retorna False sin exception cuando ALADIN está offline."""
     metadata = {"D": 512, "dtype": "FP32", "stiefel_defect": 1.1e-16}
@@ -199,6 +200,7 @@ def test_aladin_nonce_monotonic(offline_client: AladinTelepathyClient):
 # ---------------------------------------------------------------------------
 # 8. test_aladin_concurrent_send_ptr_offline
 # ---------------------------------------------------------------------------
+@pytest.mark.slow
 def test_aladin_concurrent_send_ptr_offline(offline_client: AladinTelepathyClient):
     """Múltiples hilos concurrentes en modo offline retornan False sin exceptions."""
     errors: list[Exception] = []

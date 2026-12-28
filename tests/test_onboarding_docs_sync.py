@@ -72,6 +72,7 @@ def test_onboarding_docs_reference_single_entry_contract():
         assert "ENTRY_CONTRACT.yaml" in text, f"{rel_doc} must reference ENTRY_CONTRACT.yaml"
 
 
+@pytest.mark.slow
 def test_tier0_commands_pass_with_exit_code_zero():
     for cmd in (
         [sys.executable, "hello_polydim.py"],

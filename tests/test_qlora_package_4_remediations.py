@@ -38,6 +38,7 @@ from einsof_kaggle_qlora_sft import (
     MATHESIS_TRIGGER_TOKEN
 )
 
+@pytest.mark.slow
 def test_1_domain_mismatch_procrustes():
     print("=" * 80)
     print("  [1/4] AUDITORÍA SILICIO: PROCRUSTES STIEFEL EN L-2 (DOMAIN MISMATCH)")
@@ -183,6 +184,7 @@ def test_4_riemannian_armijo():
     print("  * VEREDICTO PUNTO 4:           PASSED (Exit Code 0)\n")
 
 
+@pytest.mark.slow
 def test_5_kvmark_and_target_cache_guard():
     """KVMARK (arXiv:2611.20454v1) + Target Cache Guard (arXiv:2611.34278v1) with Control X."""
     from qlora_2027_core.core.kv_cache_bridge import PmtpSharedKVCacheBridge

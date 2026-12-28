@@ -8,6 +8,8 @@ Bulldog Red-Team & Silicon Verification Suite for Skydive-Inspired Sovereign Kai
    + Local $0 USD 64x64 Macroblock Differential Desktop Stream & Physical Brake Monitor.
 """
 from __future__ import annotations
+import pytest
+pytestmark = pytest.mark.slow
 
 import math
 import time

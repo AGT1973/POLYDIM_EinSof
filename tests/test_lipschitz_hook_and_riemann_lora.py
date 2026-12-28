@@ -15,6 +15,7 @@ def test_compute_stiefel_lipschitz_bound_pure_numpy():
     assert math.isclose(alpha_max, 0.025, rel_tol=1e-9)
 
 
+@pytest.mark.slow
 def test_lipschitz_alpha_bound_enforced():
     torch = pytest.importorskip("torch")
     pytest.importorskip("transformers")

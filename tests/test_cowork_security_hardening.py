@@ -49,6 +49,7 @@ def test_setup_einsof_mcp_write_requires_confirmation_or_yes(tmp_path: Path, mon
     assert (cfg_dir / "mcp_config.json.bak").exists()
 
 
+@pytest.mark.slow
 def test_setup_einsof_atelier_background_logs_and_prints_pid(tmp_path: Path, monkeypatch, capsys):
     # Create temporary SUITE_DIR with dummy aiide_server.py that exits quickly
     fake_suite = tmp_path / "suite"
@@ -108,6 +109,7 @@ def test_no_allow_unauthenticated_lan_flag_anywhere():
         assert "--allow-unauthenticated-lan" not in src, f"Unauth LAN bypass still present in {rel}"
 
 
+@pytest.mark.slow
 def test_no_hardcoded_pg_passwords_repo_wide():
     import re
     pat = re.compile(

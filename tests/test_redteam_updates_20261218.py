@@ -2,6 +2,8 @@
 """Regression tests for 2026-12-18 external red-team audit updates."""
 
 from __future__ import annotations
+import pytest
+pytestmark = pytest.mark.slow
 
 import subprocess
 import sys

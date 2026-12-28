@@ -87,6 +87,7 @@ def test_h05_non_dict_arguments_returns_invalid_params(bad_args: Any) -> None:
     assert replies[0]["error"]["code"] == -32602
 
 
+@pytest.mark.slow
 def test_h05_stdio_subprocess_survives_malformed_batch() -> None:
     payload = "\n".join(
         [
@@ -343,6 +344,7 @@ def test_gemini_cached_ask_keeps_ledger_server_side_on_cache_hit(monkeypatch: py
         ("talos_tap/test_talos_tap_mcp.py", "ALL_MCP_STDIO_CHECKS_PASSED EXIT_CODE=0"),
     ],
 )
+@pytest.mark.slow
 def test_t01_standalone_talos_tap_suites_pass(script_rel: str, expected_marker: str) -> None:
     proc = subprocess.run(
         [sys.executable, str(SUITE_ROOT / script_rel)],

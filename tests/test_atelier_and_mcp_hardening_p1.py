@@ -94,6 +94,7 @@ def test_mcp_launch_atelier_studio_rejects_bad_ports() -> None:
         "mcp_servers/everyday_mvm_mcp.py",
     ],
 )
+@pytest.mark.slow
 def test_mcp_servers_h05_jsonrpc_fail_closed(script: str) -> None:
     reqs = [
         "{bad json",

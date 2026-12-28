@@ -247,6 +247,7 @@ def test_anthropic_tool_translation_and_sse():
     assert "event: message_stop" in sse
 
 
+@pytest.mark.slow
 def test_live_silicon_gateway_all_protocols_against_real_ollama():
     """
     Prueba real en silicio (0 mocks) levantando UniversalHarnessGateway en puerto efímero
@@ -471,6 +472,7 @@ def test_merge_peft_safetensors_dir_on_disk(tmp_path: Path):
     assert meta["custom_loader_required"] == "false"
 
 
+@pytest.mark.slow
 def test_gateway_tcp_loopback_ci_guaranteed():
     """Verifica el Gateway TCP completo sobre loopback incluso en entornos CI sin Ollama."""
     captured_requests = []

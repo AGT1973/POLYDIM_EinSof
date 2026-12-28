@@ -15,6 +15,7 @@ import struct
 import tempfile
 import multiprocessing
 import pytest
+pytestmark = pytest.mark.slow
 
 TOTAL_SHM_SIZE = 1024 * 1024 # 1MB
 

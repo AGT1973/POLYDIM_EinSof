@@ -5,6 +5,9 @@ import sys
 import unittest
 from pathlib import Path
 
+import pytest
+pytestmark = pytest.mark.slow
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -46,6 +49,7 @@ class TestRound1DuckVmConformity(unittest.TestCase):
         self.assertEqual(payload2["code"], "UNSUPPORTED_OPCODE")
         self.assertEqual(payload2["opcode"], "LOG_SE3")
 
+    @pytest.mark.slow
     def test_hello_polydim_executes_cleanly(self):
         proc = subprocess.run(
             [sys.executable, str(ROOT / "hello_polydim.py")],

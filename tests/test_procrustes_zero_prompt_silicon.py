@@ -15,6 +15,7 @@ import sys
 import json
 import numpy as np
 import pytest
+pytestmark = pytest.mark.slow
 
 torch = pytest.importorskip("torch", reason="torch no instalado en entorno minimal de CI")
 

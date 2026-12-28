@@ -1,3 +1,5 @@
+import pytest
+pytestmark = pytest.mark.slow
 import json
 import re
 import subprocess

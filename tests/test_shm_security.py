@@ -268,6 +268,7 @@ def _mp_child_reader(conn_desc: str, dim: int, auth_key: bytes, out_q) -> None:
         out_q.put(("ERR", repr(exc), []))
 
 
+@pytest.mark.slow
 def test_cross_process_attach_watchdog_protection_and_idempotent_dlpack_lease():
     import gc
     import multiprocessing as mp

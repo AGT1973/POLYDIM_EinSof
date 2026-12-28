@@ -84,6 +84,7 @@ def test_port_and_disk_adversarial_guards(tmp_path: Path):
             download_hf_artifacts(bad_repo, tmp_path / "out", min_free_gb=0.01, dry_run=True)
 
 
+@pytest.mark.slow
 def test_init_and_backup_aladin_cli_workflows(tmp_path: Path, capsys):
     # 1. Generate launchd + systemd service definitions (loopback 127.0.0.1 by default; 0.0.0.0 only with lan=True)
     svcs = generate_service_definitions(tmp_path / "cfg", ollama_port=11434, gateway_port=11435)

@@ -77,6 +77,8 @@ _VM_DISPATCH_OPS = frozenset(
         "LOGIC_FALSUM_GATE",
         "ASSERT_STIEFEL",
         "NEUMAIER_REDUCE",
+        "REQUIRES",
+        "ENSURES",
         "HALT_EQUILIBRIUM",
     }
 )
@@ -472,7 +474,10 @@ class MathesisDuckVM:
         # preservando flexibilidad copy-on-write y D impar en RAM (bambú).
         for idx_op, stmt in enumerate(ast.children):
             op_chk = str(stmt.attrs.get("opcode", stmt.value)).upper()
-            if op_chk not in mthc.STIEFEL_ADMISSIBLE_OPCODES or op_chk not in _VM_DISPATCH_OPS:
+            if (
+                op_chk not in mthc.STIEFEL_ADMISSIBLE_OPCODES
+                and op_chk not in ("REQUIRES", "ENSURES")
+            ) or op_chk not in _VM_DISPATCH_OPS:
                 raise DuckVmRuntimeError(
                     f"Unsupported Mathesis opcode in DuckVM: {op_chk}",
                     code="UNSUPPORTED_OPCODE",
@@ -481,16 +486,17 @@ class MathesisDuckVM:
                     expected_type="STIEFEL_ADMISSIBLE_OPCODE",
                     repair_hint="Use an opcode listed in MATHESIS_ISA_CONFORMITY.md (e.g., RETRACT_STIEFEL, ROT_LIE_SO, SYMPLECTIC_COVARIANT_UK, HALT_EQUILIBRIUM).",
                 )
-            for reg_attr in ("DEST", "A", "B"):
+            for reg_attr in ("SLAB", "DEST", "A", "B"):
                 if reg_attr in stmt.attrs:
                     sid_chk = int(stmt.attrs[reg_attr])
                     if sid_chk < 0 or sid_chk > 0xFFFF:
                         raise DuckVmRuntimeError(f"StaticBoundsError inst {idx_op}: {reg_attr}=0x{sid_chk:X} out of [0x0, 0xFFFF]")
-            d_chk = int(stmt.attrs.get("D", default_d))
-            k_chk = int(stmt.attrs.get("K", default_k))
-            _validate_bounds_dk(d_chk, k_chk, ctx=f"StaticBounds inst {idx_op} ({op_chk})")
-            if 64 + d_chk * k_chk * 8 > mthc.MAX_SLAB_PAYLOAD_BYTES:
-                raise DuckVmRuntimeError(f"StaticBoundsError inst {idx_op}: payload exceeds MAX_SLAB_PAYLOAD_BYTES")
+            if op_chk not in ("REQUIRES", "ENSURES"):
+                d_chk = int(stmt.attrs.get("D", default_d))
+                k_chk = int(stmt.attrs.get("K", default_k))
+                _validate_bounds_dk(d_chk, k_chk, ctx=f"StaticBounds inst {idx_op} ({op_chk})")
+                if 64 + d_chk * k_chk * 8 > mthc.MAX_SLAB_PAYLOAD_BYTES:
+                    raise DuckVmRuntimeError(f"StaticBoundsError inst {idx_op}: payload exceeds MAX_SLAB_PAYLOAD_BYTES")
         halt_lines = [
             tok.line
             for idx, tok in enumerate(tokens)
@@ -556,6 +562,54 @@ class MathesisDuckVM:
         falsum_triggered = False
         executed = 0
         halt_reached = False
+        active_requires: Dict[str, List[Dict[str, Any]]] = {}
+        pending_ensures: List[Dict[str, Any]] = []
+
+        referenced_exec_slabs: set[str] = set()
+        has_non_contract_exec_op = False
+        for n_ref in ops:
+            op_ref = str(n_ref.value).upper()
+            if op_ref in ("REQUIRES", "ENSURES"):
+                continue
+            if op_ref != "HALT_EQUILIBRIUM":
+                has_non_contract_exec_op = True
+            for r_attr in ("DEST", "A", "B"):
+                if r_attr in n_ref.attrs:
+                    referenced_exec_slabs.add(self._reg_key(n_ref.attrs[r_attr]))
+            if not any(r_attr in n_ref.attrs for r_attr in ("DEST", "A", "B")) and op_ref != "HALT_EQUILIBRIUM":
+                referenced_exec_slabs.add(self._reg_key("0x0"))
+
+        def _verify_requires_pure(rkey: str, mat_view: np.ndarray, line_no: Optional[int]) -> None:
+            reqs = active_requires.get(rkey)
+            if not reqs:
+                return
+            is_fin = bool(np.all(np.isfinite(mat_view)))
+            payload_b = 64 + int(mat_view.nbytes)
+            rank_val: Optional[int] = None
+            for rq in reqs:
+                if rq["finite"] == 1 and not is_fin:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (REQUIRES): SLAB {rkey} contains non-finite values",
+                        code="CONTRACT_VIOLATION",
+                        line=line_no,
+                        opcode="REQUIRES",
+                    )
+                if payload_b > rq["max_bytes"]:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (REQUIRES): SLAB {rkey} uses {payload_b} B > MAX_BYTES={rq['max_bytes']}",
+                        code="CONTRACT_VIOLATION",
+                        line=line_no,
+                        opcode="REQUIRES",
+                    )
+                if rank_val is None:
+                    rank_val = int(np.linalg.matrix_rank(mat_view))
+                if rank_val < rq["min_rank"]:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (REQUIRES): SLAB {rkey} rank={rank_val} < MIN_RANK={rq['min_rank']}",
+                        code="CONTRACT_VIOLATION",
+                        line=line_no,
+                        opcode="REQUIRES",
+                    )
 
         first_halt_line = min(halt_lines) if halt_lines else None
 
@@ -766,6 +820,107 @@ class MathesisDuckVM:
                 _check_budget_and_store(dest, res, mark_written=True)
                 max_defect = max(max_defect, defect)
 
+            elif op == "REQUIRES":
+                if not has_non_contract_exec_op:
+                    raise DuckVmRuntimeError(
+                        "StaticAdmissibilityError: program has REQUIRES without executable opcodes",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="REQUIRES",
+                    )
+                c_key = self._reg_key(attrs.get("SLAB", attrs.get("DEST", "0x0")))
+                finite_flag = int(attrs.get("FINITE", 1))
+                max_bytes = int(attrs.get("MAX_BYTES", mthc.MAX_SLAB_PAYLOAD_BYTES))
+                min_rank = int(attrs.get("MIN_RANK", 1))
+                if finite_flag != 1:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (REQUIRES): FINITE={finite_flag} must be 1 (fail-closed)",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="REQUIRES",
+                    )
+                if max_bytes <= 0 or max_bytes > mthc.MAX_SLAB_PAYLOAD_BYTES:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (REQUIRES): MAX_BYTES={max_bytes} out of (0, {mthc.MAX_SLAB_PAYLOAD_BYTES}]",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="REQUIRES",
+                    )
+                if min_rank < 1:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (REQUIRES): MIN_RANK={min_rank} must be >= 1",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="REQUIRES",
+                    )
+                if c_key not in referenced_exec_slabs:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (REQUIRES): SLAB {c_key} not referenced by any executable opcode",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="REQUIRES",
+                    )
+                active_requires.setdefault(c_key, []).append(
+                    {"finite": finite_flag, "max_bytes": max_bytes, "min_rank": min_rank, "line": node.line}
+                )
+                if c_key in regs:
+                    _verify_requires_pure(c_key, regs[c_key], node.line)
+                dest = c_key
+                defect = 0.0
+
+            elif op == "ENSURES":
+                if not has_non_contract_exec_op:
+                    raise DuckVmRuntimeError(
+                        "StaticAdmissibilityError: program has ENSURES without executable opcodes",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="ENSURES",
+                    )
+                c_key = self._reg_key(attrs.get("SLAB", attrs.get("DEST", "0x0")))
+                tol_raw = float(attrs.get("STIEFEL_TOL", 1e-12))
+                disjoint_flag = int(attrs.get("DISJOINT", 1))
+                max_slabs_c = int(attrs.get("MAX_SLABS", mthc.MAX_BSS_SLABS))
+                max_allowed_slabs = mthc.MAX_BSS_TOTAL_BYTES // mthc.SLAB_STRIDE_BYTES
+                if not math.isfinite(tol_raw) or tol_raw <= 0.0 or tol_raw > 1e-6:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (ENSURES): invalid STIEFEL_TOL={tol_raw} (requires 0 < tol <= 1e-6)",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="ENSURES",
+                    )
+                if disjoint_flag not in (0, 1):
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (ENSURES): DISJOINT={disjoint_flag} must be 0 or 1",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="ENSURES",
+                    )
+                if max_slabs_c < 1 or max_slabs_c > max_allowed_slabs:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (ENSURES): MAX_SLABS={max_slabs_c} out of bounds (1..{max_allowed_slabs})",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="ENSURES",
+                    )
+                if c_key not in referenced_exec_slabs:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (ENSURES): SLAB {c_key} not referenced by any executable opcode",
+                        code="CONTRACT_VIOLATION",
+                        line=node.line,
+                        opcode="ENSURES",
+                    )
+                pending_ensures.append(
+                    {
+                        "slab_key": c_key,
+                        "stiefel_tol": tol_raw,
+                        "disjoint": disjoint_flag,
+                        "max_slabs": max_slabs_c,
+                        "line": node.line,
+                    }
+                )
+                dest = c_key
+                defect = 0.0
+
             elif op == "HALT_EQUILIBRIUM":
                 halt_reached = True
                 defect = 0.0
@@ -780,6 +935,11 @@ class MathesisDuckVM:
                     repair_hint="Use an opcode listed in MATHESIS_ISA_CONFORMITY.md.",
                 )
 
+            if active_requires and op not in ("REQUIRES", "ENSURES", "HALT_EQUILIBRIUM"):
+                for touched_key in {dest, src_a, src_b}:
+                    if touched_key in regs and touched_key in active_requires:
+                        _verify_requires_pure(touched_key, regs[touched_key], node.line)
+
             executed += 1
             if len(trace) < MAX_TRACE_ENTRIES:
                 trace.append({"step": executed, "op": op, "dest": dest, "d": d, "k": k, "defect": defect})
@@ -791,6 +951,45 @@ class MathesisDuckVM:
             executed += 1
             if len(trace) < MAX_TRACE_ENTRIES:
                 trace.append({"step": executed, "op": "HALT_EQUILIBRIUM", "dest": "-", "d": default_d, "k": default_k, "defect": 0.0})
+
+        if pending_ensures:
+            for ens in pending_ensures:
+                ekey = ens["slab_key"]
+                if ekey not in regs:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (ENSURES): SLAB {ekey} was never materialized before halt",
+                        code="CONTRACT_VIOLATION",
+                        line=ens["line"],
+                        opcode="ENSURES",
+                    )
+                if len(regs) > ens["max_slabs"]:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (ENSURES): num_slabs={len(regs)} exceeds MAX_SLABS={ens['max_slabs']}",
+                        code="CONTRACT_VIOLATION",
+                        line=ens["line"],
+                        opcode="ENSURES",
+                    )
+                emat = regs[ekey]
+                ek = emat.shape[1]
+                ediff = (emat.T @ emat) - np.eye(ek, dtype=np.float64)
+                edefect = math.sqrt(max(0.0, _exact_sum(ediff * ediff)))
+                if not math.isfinite(edefect) or edefect > ens["stiefel_tol"]:
+                    raise DuckVmRuntimeError(
+                        f"ContractViolationError (ENSURES): SLAB {ekey} defect={edefect:.3e} > STIEFEL_TOL={ens['stiefel_tol']:.3e}",
+                        code="CONTRACT_VIOLATION",
+                        line=ens["line"],
+                        opcode="ENSURES",
+                    )
+                max_defect = max(max_defect, edefect)
+                if ens["disjoint"] == 1:
+                    for okey, omat in regs.items():
+                        if okey != ekey and (omat is emat or np.shares_memory(emat, omat)):
+                            raise DuckVmRuntimeError(
+                                f"ContractViolationError (ENSURES): SLAB {ekey} aliases memory with {okey} (DISJOINT=1)",
+                                code="CONTRACT_VIOLATION",
+                                line=ens["line"],
+                                opcode="ENSURES",
+                            )
 
         if required_output_reg is not None:
             req_key = self._reg_key(required_output_reg)

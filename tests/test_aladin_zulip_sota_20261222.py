@@ -9,6 +9,8 @@ Silicon verification suite for ALADIN & Lean 4 Zulip SOTA findings (2026-12-16..
 """
 
 from __future__ import annotations
+import pytest
+pytestmark = pytest.mark.slow
 
 import json
 import math

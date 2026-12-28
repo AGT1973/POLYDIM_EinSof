@@ -9,6 +9,7 @@ from multiprocessing import shared_memory
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -19,6 +20,7 @@ from pmtp.pmtp_stiefel import PmtpStiefelAdapter
 
 
 class TestMultiprocessShmHardening(unittest.TestCase):
+    @pytest.mark.slow
     def test_cross_process_no_aliasing_and_anti_aba_and_toctou_mac(self):
         key = "pmtp_mp_hardening_key_2026"
         prefix = f"mp_{os.getpid()}"

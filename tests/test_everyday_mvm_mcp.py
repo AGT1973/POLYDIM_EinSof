@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Tests for MathesisDuckVM, mthc --interpret, everyday_mvm_mcp, and ALADIN /redteam hardening."""
+import pytest
+pytestmark = pytest.mark.slow
 
 import json
 import os

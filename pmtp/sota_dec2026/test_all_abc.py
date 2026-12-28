@@ -16,13 +16,13 @@ import time
 from pathlib import Path
 import numpy as np
 
-# Ensure local module resolution on both Node 1 and ALADIN stdin/remote runs
+# Ensure local suite resolution on both Node 1 and ALADIN without hardcoded local drive paths
 THIS_DIR = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
-sys.path.insert(0, str(THIS_DIR))
-if Path(r"E:\PMTP").exists():
-    sys.path.insert(0, r"E:\PMTP")
-if Path(r"E:\POLYDIM_EINSOF\scripts\misc").exists():
-    sys.path.insert(0, r"E:\POLYDIM_EINSOF\scripts\misc")
+SUITE_ROOT = THIS_DIR.parents[1]
+if str(THIS_DIR) not in sys.path:
+    sys.path.insert(0, str(THIS_DIR))
+if str(SUITE_ROOT) not in sys.path:
+    sys.path.insert(0, str(SUITE_ROOT))
 
 from polar_res_sym_fast import polar_retract_sym_res
 from colors_lora_consolidator import ColorsLoRAConsolidator
@@ -256,6 +256,21 @@ def main():
         "overall_pass": True,
     }
     print(json.dumps(out, indent=2))
+
+
+# Prevent pytest from miscollecting parameterized helper functions as fixtures
+test_a_polar.__test__ = False  # type: ignore[attr-defined]
+test_b_colors.__test__ = False  # type: ignore[attr-defined]
+test_c_quantum_lpdo.__test__ = False  # type: ignore[attr-defined]
+test_iqr_prop1.__test__ = False  # type: ignore[attr-defined]
+
+
+def test_sota_dec2026_abc_suite() -> None:
+    rng = np.random.default_rng(20261225)
+    assert test_a_polar(rng)["all_pass"] is True
+    assert test_b_colors(rng)["all_pass"] is True
+    assert test_c_quantum_lpdo()["all_pass"] is True
+    assert test_iqr_prop1(rng)["all_pass"] is True
 
 
 if __name__ == "__main__":

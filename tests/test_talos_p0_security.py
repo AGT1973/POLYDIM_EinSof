@@ -345,6 +345,7 @@ def test_e01_zero_broad_except_pass(rel_path: str) -> None:
         "talos_tap/test_talos_tap_mcp.py",
     ],
 )
+@pytest.mark.slow
 def test_t01_talos_tap_standalone_scripts_pass(script: str) -> None:
     proc = subprocess.run(
         [sys.executable, str(SUITE_ROOT / script)],

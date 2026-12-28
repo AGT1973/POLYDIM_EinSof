@@ -112,6 +112,7 @@ def test_anchor_handshake_conditioning_and_rejections():
     assert st_shape == "REJECTED_INVALID_SHAPE"
 
 
+@pytest.mark.slow
 def test_50_hop_heterogeneous_impedance_and_shm_roundtrip():
     n, k = 64, 64
     X_anchor = _make_anchors(n, k, seed=2030)

@@ -93,6 +93,7 @@ def test_01_atomic_monitor_and_leases():
     bus.release_all()
     print("      [PASS] Monitor atómico y exclusión anti-ABA certificados en silicio.")
 
+@pytest.mark.slow
 def test_02_polarsafe_v2_scale_invariance():
     print("[2/4] Auditando T-MP18: Contrato PolarSafe V2 con Invarianza a Escala...")
     # Caso A: Matriz diminuta pero ortogonalmente perfecta (1e-8 * I)
@@ -126,6 +127,7 @@ def test_02_polarsafe_v2_scale_invariance():
     assert adapter.status.startswith(("ACCEPTED_QDWH_POLAR", "ACCEPTED_NEWTON_SCHULZ")), f"Status no esperado: {adapter.status}"
     print(f"      [PASS] Contrato PolarSafe V2 certificado con {adapter.status}.")
 
+@pytest.mark.slow
 def test_03_sequence_abi_and_immutability():
     print("[3/4] Auditando T-MP21: ABI Sequence-to-Core y Contrato de Inmutabilidad...")
     adapter = PmtpStiefelAdapter(dim_source=896, dim_latent=896, seed=456)

@@ -1,3 +1,5 @@
+import pytest
+pytestmark = pytest.mark.slow
 # ============================================================================
 # TEST: Watchdog TTL de Slabs + Métricas SHM en Tiempo Real
 # Proyecto: PMTP (Polydim Memory Tensor Protocol)

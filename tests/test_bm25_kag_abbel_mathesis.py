@@ -17,6 +17,8 @@ Valida tanto lógica pura offline (CI/CD sin PostgreSQL) como ejecución en vivo
 """
 
 from __future__ import annotations
+import pytest
+pytestmark = pytest.mark.slow
 
 import os
 import sys

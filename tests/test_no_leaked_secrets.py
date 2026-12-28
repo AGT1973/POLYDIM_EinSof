@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Rule 10 Anti-Leak regression guard for git-tracked files in E:\\SUITE."""
+import pytest
+pytestmark = pytest.mark.slow
 
 import re
 import subprocess

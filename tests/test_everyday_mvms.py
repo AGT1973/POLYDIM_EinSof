@@ -30,6 +30,7 @@ from everyday_mvms import (  # noqa: E402
 )
 
 
+@pytest.mark.slow
 def test_all_10_everyday_mvms_individually():
     native_exec_supported = sys.platform == "win32" or sys.platform.startswith("linux")
     swarm = EverydayMvmSwarm(shm_prefix="t_indiv")
