@@ -26,7 +26,9 @@
 #endif
 #include <windows.h>
 #include <bcrypt.h>
+#if defined(_MSC_VER)
 #pragma comment(lib, "bcrypt.lib")
+#endif
 #else
 #include <errno.h>
 #include <fcntl.h>

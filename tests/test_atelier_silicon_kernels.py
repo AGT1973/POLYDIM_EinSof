@@ -72,6 +72,8 @@ def _build_fresh_kernel(name_base: str, source_file: str, lang: str = "cpp") -> 
             ]
             if sys.platform.startswith("linux"):
                 cmd.extend(["-D_FORTIFY_SOURCE=2", "-lrt"])
+            elif sys.platform == "win32":
+                cmd.append("-lbcrypt")
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
             if res.returncode != 0:
                 _skip_or_fail(f"Compilacion C++ endurecida fallo: {res.stderr}")

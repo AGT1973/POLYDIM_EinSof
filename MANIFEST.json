@@ -1,6 +1,6 @@
 {
   "version": "V2026_12_25_UNIFIED_11_PIECES",
-  "timestamp": "2026-12-29T10:49:35Z",
+  "timestamp": "2026-12-29T11:12:49Z",
   "author": "Ariel H. Garcia Traba (ORCID: 0009-0001-2787-6067)",
   "note": "Piece 9 (9_pgvector_pg16) full P0/P1/P2 integration (V-01..V-12): SAVEPOINT, semantic Ollama embedder, fail-closed health, DDL parity, overflow-safe Neumaier/RRF/NFC/LIKE-ESCAPE, atomic brain_hygiene_7d, 11/11 AST bypasses closed, scripts/ covered.",
   "pieces": {
@@ -187,8 +187,8 @@
       "bytes": 27725
     },
     "mcp_servers/polydim_einsof_mcp.py": {
-      "sha256_lf": "52973736537129d2f35c1131de83a3a6d869c3783b7759fdc6bafbbe067ee165",
-      "bytes": 54016
+      "sha256_lf": "a14b3256bf024ca8baa9cd515056d5a4cadad1ad4ddacc317b47753dddf3754c",
+      "bytes": 54050
     },
     "mcp_servers/polydim_mcp_unified.py": {
       "sha256_lf": "c0aed378e7721e20c5981c57b5e00b45cdb2ab4754f0994f01ec1e85e4037fed",
@@ -619,8 +619,8 @@
       "bytes": 3283
     },
     "tools/atelier_kernel/atelier_abi.hpp": {
-      "sha256_lf": "37663558fa220bc751080bc67328bdb0ef9ce39ac6bc43552a405140f5d93138",
-      "bytes": 34941
+      "sha256_lf": "abe91cc40dba6548b55b335101805cf4284fe179595c1ceeb9d756f238304855",
+      "bytes": 34970
     },
     "tools/atelier_kernel/atelier_stiefel.cpp": {
       "sha256_lf": "8dcd2d79c1eb4bedb8fe34e04a25fcddb5e1fe6fe542f3043c353565d2b0a884",

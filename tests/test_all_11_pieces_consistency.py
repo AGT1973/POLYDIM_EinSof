@@ -88,7 +88,7 @@ def test_pg_graphrag_docs_include_piece9_10_invariants() -> None:
         assert "SAVEPOINT" in txt and "max_abs" in txt and "cut-locus" in txt, f"{rel} missing Piece 9/10 invariants"
 
 
-def test_safe_http_perimeters_block_bad_schemes_userinfo_and_redirects() -> None:
+def test_safe_http_perimeters_block_bad_schemes_userinfo_and_redirects(monkeypatch: pytest.MonkeyPatch) -> None:
     from einsof_mvm_lab.ollama_client import _SAFE_OLLAMA_OPENER, _validate_http_endpoint
     from mcp_servers.polydim_einsof_mcp import _safe_mcp_urlopen
     from talos_tap._security import build_no_redirect_opener
@@ -110,7 +110,8 @@ def test_safe_http_perimeters_block_bad_schemes_userinfo_and_redirects() -> None
     with pytest.raises(ValueError):
         post_ollama("http://127.0.0.1:11434", "api/generate", {}, timeout_s=1.0)
 
-    # Verify ProxyHandler({}) suppresses any ProxyHandler in talos_tap opener
+    # Verify ProxyHandler({}) suppresses any ProxyHandler in talos_tap opener AND bypasses HTTP_PROXY env
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
     assert not any(isinstance(h, urllib.request.ProxyHandler) for h in build_no_redirect_opener().handlers)
 
     # Verify 302 redirect bounce is blocked fail-closed on loopback
@@ -162,3 +163,7 @@ def test_shm_bus_checks_exit_time_before_still_active() -> None:
     assert body.index("exit_tok ==") < body.index("GetExitCodeProcess"), (
         "ExitTime check must precede GetExitCodeProcess STILL_ACTIVE fallback"
     )
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
