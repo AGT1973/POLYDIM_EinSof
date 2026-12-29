@@ -79,7 +79,7 @@
   },
   "files": {
     "ENTRY_CONTRACT.yaml": {
-      "sha256_lf": "2bdd191da83133a70f3698a64ef7a31fdc4dc9c310ffc137136c4beef7c2fe73",
+      "sha256_lf": "05374315b0be057f04e2837c0a5279f0b69964b2eb0aea865dfe626a2a59c4d7",
       "bytes": 3051
     },
     "README.md": {
@@ -87,8 +87,8 @@
       "bytes": 8607
     },
     "audit_zero_trust_ast.py": {
-      "sha256_lf": "d0abe854e1d7e22ba483751b668b173410463acc29d37f380c3fb2f3ac7ac5c6",
-      "bytes": 31232
+      "sha256_lf": "14285c8ece4fc6466def9daf1f673dd930fab3b5801e685f8892e27c9377ba4e",
+      "bytes": 35674
     },
     "docs/KAG_GRAPHRAG_ABBEL_MATHESIS_BM25_RRF.md": {
       "sha256_lf": "1963164323993dbcd3f2ea22e3b41924a127a22faa7edcc3e42607d7bf893d9e",
@@ -171,8 +171,8 @@
       "bytes": 650
     },
     "hello_polydim.py": {
-      "sha256_lf": "3d356ac24abf40ac0c3d814be7f29eb8ae6827dd62c1c3479e498d054c876229",
-      "bytes": 2901
+      "sha256_lf": "e7a23be1cf22f94f387c9ae7e1275a89138a29fb0b1697a744f5a4a65ac62b87",
+      "bytes": 3142
     },
     "mcp_servers/everyday_mvm_mcp.py": {
       "sha256_lf": "6f7ef5e3065ab5df1082f75f60bf58f444674215bdcd657c9de84eb4910bad65",
@@ -515,8 +515,8 @@
       "bytes": 8722
     },
     "setup_einsof.py": {
-      "sha256_lf": "c8ad4a356f9ff6fd3262cf5554dbf3e77750df0c0b0212bb358dcc4f6f61f140",
-      "bytes": 46233
+      "sha256_lf": "27b1c9c88484a3ab3db41ea4b93393d0d1c3ef7526c2d36883676b92cb574b5b",
+      "bytes": 48839
     },
     "talos_tap/TALOS_SPEC_v1.md": {
       "sha256_lf": "5e964f6033188682512d92020803ad03cfcda7b667144010d6b3dbe1337f877a",
@@ -665,7 +665,23 @@
     "ui/suite_cockpit.html": {
       "sha256_lf": "fa589fb9dadc501d5f54f5c01c223cd72682734da5f8fa71f9d3c8636441120a",
       "bytes": 89422
+    },
+    "setup_mathesis.py": {
+      "sha256_lf": "ea05d1321b381e7cbd209815fdbe99a11089811471d2c00243260557405e14c2",
+      "bytes": 8909
+    },
+    "tests/test_suite_11_pieces_smoke.py": {
+      "sha256_lf": "943cc99deded5c4ff62544eae888e63408d575e36fe1a9ab49eb93e5cb2a8701",
+      "bytes": 4802
+    },
+    "tests/test_onboarding_docs_sync.py": {
+      "sha256_lf": "595b18fe779c559322246ee4bb324ecd103d00077f08d40d2dac846f3f3f877a",
+      "bytes": 6319
+    },
+    "tests/test_piece11_hardening_redteam.py": {
+      "sha256_lf": "b339fb5daa69ad8d573dcbfb37197292d6dd3cae1abffd6d657d9924212ec469",
+      "bytes": 4927
     }
   },
-  "file_count": 147
+  "file_count": 151
 }

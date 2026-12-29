@@ -10,6 +10,8 @@ para certificar la ausencia total de exfiltraci처n de red, puertas traseras y c�
 ================================================================================
 """
 
+from __future__ import annotations
+
 import os
 import sys
 import ast
@@ -19,7 +21,7 @@ import platform
 # Hashes can처nicos POSIX (LF) universales (independientes de CRLF / git autocrlf)
 CANONICAL_LF_HASHES = {
     "mthc.py": "e5613f2103bb6a0860db4caa52f20a1e12be1391663eef4347873c068d273629",
-    "setup_mathesis.py": "3c8c793c1bb6aed3a79a323c77d5d10d77d8339b741757a01c480b019d96d531",
+    "setup_mathesis.py": "ea05d1321b381e7cbd209815fdbe99a11089811471d2c00243260557405e14c2",
     "tests/test_mthc_hardening_kit.py": "fece4ed7c06718e05a657c048e64fcf45294bd656e776ba649dafc041f1787f7",
     "primer_ejecutable.mth": "e9ab5569f8c54cdb6a193678bbe64d43e7be77fc2a0860183a6c60201ed8986d"
 }
@@ -27,7 +29,7 @@ CANONICAL_LF_HASHES = {
 # Hashes Windows CRLF (checkout con autocrlf=true)
 WINDOWS_CRLF_HASHES = {
     "mthc.py": "e5613f2103bb6a0860db4caa52f20a1e12be1391663eef4347873c068d273629",
-    "setup_mathesis.py": "489bc283cbbe3b313c3c73ae0cdfc92fc36bad001f37facc8f2141d38c0fdad0",
+    "setup_mathesis.py": "e775aece6b96f398f952771dabb3ee16012625e4641ce1b1074b6b6be05ca781",
     "tests/test_mthc_hardening_kit.py": "fece4ed7c06718e05a657c048e64fcf45294bd656e776ba649dafc041f1787f7",
     "primer_ejecutable.mth": "57df1bd5582fa3b8bfa43bef3c536aa1f91d5226a756eed2a6ffe3da869b8f57"
 }
@@ -186,14 +188,26 @@ def audit_manifest_integrity(base_dir):
         return False
     checked = 0
     mismatches = []
+    base_real = os.path.realpath(base_dir)
     for rel_path, meta in files_map.items():
         if not isinstance(meta, dict) or "sha256_lf" not in meta:
+            continue
+        if not isinstance(rel_path, str) or not rel_path or os.path.isabs(rel_path) or ".." in rel_path.replace("\\", "/").split("/"):
+            mismatches.append((rel_path, "INVALID_PATH"))
             continue
         fp = os.path.join(base_dir, rel_path.replace("/", os.sep))
         if not os.path.exists(fp):
             mismatches.append((rel_path, "MISSING"))
             continue
-        with open(fp, "rb") as f:
+        fp_real = os.path.realpath(fp)
+        try:
+            if os.path.commonpath([base_real, fp_real]) != base_real:
+                mismatches.append((rel_path, "PATH_ESCAPE"))
+                continue
+        except ValueError:
+            mismatches.append((rel_path, "PATH_ESCAPE"))
+            continue
+        with open(fp_real, "rb") as f:
             actual_lf = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
         expected_lf = meta["sha256_lf"]
         checked += 1
@@ -202,12 +216,20 @@ def audit_manifest_integrity(base_dir):
     if mismatches:
         print(f"    [!] [MISMATCH] {len(mismatches)}/{checked} archivos en MANIFEST.json: {mismatches[:5]}")
         return False
+    if checked == 0:
+        print("    [!] MANIFEST.json no contiene ninguna entrada sha256_lf verificable (checked=0).")
+        return False
     print(f"    [+] [PASS] MANIFEST.json verificado: {checked}/{checked} hashes LF coinciden con disco")
     return True
 
 
 def _has_real_ast_sha256_compare_digest(scope_node: ast.AST) -> bool:
-    """Verifica por AST real (no comentarios/strings) que el scope invoque sha256 y compare_digest."""
+    """Verifica por AST real (no comentarios/strings ni literales dummy) que el scope invoque sha256 y compare_digest."""
+    def _has_non_const_arg(call_node: ast.Call) -> bool:
+        return any(not isinstance(a, ast.Constant) for a in call_node.args) or any(
+            not isinstance(kw.value, ast.Constant) for kw in call_node.keywords
+        )
+
     has_sha256_call = False
     has_compare_digest_call = False
     for n in ast.walk(scope_node):
@@ -215,18 +237,31 @@ def _has_real_ast_sha256_compare_digest(scope_node: ast.AST) -> bool:
             continue
         fn = n.func
         name = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else None)
-        if name == "sha256":
+        if name == "sha256" and _has_non_const_arg(n):
             has_sha256_call = True
-        elif name == "compare_digest":
+        elif name == "compare_digest" and _has_non_const_arg(n):
             has_compare_digest_call = True
-        elif name == "new" and n.args and isinstance(n.args[0], ast.Constant) and str(n.args[0].value).lower() == "sha256":
+        elif (
+            name == "new"
+            and len(n.args) >= 2
+            and isinstance(n.args[0], ast.Constant)
+            and str(n.args[0].value).lower() == "sha256"
+            and not isinstance(n.args[1], ast.Constant)
+        ):
             has_sha256_call = True
     return has_sha256_call and has_compare_digest_call
 
 
+WIN32_KERNEL_WINDLL_ALLOWLIST = {
+    "pmtp/pmtp_inspector.py",
+    "pmtp/pmtp_realtime_loop.py",
+    "pmtp/pmtp_shm_bus.py",
+}
+
+
 FORBIDDEN_CTYPES_ATTRS = {
-    "CDLL", "WinDLL", "OleDLL", "PyDLL", "pythonapi", "CFUNCTYPE", "WINFUNCTYPE",
-    "cast", "memmove", "memset", "find_library",
+    "CDLL", "WinDLL", "OleDLL", "PyDLL", "cdll", "windll", "oledll", "pydll",
+    "pythonapi", "CFUNCTYPE", "WINFUNCTYPE", "cast", "memmove", "memset", "find_library",
 }
 
 
@@ -361,17 +396,28 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                     subproc_var_aliases.add(node.target.id)
 
     privileged_mods = os_aliases | subproc_aliases | builtins_aliases | importlib_aliases | ctypes_aliases | sys_aliases
+    rel_norm = rel_label.replace("\\", "/")
     fn_scopes = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
-    # Solo pmtp/native_loader.py:load_verified_cdll puede referenciar ctypes.CDLL si invoca _verify_native_internal (fail-closed)
+    # Solo pmtp/native_loader.py:load_verified_cdll puede referenciar ctypes.CDLL si invoca _verify_native_internal
+    # (sin shadowing local y estrictamente ANTES de la primera invocaci처n de ctypes.CDLL).
     verified_cdll_nodes: set[int] = set()
-    if rel_label.replace("\\", "/") == "pmtp/native_loader.py":
+    if rel_norm == "pmtp/native_loader.py":
         for fn in fn_scopes:
             if fn.name == "load_verified_cdll":
-                has_verify_gate = any(
-                    isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "_verify_native_internal"
-                    for c in ast.walk(fn)
+                shadowed = any(
+                    (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "_verify_native_internal")
+                    or (isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == "_verify_native_internal" for a in n.names))
+                    or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_verify_native_internal" for t in n.targets))
+                    for n in ast.walk(fn)
+                    if n is not fn
                 )
-                if has_verify_gate:
+                verify_lines = [
+                    c.lineno
+                    for c in ast.walk(fn)
+                    if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "_verify_native_internal"
+                ]
+                min_verify_line = min(verify_lines) if verify_lines else None
+                if not shadowed and min_verify_line is not None:
                     if fn.returns is not None:
                         for ann_n in ast.walk(fn.returns):
                             if isinstance(ann_n, ast.Attribute) and ann_n.attr == "CDLL":
@@ -383,14 +429,47 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                                 and isinstance(sub_n.value, ast.Name)
                                 and sub_n.value.id in ctypes_aliases
                                 and sub_n.attr == "CDLL"
+                                and sub_n.lineno > min_verify_line
                             ):
                                 verified_cdll_nodes.add(id(sub_n))
     violations: list[str] = []
 
+    operator_aliases = {"operator"}
+    direct_operator_names: set[str] = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name == "operator":
+                    operator_aliases.add(a.asname or "operator")
+        elif isinstance(n, ast.ImportFrom) and n.module:
+            root_m = n.module.split(".")[0]
+            if any(a.name == "*" for a in n.names) and root_m in {"os", "subprocess", "builtins", "importlib", "ctypes", "operator", "sys"}:
+                violations.append(f"{rel_label}:{n.lineno}:star_import_privileged:{root_m}")
+            if n.module == "operator":
+                for a in n.names:
+                    if a.name in ("attrgetter", "methodcaller"):
+                        direct_operator_names.add(a.asname or a.name)
+
     for node in ast.walk(tree):
-        # Bloquear acceso directo a ctypes.pythonapi / ctypes.CDLL / WinDLL aun sin invocaci처n directa
+        # Bloquear introspecci처n __subclasses__ y sys.modules.get(...)
+        if isinstance(node, ast.Attribute) and node.attr == "__subclasses__":
+            violations.append(f"{rel_label}:{node.lineno}:forbidden_attr:__subclasses__")
+            continue
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr == "get"
+            and isinstance(node.value, ast.Attribute)
+            and node.value.attr == "modules"
+            and isinstance(node.value.value, ast.Name)
+            and node.value.value.id in sys_aliases
+        ):
+            violations.append(f"{rel_label}:{node.lineno}:sys_modules_get")
+            continue
+        # Bloquear acceso directo a ctypes.pythonapi / ctypes.CDLL / WinDLL / cdll / windll aun sin invocaci처n directa
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
             if node.value.id in ctypes_aliases and node.attr in FORBIDDEN_CTYPES_ATTRS:
+                if node.attr == "windll" and rel_norm in WIN32_KERNEL_WINDLL_ALLOWLIST:
+                    continue
                 if id(node) not in verified_cdll_nodes:
                     violations.append(f"{rel_label}:{node.lineno}:ctypes_{node.attr}")
                 continue
@@ -402,6 +481,7 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                 fn_name in FORBIDDEN_DYNAMIC_CALLS
                 or fn_name in direct_os_shell_names
                 or fn_name in direct_ctypes_names
+                or fn_name in direct_operator_names
                 or fn_name in dangerous_var_aliases
             ):
                 violations.append(f"{rel_label}:{node.lineno}:forbidden_call:{fn_name}")
@@ -428,6 +508,8 @@ def scan_python_tree_zero_trust(src: str, rel_label: str, enforce_pinned_importl
                 violations.append(f"{rel_label}:{node.lineno}:os_{attr}")
             elif base_id in builtins_aliases and attr in FORBIDDEN_DYNAMIC_CALLS:
                 violations.append(f"{rel_label}:{node.lineno}:builtins_{attr}")
+            elif base_id in operator_aliases and attr in ("attrgetter", "methodcaller"):
+                violations.append(f"{rel_label}:{node.lineno}:operator_{attr}")
             elif enforce_pinned_importlib and base_id in importlib_aliases and attr == "import_module":
                 violations.append(f"{rel_label}:{node.lineno}:dynamic_importlib_import_module")
             elif _is_sys_modules_subscript(node.func.value) and attr in forbidden_attr_names:
@@ -509,6 +591,7 @@ def audit_bootstrapper_capabilities(base_dir: str) -> list[str]:
     direct_subproc: set[str] = set()
     urllib_req_aliases = {"request"}
     direct_urlopen: set[str] = set()
+    violations: list[str] = []
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -517,7 +600,11 @@ def audit_bootstrapper_capabilities(base_dir: str) -> list[str]:
                     subproc_aliases.add(alias.asname or "subprocess")
                 elif alias.name == "urllib.request":
                     urllib_req_aliases.add(alias.asname or "request")
+                elif alias.name.split(".")[0] in ("requests", "httpx") or alias.name == "http.client":
+                    violations.append(f"setup_einsof.py:{node.lineno}:forbidden_alt_http_import:{alias.name}")
         elif isinstance(node, ast.ImportFrom) and node.module:
+            if node.module.split(".")[0] in ("requests", "httpx") or node.module == "http.client":
+                violations.append(f"setup_einsof.py:{node.lineno}:forbidden_alt_http_import_from:{node.module}")
             if node.module == "subprocess":
                 for alias in node.names:
                     if alias.name in SUBPROCESS_EXEC_ATTRS:
@@ -529,7 +616,6 @@ def audit_bootstrapper_capabilities(base_dir: str) -> list[str]:
 
     allowed_subproc_wrappers = {"_exec_allowlisted_cmd", "_spawn_allowlisted_cmd"}
     allowed_http_wrappers = {"_open_allowlisted_http"}
-    violations: list[str] = []
 
     def _walk_scope(scope_node, scope_name: str):
         for child in ast.iter_child_nodes(scope_node):

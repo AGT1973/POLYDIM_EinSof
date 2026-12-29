@@ -45,15 +45,18 @@ def main() -> None:
 
         # Agent B receives both the UTF-8 text and the exact float64 vector from RAM
         text_b, vec_b = channel.receive(envelope, supports_pmtp=True)
-        assert text_b == "Hello from Agent A (standard UTF-8 text)"
-        assert np.allclose(vec_a, vec_b, atol=1e-15)
+        if text_b != "Hello from Agent A (standard UTF-8 text)":
+            raise RuntimeError(f"PMTP text round-trip mismatch: {text_b!r}")
+        if not np.allclose(vec_a, vec_b, atol=1e-15):
+            raise RuntimeError("PMTP float64 vector round-trip exceeded atol=1e-15")
 
         # Zero-copy DLPack view (points to the exact same physical RAM address)
         desc = bus.publish_tensor(vec_a)
         slab_id = int(desc.split("_")[2])
         with bus.get_zero_copy_dlpack_tensor(slab_id) as leased:
             dl_view = np.from_dlpack(leased)
-            assert np.allclose(dl_view, vec_a, atol=1e-15)
+            if not np.allclose(dl_view, vec_a, atol=1e-15):
+                raise RuntimeError("DLPack zero-copy view exceeded atol=1e-15")
 
         print(f"[OK] hello_polydim.py passed | Solver={status} | ||W^T W - I||={ortho_error:.2e} | DLPack=ZeroCopy")
     finally:

@@ -15,11 +15,45 @@ Garantías:
 ================================================================================
 """
 
+from __future__ import annotations
+
+import argparse
+import hashlib
 import os
+import re
 import sys
 import platform
 import subprocess
 import time
+
+# Force UTF-8 stdout/stderr when possible (avoids cp1252 UnicodeEncodeError on redirected Windows output)
+for _st in (sys.stdout, sys.stderr):
+    if _st is not None and hasattr(_st, "reconfigure"):
+        try:
+            _st.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError, ValueError):
+            pass
+
+
+def _is_offline_mode(flag_offline: bool = False) -> bool:
+    return bool(flag_offline or os.environ.get("EINSOF_OFFLINE", "").strip() == "1")
+
+
+def _verify_mthc_integrity(base_dir: str) -> str:
+    """Fail-closed SHA-256 verification of mthc.py against ENTRY_CONTRACT.yaml before execution."""
+    mthc_path = os.path.join(base_dir, "mthc.py")
+    ec_path = os.path.join(base_dir, "ENTRY_CONTRACT.yaml")
+    if not os.path.isfile(mthc_path) or not os.path.isfile(ec_path):
+        raise RuntimeError("Falta mthc.py o ENTRY_CONTRACT.yaml para verificacion SHA-256 previa.")
+    ec_txt = open(ec_path, "r", encoding="utf-8").read()
+    m = re.search(r'^\s+mthc\.py:\s*"([0-9a-f]{64})"', ec_txt, re.M)
+    if not m:
+        raise RuntimeError("No se encontro pin SHA-256 de mthc.py en ENTRY_CONTRACT.yaml.")
+    expected = m.group(1)
+    actual = hashlib.sha256(open(mthc_path, "rb").read().replace(b"\r\n", b"\n")).hexdigest()
+    if actual != expected:
+        raise RuntimeError(f"SHA-256 mismatch de mthc.py ({actual[:12]} != {expected[:12]}).")
+    return mthc_path
 
 def print_banner():
     print("=" * 75)
@@ -27,7 +61,7 @@ def print_banner():
     print("   (Para usuarios novatos guiados por Inteligencia Artificial)")
     print("=" * 75)
 
-def check_python_and_deps():
+def check_python_and_deps(offline: bool = False, check_only: bool = False, assume_yes: bool = False):
     print("\n[1/4] Verificando entorno básico de ejecución...")
     py_ver = platform.python_version()
     print(f"    - Python detectado: {py_ver} ({platform.system()} {platform.machine()})")
@@ -37,7 +71,21 @@ def check_python_and_deps():
         import numpy as np
         print(f"    - NumPy detectado: v{np.__version__} (OK)")
     except ImportError:
-        print("    [!] NumPy no encontrado. Instalando automáticamente vía pip...")
+        if check_only:
+            print("    [!] --check-only activo y NumPy no está instalado (sin cambios en disco).")
+            sys.exit(1)
+        if offline:
+            print("    [!] Modo offline (EINSOF_OFFLINE=1 / --offline): pip install bloqueado (fail-closed).")
+            sys.exit(1)
+        if not assume_yes:
+            try:
+                ans = input("    [?] Instalar NumPy via pip? [s/N]: ").strip().lower()
+            except EOFError:
+                ans = ""
+            if ans not in ("s", "si", "y", "yes"):
+                print("    [!] Instalación cancelada por el usuario.")
+                sys.exit(1)
+        print("    [!] NumPy no encontrado. Instalando vía pip...")
         res = subprocess.run([sys.executable, "-m", "pip", "install", "numpy"], capture_output=True, text=True)
         if res.returncode == 0:
             print("    [+] NumPy instalado exitosamente.")
@@ -48,11 +96,12 @@ def check_python_and_deps():
 def test_compiler_ready():
     print("\n[2/4] Verificando compilador soberano MTHC...")
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    mthc_path = os.path.join(base_dir, "mthc.py")
-    if not os.path.exists(mthc_path):
-        print(f"    [!] Error: No se encontró mthc.py en {base_dir}")
+    try:
+        mthc_path = _verify_mthc_integrity(base_dir)
+    except RuntimeError as exc:
+        print(f"    [!] Error de integridad: {exc}")
         sys.exit(1)
-    print(f"    [+] mthc.py disponible en: {mthc_path}")
+    print(f"    [+] mthc.py verificado (SHA-256 LF OK) en: {mthc_path}")
 
 def generate_and_compile_sample():
     print("\n[3/4] Generando tu primer programa continuo 'primer_ejecutable.mth'...")
@@ -77,15 +126,24 @@ def generate_and_compile_sample():
     if "windows" in system:
         out_bin = os.path.join(base_dir, "primer_ejecutable.exe")
         target = "win64"
+    elif "darwin" in system:
+        print("    [i] macOS/Darwin detectado: la emisión nativa AOT cubre win64/elf64; use MathesisDuckVM (--interpret) en macOS.")
+        return None
     else:
         out_bin = os.path.join(base_dir, "primer_ejecutable.elf")
         target = "elf64"
+
+    try:
+        mthc_path = _verify_mthc_integrity(base_dir)
+    except RuntimeError as exc:
+        print(f"    [!] Error de integridad previo a ejecutar mthc.py: {exc}")
+        sys.exit(1)
 
     print(f"    [*] Compilando a binario nativo ({target}) -> {os.path.basename(out_bin)}...")
     t0 = time.perf_counter()
     res = subprocess.run([
         sys.executable,
-        os.path.join(base_dir, "mthc.py"),
+        mthc_path,
         sample_mth,
         "-t", target,
         "-o", out_bin
@@ -122,15 +180,28 @@ def run_sample_binary(bin_path: str):
         return False
 
 def main():
+    parser = argparse.ArgumentParser(description="Mathesis Sovereign Setup")
+    parser.add_argument("--offline", action="store_true", help="Bloquea pip install (respeta tambien EINSOF_OFFLINE=1)")
+    parser.add_argument("--check-only", action="store_true", help="Solo verifica dependencias e integridad SHA-256 sin escribir en disco")
+    parser.add_argument("--yes", "-y", action="store_true", help="Autoriza instalacion de NumPy si falta")
+    args = parser.parse_args()
+
+    offline = _is_offline_mode(args.offline)
     print_banner()
-    check_python_and_deps()
+    check_python_and_deps(offline=offline, check_only=args.check_only, assume_yes=args.yes)
     test_compiler_ready()
+    if args.check_only:
+        print("\n    [OK] --check-only completado sin modificaciones en disco.")
+        sys.exit(0)
     bin_path = generate_and_compile_sample()
+    if bin_path is None:
+        print("\n    [OK] Verificación de Mathesis completada en modo VM (Darwin).")
+        sys.exit(0)
     ok = run_sample_binary(bin_path)
 
     if ok:
         print("\n" + "=" * 75)
-        print("  🎉 ¡FELICITACIONES! MATHESIS ESTÁ 100% OPERATIVO EN TU MÁQUINA.")
+        print("  [OK] MATHESIS ESTA 100% OPERATIVO EN TU MAQUINA.")
         print("  Tu IA (Antigravity) ya puede escribir programas '.mth' y generar")
         print("  ejecutables autónomos de alto rendimiento para ti.")
         print("=" * 75)

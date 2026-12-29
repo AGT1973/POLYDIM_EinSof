@@ -14,6 +14,8 @@ Uso:
   python setup_einsof.py [--aladin-host <LAN_IP>] [--yes] [--open-intro]
 """
 
+from __future__ import annotations
+
 import sys
 import os
 import json
@@ -166,7 +168,10 @@ def _resolve_trusted_executable(exe_token: str) -> str:
     resolved = shutil.which(base_lower, path=os.pathsep.join(safe_dirs))
     if not resolved:
         raise FileNotFoundError(f"Trusted executable {base_lower!r} not found in non-CWD PATH")
-    return str(Path(resolved).resolve())
+    resolved_path = Path(resolved).resolve()
+    if os.name == "nt" and resolved_path.suffix.lower() in {".cmd", ".bat", ".ps1", ".vbs", ".js", ".wsf"}:
+        raise PermissionError(f"Fail-closed: Windows script shim rejected in PATHEXT: {resolved_path.name}")
+    return str(resolved_path)
 
 
 def _validate_and_prepare_cmd(argv: list[str], *, requires_external_network: bool = False) -> list[str]:
@@ -205,10 +210,15 @@ def _exec_allowlisted_cmd(
     if shell:
         raise PermissionError("Fail-closed: shell=True is unconditionally prohibited")
     safe_argv = _validate_and_prepare_cmd(argv, requires_external_network=requires_external_network)
-    merged_env = dict(env or os.environ)
+    merged_env = dict(os.environ if env is None else env)
     if _OFFLINE_MODE:
         merged_env["EINSOF_OFFLINE"] = "1"
         merged_env["PIP_NO_INDEX"] = "1"
+        for _proxy_k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+            merged_env.pop(_proxy_k, None)
+        _oh = merged_env.get("OLLAMA_HOST", "").strip()
+        if _oh and not _is_loopback_ollama_url(_oh):
+            merged_env["OLLAMA_HOST"] = "127.0.0.1:11434"
     return subprocess.run(
         safe_argv,
         shell=False,
@@ -246,10 +256,15 @@ def _spawn_allowlisted_cmd(
     if shell:
         raise PermissionError("Fail-closed: shell=True is unconditionally prohibited")
     safe_argv = _validate_and_prepare_cmd(argv, requires_external_network=requires_external_network)
-    merged_env = dict(env or os.environ)
+    merged_env = dict(os.environ if env is None else env)
     if _OFFLINE_MODE:
         merged_env["EINSOF_OFFLINE"] = "1"
         merged_env["PIP_NO_INDEX"] = "1"
+        for _proxy_k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+            merged_env.pop(_proxy_k, None)
+        _oh = merged_env.get("OLLAMA_HOST", "").strip()
+        if _oh and not _is_loopback_ollama_url(_oh):
+            merged_env["OLLAMA_HOST"] = "127.0.0.1:11434"
     return subprocess.Popen(
         safe_argv,
         shell=False,
@@ -289,7 +304,29 @@ def _confirm_command(cmd_desc: str, assume_yes: bool = False) -> bool:
     return ans in ("s", "si", "sí", "y", "yes")
 
 
-def check_python_and_numpy(assume_yes: bool = False):
+def _is_loopback_ollama_url(raw_url: str) -> bool:
+    """Strict hostname check (prevents localhost.evil.com or query-string spoofing)."""
+    candidate = raw_url.strip()
+    if not candidate:
+        return False
+    if not candidate.startswith(("http://", "https://")):
+        candidate = f"http://{candidate}"
+    try:
+        parsed = urllib.parse.urlparse(candidate)
+        host = (parsed.hostname or "").strip().lower()
+    except Exception:
+        return False
+    if not host:
+        return False
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def check_python_and_numpy(assume_yes: bool = False, check_only: bool = False):
     v = platform.python_version()
     print(f"[1/5] Python detectado: {v} en {sys.executable}")
     if sys.version_info < (3, 8):
@@ -299,6 +336,9 @@ def check_python_and_numpy(assume_yes: bool = False):
         import numpy as np
         print(f"  [OK] Python compatible y NumPy v{np.__version__} disponible.")
     except ImportError:
+        if check_only:
+            print("  [X] --check-only activo y NumPy no esta instalado (sin cambios en disco).")
+            sys.exit(1)
         if _OFFLINE_MODE:
             print("  [X] Modo --offline activo y NumPy no esta preinstalado localmente (fail-closed).")
             sys.exit(1)
@@ -352,10 +392,13 @@ def check_or_start_ollama(aladin_ip: str = "", assume_yes: bool = False) -> tupl
     target_desc = f"Local -> LAN {aladin_ip}:11434" if aladin_ip else "Local 127.0.0.1:11434"
     print(f"\n[2/5] Descubriendo motor Ollama ({target_desc})...")
     if env_url:
-        ok, models = _probe_ollama(env_url, timeout=2.0)
-        if ok:
-            print(f"  [OK] Ollama ONLINE via OLLAMA_HOST={env_url} ({len(models)} modelos).")
-            return env_url.rstrip("/"), models, ("127.0.0.1" in env_url or "localhost" in env_url)
+        if _OFFLINE_MODE and not _is_loopback_ollama_url(env_url):
+            print(f"  [i] Modo --offline: ignorando OLLAMA_HOST no-loopback ({env_url}).")
+        else:
+            ok, models = _probe_ollama(env_url, timeout=2.0)
+            if ok:
+                print(f"  [OK] Ollama ONLINE via OLLAMA_HOST={env_url} ({len(models)} modelos).")
+                return env_url.rstrip("/"), models, _is_loopback_ollama_url(env_url)
 
     ok, models = _probe_ollama(LOCAL_OLLAMA_URL, timeout=2.0)
     if ok:
@@ -536,11 +579,17 @@ def configure_antigravity_mcp(
         old_primary_text = config_path.read_text(encoding="utf-8")
         try:
             mcp_config = json.loads(old_primary_text)
-        except Exception:
-            mcp_config = {"mcpServers": {}}
+        except Exception as exc:
+            raise RuntimeError(
+                f"Fail-closed: {config_path} contiene JSON invalido ({exc}); se preserva intacto para evitar perder servidores MCP."
+            ) from exc
 
-    if not isinstance(mcp_config, dict) or "mcpServers" not in mcp_config or not isinstance(mcp_config["mcpServers"], dict):
-        mcp_config = {"mcpServers": {}}
+    if not isinstance(mcp_config, dict):
+        raise RuntimeError(f"Fail-closed: {config_path} no es un objeto JSON; se preserva intacto.")
+    if "mcpServers" not in mcp_config:
+        mcp_config["mcpServers"] = {}
+    elif not isinstance(mcp_config["mcpServers"], dict):
+        raise RuntimeError(f"Fail-closed: {config_path}['mcpServers'] no es un dict; se preserva intacto.")
 
     py_exec = sys.executable.replace("\\", "/")
     env_vars = {
@@ -589,8 +638,12 @@ def configure_antigravity_mcp(
                 if extra_cfg.exists():
                     old_ext_text = extra_cfg.read_text(encoding="utf-8")
                     ext_data = json.loads(old_ext_text)
-                if not isinstance(ext_data, dict) or "mcpServers" not in ext_data:
-                    ext_data = {"mcpServers": {}}
+                if not isinstance(ext_data, dict):
+                    raise RuntimeError(f"{extra_cfg} no es un objeto JSON")
+                if "mcpServers" not in ext_data:
+                    ext_data["mcpServers"] = {}
+                elif not isinstance(ext_data["mcpServers"], dict):
+                    raise RuntimeError(f"{extra_cfg}['mcpServers'] no es un dict")
                 ext_data["mcpServers"]["polydim_einsof"] = mcp_config["mcpServers"]["polydim_einsof"]
                 if "mathesis_pmtp" in mcp_config["mcpServers"]:
                     ext_data["mcpServers"]["mathesis_pmtp"] = mcp_config["mcpServers"]["mathesis_pmtp"]
@@ -939,7 +992,7 @@ def main():
     )
 
     print_banner()
-    check_python_and_numpy(assume_yes=args.yes)
+    check_python_and_numpy(assume_yes=args.yes, check_only=args.check_only)
     einsof_mcp, mathesis_mcp = _resolve_mcp_paths()
 
     if args.check_only:
