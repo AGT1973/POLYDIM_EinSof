@@ -30,6 +30,7 @@ import time
 import socket
 import urllib.request
 import urllib.error
+from urllib.parse import urlparse
 from pathlib import Path
 from datetime import datetime, timezone
 

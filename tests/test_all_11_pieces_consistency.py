@@ -110,8 +110,8 @@ def test_safe_http_perimeters_block_bad_schemes_userinfo_and_redirects() -> None
     with pytest.raises(ValueError):
         post_ollama("http://127.0.0.1:11434", "api/generate", {}, timeout_s=1.0)
 
-    # Verify ProxyHandler({}) is attached to talos_tap opener
-    assert any(isinstance(h, urllib.request.ProxyHandler) and h.proxies == {} for h in build_no_redirect_opener().handlers)
+    # Verify ProxyHandler({}) suppresses any ProxyHandler in talos_tap opener
+    assert not any(isinstance(h, urllib.request.ProxyHandler) for h in build_no_redirect_opener().handlers)
 
     # Verify 302 redirect bounce is blocked fail-closed on loopback
     class _Redirect302Handler(http.server.BaseHTTPRequestHandler):
@@ -121,6 +121,9 @@ def test_safe_http_perimeters_block_bad_schemes_userinfo_and_redirects() -> None
             self.end_headers()
 
         def do_POST(self):  # noqa: N802
+            n = int(self.headers.get("Content-Length", "0") or "0")
+            if n > 0:
+                self.rfile.read(n)
             self.send_response(302)
             self.send_header("Location", "http://127.0.0.1:1/")
             self.end_headers()
