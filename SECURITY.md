@@ -36,7 +36,12 @@ POLYDIM SUITE is designed under strict minimal-privilege and zero-attack-surface
 4. **Zero-Risk Degradation Contract (Safe Text Fallback):**
    - As implemented in `pmtp/pmtp_channel.py` and audited in `tests/test_channel_fallback.py`: if shared memory is unavailable, disabled, corrupt, or if an endpoint does not support PMTP, the system silently and deterministically degrades to standard UTF-8 text transfer with **zero exceptions** and **zero system disruption**.
 
-5. **Sandbox & Cloud Verification (Colab 1-Click):**
+5. **Two-Tier Zero-Trust AST Lattice & Fail-Closed HTTP Perimeter (Pieces 1–11):**
+   - `audit_zero_trust_ast.py` enforces **Tier-0 Air-Gapped Core** (`5` core modules: `0` network/subprocess/dynamic exec) and **Tier-1 Capability-Bounded Perimeter** (`124` active files incl. `setup_einsof.py`, `6` MCP servers, and `24` `tools/*.py`).
+   - Local/LAN HTTP clients (`setup_einsof.py`, `ollama_client.py`, `talos_tap`, `polydim_einsof_mcp.py`, `brain_hygiene_7d.py`) disable proxy hijacking (`ProxyHandler({})`), block 3xx SSRF redirects, reject embedded URL userinfo/non-`http(s)` schemes, and enforce bounded response reads.
+   - Single-handle OS PID liveness (`WaitForSingleObject` + `GetProcessTimes` `CreationTime`/`ExitTime` on Win32; `/proc/<pid>/stat` on Linux; UTC `/bin/ps lstart` on Darwin) and binary `CRC32` reader lease slots protect SHM cleanup against PID recycling and `STILL_ACTIVE == 259` spoofing.
+
+6. **Sandbox & Cloud Verification (Colab 1-Click):**
    - For corporate environments or researchers evaluating the software without installing it locally, official 1-click sandboxes are provided on Google Colab (isolated temporary cloud containers with free NVIDIA T4 GPUs).
 
 ---

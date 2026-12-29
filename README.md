@@ -94,3 +94,9 @@ AI assistants must parse [`ENTRY_CONTRACT.yaml`](ENTRY_CONTRACT.yaml) as the sin
 
 - **Satellite References (no duplicated hashes/commands):** [`README_FIRST_4_AI.md`](README_FIRST_4_AI.md) · [`README_FOR_AI.md`](README_FOR_AI.md) · [`AGENT_BOOTSTRAP.md`](AGENT_BOOTSTRAP.md) · [`INSTALL_AND_COMPILE.md`](INSTALL_AND_COMPILE.md)
 - **Preprints (`CC BY 4.0`):** [doi:10.6084/m9.figshare.35306584](https://doi.org/10.6084/m9.figshare.35306584) · [doi:10.6084/m9.figshare.35306593](https://doi.org/10.6084/m9.figshare.35306593)
+
+### 11-Piece Hardening Invariants (CI `7/7` Verified on `911455d`)
+- **Two-Tier Zero-Trust AST (`audit_zero_trust_ast.py`):** Tier-0 Air-Gapped Core (`5` modules: `0` net/subprocess/dynamic exec) + Tier-1 Capability-Bounded Perimeter (`124` active `.py` files incl. `setup_einsof.py`, `6` MCP servers, and `24` `tools/*.py`).
+- **Geometry & IPC:** Dual-branch Björck–Golub CGS2 Grassmann distance, non-tautological OOF permutation-null Gate 3, binary `CRC32` SHM reader leases, single-handle Win32 (`WaitForSingleObject` + `GetProcessTimes` `CreationTime`/`ExitTime`)/Linux/Darwin PID liveness.
+- **Perimeter & PG16/GraphRAG:** `ProxyHandler({})` + no-3xx redirect blockers across installers, Ollama clients, `talos_tap`, and MCP servers; `--offline`/`PATHEXT` fail-closed; `SAVEPOINT` atomic PG16/GraphRAG, Neumaier `max_abs`, cut-locus handling, and anti-Base64 `VARCHAR(512)` guards.
+

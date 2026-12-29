@@ -95,12 +95,40 @@ def _candidate_ollama_hosts() -> list[str]:
     return candidates
 
 
+def _safe_mcp_urlopen(req: urllib.request.Request, timeout: float):
+    """Fail-closed URL opener: blocks non-http(s), 3xx redirects, and proxies on local/LAN hosts."""
+    import ipaddress
+
+    parsed = urlparse(req.full_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"Disallowed URL scheme or missing host: {parsed.scheme!r}")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("URL userinfo credentials are prohibited")
+
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, r, fp, code, msg, headers, newurl):  # type: ignore[override]
+            raise ValueError(f"HTTP redirect blocked (status={code})")
+
+    host = parsed.hostname.lower()
+    disable_proxy = host == "localhost"
+    if not disable_proxy:
+        try:
+            ip = ipaddress.ip_address(host)
+            disable_proxy = ip.is_loopback or ip.is_private
+        except ValueError:
+            disable_proxy = False
+    handlers = [_NoRedirect()]
+    if disable_proxy:
+        handlers.insert(0, urllib.request.ProxyHandler({}))
+    return urllib.request.build_opener(*handlers).open(req, timeout=timeout)
+
+
 def resolve_ollama_endpoint(timeout: float = 1.5) -> tuple[str | None, list[str]]:
     """Probes local Ollama first, then ALADIN LAN node (192.168.100.21:11434)."""
     for base in _candidate_ollama_hosts():
         try:
             req = urllib.request.Request(f"{base}/api/tags")
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with _safe_mcp_urlopen(req, timeout=timeout) as resp:
                 data = json.loads(_read_limited_response(resp).decode("utf-8"))
                 models = [m["name"] for m in data.get("models", [])]
                 return base, models
@@ -365,7 +393,7 @@ def call_ollama_generate(prompt: str, model: str = DEFAULT_MODEL, temp: float = 
         headers={"Content-Type": "application/json"}
     )
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with _safe_mcp_urlopen(req, timeout=120) as resp:
             res = json.loads(_read_limited_response(resp).decode("utf-8"))
             txt = res.get("response", "(Sin respuesta de Ollama)")
             txt, vetoed = _cag_verify_and_scrub_output(txt)
@@ -402,7 +430,7 @@ def call_cerebras_generate(prompt: str, model: str = "qwen-3.8-27b", temp: float
     req = urllib.request.Request(CEREBRAS_URL, data=json.dumps(payload).encode("utf-8"), headers=headers)
     try:
         t0 = time.perf_counter()
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with _safe_mcp_urlopen(req, timeout=30) as resp:
             elapsed = time.perf_counter() - t0
             res = json.loads(_read_limited_response(resp).decode("utf-8"))
             msg = res["choices"][0].get("message", {})
@@ -543,7 +571,7 @@ def _invoke_gemini_rest(api_key: str, model: str, prompt: str, temp: float) -> s
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with _safe_mcp_urlopen(req, timeout=30) as resp:
         data = json.loads(_read_limited_response(resp).decode("utf-8"))
     parts = data["candidates"][0]["content"]["parts"]
     text_parts = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")] or [p.get("text", "") for p in parts if p.get("text")]
@@ -564,7 +592,7 @@ def _invoke_openai_compat_rest(base_url: str, api_key: str, model: str, prompt: 
         "max_tokens": 2048,
     }
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with _safe_mcp_urlopen(req, timeout=30) as resp:
         data = json.loads(_read_limited_response(resp).decode("utf-8"))
     msg = data["choices"][0].get("message", {})
     return (msg.get("content") or msg.get("reasoning") or "").strip() or "(Sin texto)"
@@ -580,7 +608,7 @@ def _discover_live_pool_model(prov: str, spec: dict, key: str, failed_models: se
                 url,
                 headers={"User-Agent": "POLYDIM-Einsof-MCP/2.1", "x-goog-api-key": key},
             )
-            with urllib.request.urlopen(req, timeout=8) as r:
+            with _safe_mcp_urlopen(req, timeout=8) as r:
                 items = json.loads(_read_limited_response(r).decode("utf-8")).get("models", [])
             ids = [
                 m["name"].replace("models/", "")
@@ -595,7 +623,7 @@ def _discover_live_pool_model(prov: str, spec: dict, key: str, failed_models: se
             return next((x for x in ids if "gemini-" in x or "gemma-" in x), None)
         url = f"{spec['base'].rstrip('/')}/models"
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}", "User-Agent": "POLYDIM-Einsof-MCP/2.1"})
-        with urllib.request.urlopen(req, timeout=8) as r:
+        with _safe_mcp_urlopen(req, timeout=8) as r:
             items = json.loads(_read_limited_response(r).decode("utf-8")).get("data", [])
         ids = [
             m.get("id", "")

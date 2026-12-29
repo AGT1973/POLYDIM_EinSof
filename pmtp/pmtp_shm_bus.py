@@ -554,26 +554,34 @@ class PmtpShmBus:
                     else:
                         return False
                 try:
-                    if expected_create_token > 0:
-                        c_ft = wintypes.FILETIME()
-                        e_ft = wintypes.FILETIME()
-                        k_ft = wintypes.FILETIME()
-                        u_ft = wintypes.FILETIME()
-                        if kernel32.GetProcessTimes(
+                    c_ft = wintypes.FILETIME()
+                    e_ft = wintypes.FILETIME()
+                    k_ft = wintypes.FILETIME()
+                    u_ft = wintypes.FILETIME()
+                    got_times = bool(
+                        kernel32.GetProcessTimes(
                             h, ctypes.byref(c_ft), ctypes.byref(e_ft), ctypes.byref(k_ft), ctypes.byref(u_ft)
-                        ):
-                            actual_tok = ((int(c_ft.dwHighDateTime) & 0xFFFFFFFF) << 32) | (
-                                int(c_ft.dwLowDateTime) & 0xFFFFFFFF
-                            )
-                            if actual_tok != int(expected_create_token):
-                                # PID was recycled by Windows NT to a newer process!
-                                return False
+                        )
+                    )
+                    if expected_create_token > 0 and got_times:
+                        actual_tok = ((int(c_ft.dwHighDateTime) & 0xFFFFFFFF) << 32) | (
+                            int(c_ft.dwLowDateTime) & 0xFFFFFFFF
+                        )
+                        if actual_tok != int(expected_create_token):
+                            # PID was recycled by Windows NT to a newer process!
+                            return False
                     if has_sync:
                         wait_rc = kernel32.WaitForSingleObject(h, 0)
                         if wait_rc == WAIT_OBJECT_0:
                             return False
                         if wait_rc == WAIT_TIMEOUT:
                             return True
+                    # Without SYNCHRONIZE (ERROR_ACCESS_DENIED), ExitTime > 0 defeats STILL_ACTIVE==259 spoofing.
+                    if got_times:
+                        exit_tok = ((int(e_ft.dwHighDateTime) & 0xFFFFFFFF) << 32) | (
+                            int(e_ft.dwLowDateTime) & 0xFFFFFFFF
+                        )
+                        return exit_tok == 0
                     code = ctypes.c_ulong(0)
                     if not kernel32.GetExitCodeProcess(h, ctypes.byref(code)):
                         return True

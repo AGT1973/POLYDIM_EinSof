@@ -65,7 +65,7 @@ class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 def build_no_redirect_opener() -> urllib.request.OpenerDirector:
-    return urllib.request.build_opener(NoRedirectHandler())
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirectHandler())
 
 
 def _default_port(scheme: str) -> int:

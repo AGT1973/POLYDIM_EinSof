@@ -648,7 +648,7 @@ def audit_bootstrapper_capabilities(base_dir: str) -> list[str]:
 
 
 def audit_mcp_servers_ast(base_dir):
-    print("\n[5/6] Auditoría Estática AST Global (Tier-0 Core + Tier-1 Piezas 1–8 + setup_einsof.py + tools/*.py)...")
+    print("\n[5/6] Auditoría Estática AST Global (Tier-0 Core + Tier-1 Piezas 1–11 + setup_einsof.py + tools/*.py)...")
     if not audit_tier0_air_gapped_core(base_dir):
         return False
     mcp_dir = os.path.join(base_dir, "mcp_servers")
@@ -702,7 +702,7 @@ def audit_mcp_servers_ast(base_dir):
     violations.extend(audit_bootstrapper_capabilities(base_dir))
 
     if violations:
-        print(f"    [!] Violaciones AST en Tier-1 (Piezas 1-8 + setup_einsof + tools): {violations}")
+        print(f"    [!] Violaciones AST en Tier-1 (Piezas 1-11 + setup_einsof + tools): {violations}")
         return False
     print(
         f"    [+] [PASS] Tier-1 Perímetro Completo ({len(scanned_files)} archivos activos: {mcp_count} MCP, {tools_count} tools/, setup_einsof.py): "
@@ -717,7 +717,7 @@ def certify_sandbox_exit():
     print("  CERTIFICACIÓN AST ZERO-TRUST TIER-0 (AIR-GAPPED) + TIER-1 (CAPABILITY-BOUNDED) — EXIT CODE 0")
     print("  - Tier-0 Air-Gapped Core: mthc.py, mathesis_duck_vm.py, pmtp_stiefel/procrustes/admissibility")
     print("    (0 red/sockets/HTTP, 0 subprocess, 0 eval/exec/código dinámico).")
-    print("  - Tier-1 Capability-Bounded: Piezas 1-8 completas + mcp_servers/*.py + setup_einsof.py + tools/*.py")
+    print("  - Tier-1 Capability-Bounded: Piezas 1-11 completas + mcp_servers/*.py + setup_einsof.py + tools/*.py")
     print("    (0 eval/exec/shell=True/importlib sin SHA-256; setup_einsof.py confinado a --offline,")
     print("    loopback-por-defecto sin proxies/30x redirects y binarios verificados fuera de CWD).")
     print("=" * 75)

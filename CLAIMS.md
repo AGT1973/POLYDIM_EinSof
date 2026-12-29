@@ -32,3 +32,11 @@
 | `M-07` | CI GitHub multiplataforma (`494cdfe`) | `6/6 success` (`3m9s` / `3m27s`) | Linux / Windows / macOS (`Py 3.11/3.12`) + Docker ASan/UBSan | GitHub Actions (`origin` `47664944522`, `canonical` `47664953720`) | `.github/workflows/ci.yml` |
 | `M-08` | Benchmark IPC Neutral Local (`PmtpShmBus` vs `multiprocessing.shared_memory` vs `pickle` vs `json_tcp_loopback`) + Ablación Stiefel (`L2` vs `QR` vs `QDWH`) | `D=4096`: JSON `9438.05 us` vs Pickle `66.85 us` vs Raw SHM `14.50 us` vs PMTP+MAC `169.30 us` (`55.7×` vs JSON TCP, `0.3871 GB/s` reales); QDWH `St(16,4096)`: $\|\cdot\|_\infty=6.66\times 10^{-16}$ | `D ∈ {1024, 4096, 16384}`, FP64, `200` iteraciones (`warmup=20`), throughput $2\cdot\text{bytes}/t_{p50}$ | Win64 (`Python 3.15.0`, NumPy `2.5.4`) | `benchmarks/benchmark_ipc_neutral.py` (`benchmark_ipc_neutral_results.json`) |
 | `M-09` | Auditoría AST (`mthc.py`) & Seguridad Multi-Proceso SHM (`H-01`..`H-05`) | `audit_zero_trust_ast.py` Exit 0; `test_shm_security.py` + proceso `spawn` cross-process `PASS` | `mthc.py` SHA-256 + Lock cross-process `flock`/`msvcrt` + `attach_slab` + DLPack RO | Win64 (`Python 3.15.0`) | `python audit_zero_trust_ast.py && pytest tests/test_shm_security.py -v` |
+
+---
+
+## Verified 11-Piece Consistency & Boundary Guarantees (`911455d`)
+- **Raw Frobenius Defect:** Stiefel checks report raw `math.fsum` Frobenius residual $\|X^\top X - I_k\|_F$ (never silently divided by $k$).
+- **Dual-Branch Björck–Golub CGS2 Grassmann:** avoids $\sqrt{1-\sigma^2}$ cancellation loss near $\sigma_i \to 1$.
+- **Non-Tautological Gate 3:** bans evaluating `cond(W*)` on $W^\star \in O(k)$; uses centered train cross-covariance SVD + held-out OOF permutation-null floors + chiral degeneracy blocking + nullity leakage reporting when $d_{\text{in}} > d_{\text{out}}$.
+- **IPC & SOTA Framing:** `read_snapshot_private_verified` is labeled a *TOCTOU-safe private copy* (zero-serialization), distinct from `read_dlpack` zero-copy lease views. PMTP claims **authenticated transport + geometric admissibility (Gates 1–2)** only; semantic superiority vs. **LatentMAS (ICML 2026)** / **Interlat (ACL 2026)** requires reproducible Gate 3 ablation.

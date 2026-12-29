@@ -70,3 +70,12 @@ Ejecución real contra `polydim_vec_db`:
 - `polydim_v2027_graph_edges`: **`+2,912`** aristas causales/lógicas KAG agregadas (`GOVERNED_BY`: `1137`, `IMPLEMENTS`: `971`, `VERIFIES`: `414`, `DERIVES_FROM`: `340`, además de las topológicas preexistentes).
 - `polydim_v2027_graph_communities`: **`6 / 6`** comunidades con centroide geodésico de Karcher en $S^{1535}$.
 - Suite [test_bm25_kag_abbel_mathesis.py](file:///e:/POLYDIM_EINSOF/tests/test_bm25_kag_abbel_mathesis.py): **`5 passed in 39.38s`**, incluyendo activación dual Linux `pg_search` / Windows híbrido, round-trip `PmtpSeqlockBuffer` ABBEL $\leftrightarrow$ Mathesis y falsación negativa Popperiana Control X (`abstained=True` ante ruido gaussiano ortogonal y `ValueError` ante `NaN`/cero).
+
+---
+
+## Invariantes Endurecidos Verificados (Piezas 9 y 10 — Post-Auditoría `911455d`)
+
+- **Atomicidad y Seguridad SQL:** todas las escrituras compuestas operan con `SAVEPOINT` + `ROLLBACK TO SAVEPOINT`; búsquedas `LIKE` usan `ESCAPE` explícito y se prohíben vectores sintéticos basados en `hashlib`/`sha256` en lugar de *embedders* reales.
+- **Estabilidad Numérica y Recuperación Híbrida (`tools/hybrid_bm25_rrf.py`):** normalización escalada `(x / max_abs) / scaled_norm` (acumulador Neumaier), verificación `cos is None` + `math.isfinite`, desempate determinista por `doc_id` en `fuse_rrf` y manejo seguro del *cut-locus* geodésico.
+- **Higiene GraphRAG y Perímetro HTTP (`tools/kag_graphrag_latent_enricher.py`, `tools/migrate_markdown_to_graphrag.py`, `tools/brain_hygiene_7d.py`):** descarte de líneas `> 4096` chars y tokens `> 128` chars (o `> 48` sin `_`) antes de insertar en `VARCHAR(512)`; serialización `:.17g` consciente de cota FP32 en PG16; `ProxyHandler({})`, bloqueo de redirecciones 3xx, tope de lectura `64 KB` y borrado seguro *copy-verify-SHA256-delete* con *journal*.
+- **Cobertura AST Tier-1:** `audit_zero_trust_ast.py` audita los 24 módulos en `tools/*.py` (`0` `eval`/`exec`/`shell=True`/evasión `ctypes` o `sys.modules`).

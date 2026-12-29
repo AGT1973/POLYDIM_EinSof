@@ -193,3 +193,12 @@ Si un alumno nuevo desea que su IA configure todo sin tocar nada técnico, únic
 Configurá en mi máquina la base de datos PostgreSQL 16 con la extensión pgvector y el esquema GraphRAG ejecutando autónomamente 'python tools/setup_pgvector_graphrag.py'.
 Si mi equipo no tiene PostgreSQL o no tengo permisos de administrador, activá el fallback local para que tengamos persistencia sin amnesia a costo $0 USD. Avisame cuando el smoke test esté verificado con Exit Code 0."
 ```
+
+---
+
+## Invariantes Endurecidos Verificados (Piezas 9 y 10 — Post-Auditoría `911455d`)
+
+- **Atomicidad y Seguridad SQL:** todas las escrituras compuestas operan con `SAVEPOINT` + `ROLLBACK TO SAVEPOINT`; búsquedas `LIKE` usan `ESCAPE` explícito y se prohíben vectores sintéticos basados en `hashlib`/`sha256` en lugar de *embedders* reales.
+- **Estabilidad Numérica y Recuperación Híbrida (`tools/hybrid_bm25_rrf.py`):** normalización escalada `(x / max_abs) / scaled_norm` (acumulador Neumaier), verificación `cos is None` + `math.isfinite`, desempate determinista por `doc_id` en `fuse_rrf` y manejo seguro del *cut-locus* geodésico.
+- **Higiene GraphRAG y Perímetro HTTP (`tools/kag_graphrag_latent_enricher.py`, `tools/migrate_markdown_to_graphrag.py`, `tools/brain_hygiene_7d.py`):** descarte de líneas `> 4096` chars y tokens `> 128` chars (o `> 48` sin `_`) antes de insertar en `VARCHAR(512)`; serialización `:.17g` consciente de cota FP32 en PG16; `ProxyHandler({})`, bloqueo de redirecciones 3xx, tope de lectura `64 KB` y borrado seguro *copy-verify-SHA256-delete* con *journal*.
+- **Cobertura AST Tier-1:** `audit_zero_trust_ast.py` audita los 24 módulos en `tools/*.py` (`0` `eval`/`exec`/`shell=True`/evasión `ctypes` o `sys.modules`).

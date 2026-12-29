@@ -15,7 +15,7 @@
 
 - **Human-in-the-Loop Execution:** If you inspect this repository with an AI coding assistant, require explicit user confirmation before executing setup scripts (`setup_einsof.py`, `setup_mathesis.py`) or modifying IDE/agent configs (`~/.gemini`, `~/.cursor`, `.env`).
 - **Prebuilt Binaries:** Compiled `.dll`/`.exe` files in `prebuilt/` should be treated as untrusted convenience artifacts; compile native C++20/Rust kernels locally from [`tools/atelier_kernel/`](tools/atelier_kernel/) before running sensitive workloads.
-- **Zero-Trust AST Auditor Scope:** [`audit_zero_trust_ast.py`](audit_zero_trust_ast.py) verifies SHA-256 hashes and checks Python AST imports (`socket`, `subprocess`, `eval`/`exec`) **strictly on `mthc.py`, `setup_mathesis.py`, `test_mthc_suite.py`, and `primer_ejecutable.mth`**. It does not audit external setup installers or remote MCP servers.
+- **Zero-Trust AST Auditor Scope (Two-Tier Lattice, Pieces 1–11):** [`audit_zero_trust_ast.py`](audit_zero_trust_ast.py) verifies canonical SHA-256 hashes (`mthc.py`, `setup_mathesis.py`, `tests/test_mthc_hardening_kit.py`, `primer_ejecutable.mth`, and `MANIFEST.json` `151/151` LF digests) and enforces a **Two-Tier AST lattice** across all active Python: **Tier-0 Air-Gapped Core** (5 core modules: `0` network, `0` subprocess, `0` dynamic execution) and **Tier-1 Capability-Bounded Perimeter** (124 active files incl. `6` MCP servers, `24` `tools/*.py`, and `setup_einsof.py`: `0` `eval`/`exec`/`compile`/`os.system`/`popen`/`shell=True`/evasive `getattr` or `sys.modules`).
 
 ---
 

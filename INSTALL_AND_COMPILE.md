@@ -26,10 +26,10 @@ No mantenemos hashes duplicados manualmente en prosa: la fuente normativa única
 python audit_zero_trust_ast.py
 ```
 
-**Alcance exacto de `audit_zero_trust_ast.py` (Exit Code 0):**
-1. Verifica los digests SHA-256 canónicos (LF) y variantes Windows CRLF de `mthc.py`, `setup_mathesis.py`, `tests/test_mthc_hardening_kit.py` y `primer_ejecutable.mth`.
-2. Analiza el AST de `mthc.py` confirmando `0` importaciones de red (`socket`, `urllib`, `requests`, `http`, etc.) y `0` llamadas a `eval`/`exec`/`__import__`.
-3. **Límite explícito:** `audit_zero_trust_ast.py` **no** audita `setup_einsof.py` ni los servidores MCP.
+**Alcance exacto de `audit_zero_trust_ast.py` (Exit Code 0 — Retículo AST de 2 Niveles sobre Piezas 1–11):**
+1. Verifica los digests SHA-256 canónicos (LF) y variantes Windows CRLF de `mthc.py`, `setup_mathesis.py`, `tests/test_mthc_hardening_kit.py` y `primer_ejecutable.mth`, más el `100%` de `MANIFEST.json` (`151/151` hashes LF).
+2. **Tier-0 Air-Gapped Core (5 módulos núcleo):** `mthc.py`, `einsof_mvm_lab/mathesis_duck_vm.py`, `pmtp/pmtp_stiefel.py`, `pmtp/pmtp_procrustes.py`, `pmtp/pmtp_admissibility.py` — `0` importaciones de red/sockets/HTTP, `0` `subprocess`, `0` ejecución dinámica (`eval`/`exec`/`__import__`).
+3. **Tier-1 Capability-Bounded Perimeter (124 archivos activos):** Piezas 1–11 completas incluyendo `setup_einsof.py`, `setup_mathesis.py`, los `6` servidores `mcp_servers/*.py` y `24` utilidades `tools/*.py` — `0` `eval`/`exec`/`compile`/`os.system`/`popen`/`shell=True`/evasión por `getattr` o `sys.modules`. `setup_einsof.py` opera *fail-closed* con `--offline`, `ProxyHandler({})` sin redirecciones 3xx, resolución `PATHEXT` excluyendo `.` (CWD) en Windows, salida segura en `cp1252` y validaciones `RuntimeError` resistentes a `python -O`.
 
 Para ejecutar la suite real de pruebas de `mthc` y de onboarding (en reemplazo de cualquier script legacy):
 

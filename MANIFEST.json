@@ -1,6 +1,6 @@
 {
   "version": "V2026_12_25_UNIFIED_11_PIECES",
-  "timestamp": "2026-12-28T20:18:57Z",
+  "timestamp": "2026-12-29T10:49:35Z",
   "author": "Ariel H. Garcia Traba (ORCID: 0009-0001-2787-6067)",
   "note": "Piece 9 (9_pgvector_pg16) full P0/P1/P2 integration (V-01..V-12): SAVEPOINT, semantic Ollama embedder, fail-closed health, DDL parity, overflow-safe Neumaier/RRF/NFC/LIKE-ESCAPE, atomic brain_hygiene_7d, 11/11 AST bypasses closed, scripts/ covered.",
   "pieces": {
@@ -79,32 +79,32 @@
   },
   "files": {
     "ENTRY_CONTRACT.yaml": {
-      "sha256_lf": "05374315b0be057f04e2837c0a5279f0b69964b2eb0aea865dfe626a2a59c4d7",
+      "sha256_lf": "7f09573f120b760614c05e28bfde436c8b708acd4d4888263925939aed87ec01",
       "bytes": 3051
     },
     "README.md": {
-      "sha256_lf": "752f00e4281cc60356015ac110287abcb426f16e489e6511f70706282e54883a",
-      "bytes": 8607
+      "sha256_lf": "4db0bb4680beb24ff61e5025967ee20025de2d3ef1fb437e3ca5560b30a1d341",
+      "bytes": 9505
     },
     "audit_zero_trust_ast.py": {
-      "sha256_lf": "14285c8ece4fc6466def9daf1f673dd930fab3b5801e685f8892e27c9377ba4e",
-      "bytes": 35674
+      "sha256_lf": "40cb81a4fa06d068b87ac27079cbe1fb07be3bb8a0022a3ba64740a00e95639f",
+      "bytes": 35677
     },
     "docs/KAG_GRAPHRAG_ABBEL_MATHESIS_BM25_RRF.md": {
-      "sha256_lf": "1963164323993dbcd3f2ea22e3b41924a127a22faa7edcc3e42607d7bf893d9e",
-      "bytes": 7679
+      "sha256_lf": "9e218218ec98605fb85d3cd3df23f108e27c0071350c2797c650259c31bde90c",
+      "bytes": 9029
     },
     "docs/POLYDIM_EINSOFOS_ENTERPRISE_WHITEBOOK_V1550.md": {
-      "sha256_lf": "c0fbddd2a75e8678c3292f6eb24ce272880016c2cc2f3cd3cce8e66405577719",
-      "bytes": 95316
+      "sha256_lf": "25c739e139abddd590eef67d87a22e1c84c71bc32295a0af1ece22446a8b4c8d",
+      "bytes": 101017
     },
     "docs/Paper_V1550_POLYDIM.md": {
-      "sha256_lf": "1f9b04c4b349fd1e22dece1ea2712f475c81e3f1338a8d70dde550fb806f94dd",
-      "bytes": 94900
+      "sha256_lf": "b019e7a0e7a1913947f41f3c696d08139ed7f58d291aeda88afde3b6f1963a66",
+      "bytes": 100371
     },
     "docs/TESIS_DOCTORAL_TOMO_COMPLETO.md": {
-      "sha256_lf": "3859d143d2cb769758fe3e31413915cfee727afaf7ddb16d045cf34d0fe5d8a4",
-      "bytes": 274039
+      "sha256_lf": "fff1eb8e05a10798946d536077ba617f17fa29c2867be756565cae69c36e6f96",
+      "bytes": 279058
     },
     "docs/feed.xml": {
       "sha256_lf": "3f699c3db84715cad452cde913273a6f60fad71e649bade621fdf824ab4fe7a2",
@@ -143,8 +143,8 @@
       "bytes": 3126
     },
     "einsof_mvm_lab/ollama_client.py": {
-      "sha256_lf": "8322cfd0ea84ebf3948f039a51c9d8f998596625896f4a27237828bc4bd76aa5",
-      "bytes": 8422
+      "sha256_lf": "2b574f5a9933f49c65a9120b3466b7adcd8bbe41dfed1b5681e5228974298775",
+      "bytes": 9438
     },
     "einsof_mvm_lab/progressive_tasks.py": {
       "sha256_lf": "c8cf56c90ae61ca03195fbc905c62b67aa28a3740b03760845b8706a5d266f07",
@@ -187,8 +187,8 @@
       "bytes": 27725
     },
     "mcp_servers/polydim_einsof_mcp.py": {
-      "sha256_lf": "f6ec470a04578ff8a9fce817cdd3c1c56c901b0872c53c0f8dd56ab667d4a50f",
-      "bytes": 52833
+      "sha256_lf": "52973736537129d2f35c1131de83a3a6d869c3783b7759fdc6bafbbe067ee165",
+      "bytes": 54016
     },
     "mcp_servers/polydim_mcp_unified.py": {
       "sha256_lf": "c0aed378e7721e20c5981c57b5e00b45cdb2ab4754f0994f01ec1e85e4037fed",
@@ -311,8 +311,8 @@
       "bytes": 23584
     },
     "pmtp/pmtp_shm_bus.py": {
-      "sha256_lf": "7b0a2f4a7c3f7cf5d325b5e1e1539cde3989fd8e2c3b5ebbc261f41b77c2eeb6",
-      "bytes": 110869
+      "sha256_lf": "6631231fca3779d4fe335069897ecb7dbea914359102b583db65216dc92d1793",
+      "bytes": 113629
     },
     "pmtp/pmtp_sota_20261222.py": {
       "sha256_lf": "77789f8baddef1d782f3976e3b57783fc56adb9ded5aee90bb4d83e40341d3f2",
@@ -527,8 +527,8 @@
       "bytes": 884
     },
     "talos_tap/_security.py": {
-      "sha256_lf": "e55738ed779e5b29236517d792402ec30d902837950032f51dc2f641928130f0",
-      "bytes": 12780
+      "sha256_lf": "671e4f1e5ff3e9b79b9823371e260f0e4852c31cc9d8b0c6bf4cb67b31189ec3",
+      "bytes": 12813
     },
     "talos_tap/adapters.py": {
       "sha256_lf": "9bcdeadae606111139b12ed98df7c446336612a196a2c5179a4fa8c15b7a3b04",
@@ -551,8 +551,8 @@
       "bytes": 24948
     },
     "talos_tap/sovereign_1p5b_engine.py": {
-      "sha256_lf": "8a00ff95c8d30f4d86181a9a93e2c9dcd62a63e1ba1d76d6141e93f97d31958d",
-      "bytes": 34841
+      "sha256_lf": "b246eb7e5c9029934ef42db9f5fe80cc3fe19c54de3c319e56a095935299dcec",
+      "bytes": 35465
     },
     "talos_tap/talos_ir.py": {
       "sha256_lf": "85152536184de4413ed7461293cea212891f18ca267e6e2e0ed7933ecbb4f078",

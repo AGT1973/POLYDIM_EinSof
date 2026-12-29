@@ -1330,9 +1330,9 @@ Frente a las precisiones analíticas sobre la divergencia o pérdida de resoluci
   $$\kappa_2(X) = \frac{\sigma_{\max}(X)}{\sigma_{\min}(X)} \le \sqrt{\frac{1+\epsilon}{1-\epsilon}} \le 1.0 + \epsilon + \epsilon^2 \quad (\forall\ 0 \le \epsilon \le 0.5)$$
 * **Desacople entre Cota Teórica y Medición Experimental:**  
   Para el defecto de isometría medido en silicio ($\epsilon = 3.68 \times 10^{-15}$ en $D=4096, K=64$), la cota analítica teórica garantiza $\kappa_2(X) \le 1.0 + 3.68 \times 10^{-15}$.  
-  El valor puntual experimental obtenido en la corrida en CPU host es $\kappa_2(X) = 1.000000000000000888$, correspondiente a un corrimiento exacto de $\Delta = 8.88 \times 10^{-16}$ ($4\,	ext{ulps}$ en double precision). Este resultado satisface holgadamente la cota teórica ($1 + 8.88 \times 10^{-16} < 1 + 3.68 \times 10^{-15}$).
+  El valor puntual experimental obtenido en la corrida en CPU host es $\kappa_2(X) = 1.000000000000000888$, correspondiente a un corrimiento exacto de $\Delta = 8.88 \times 10^{-16}$ ($4\,\text{ulps}$ en double precision). Este resultado satisface holgadamente la cota teórica ($1 + 8.88 \times 10^{-16} < 1 + 3.68 \times 10^{-15}$).
 * **Piso de Cuantización FP64:**  
-  Se reconoce formalmente que en aritmética binary64 (IEEE 754 con $\epsilon_{	ext{mach}} pprox 2.22 \times 10^{-16}$), la acumulación de errores de redondeo sobre una matriz de Gram $K \times K$ impone un piso instrumental del orden de $\epsilon_{	ext{floor}} pprox \sqrt{K} \cdot \epsilon_{	ext{mach}} pprox 1.77 \times 10^{-15}$ para $K=64$ y $\sqrt{D} \cdot u pprox 7 \times 10^{-15}$ para $D=4096$. Por tanto, el defecto observado de $3.68 \times 10^{-15}$ coincide exactamente con el límite físico de resolución numérica de la FPU x86_64.
+  Se reconoce formalmente que en aritmética binary64 (IEEE 754 con $\epsilon_{\text{mach}} \approx 2.22 \times 10^{-16}$), la acumulación de errores de redondeo sobre una matriz de Gram $K \times K$ impone un piso instrumental del orden de $\epsilon_{\text{floor}} \approx \sqrt{K} \cdot \epsilon_{\text{mach}} \approx 1.77 \times 10^{-15}$ para $K=64$ y $\sqrt{D} \cdot u \approx 7 \times 10^{-15}$ para $D=4096$. Por tanto, el defecto observado de $3.68 \times 10^{-15}$ coincide exactamente con el límite físico de resolución numérica de la FPU x86_64.
 * **Garantía A Priori de Convergencia Global (Pre-escalado de Schönhage-Björck):**  
   Para neutralizar la objeción sobre el riesgo de divergencia cuando la matriz inicial de un LLM es no-normalizada ($\sigma_{\max} \ge \sqrt{3}$), el pipeline ejecuta la etapa cero de pre-escalado espectral:
   $$X_0 = \frac{X}{\|X\|_F} \implies \sigma_{\max}(X_0) \le \|X_0\|_2 \le \|X_0\|_F = 1.0 < \sqrt{3}$$
@@ -1341,51 +1341,49 @@ Frente a las precisiones analíticas sobre la divergencia o pérdida de resoluci
 #### 2. Resolución del Problema 2: Robustez del Acumulador Neumaier y Preservación de Mantisa ($|S_k| \ll 2^{53}$)
 Para disipar dudas sobre la pérdida de precisión en vectores con cancelación catastrófica de signos y el riesgo de overflow de mantisa:
 * **Cota de Sumas Parciales en el Stream:**  
-  En la suite de evaluación adversarial con $200.001$ términos flotantes ($100.000$ términos de $+10^{14}$, $100.000$ términos de $-10^{14}$ y un residuo exacto de $\pi pprox 3.1415926535897932$):
+  En la suite de evaluación adversarial con $200.001$ términos flotantes ($100.000$ términos de $+10^{14}$, $100.000$ términos de $-10^{14}$ y un residuo exacto de $\pi \approx 3.1415926535897932$):
   - Las sumas parciales acumuladas satisfacen en todo momento $|S_k| \le 10^{14}$.
-  - Dado que $10^{14} \ll 2^{53} pprox 9.007 \times 10^{15}$ (el límite de resolución entera exacta de la mantisa de 53 bits de FP64), la relación $|S_k| / 2^{53} pprox 0.0111 < 1.0$ garantiza formalmente la imposibilidad de desbordamiento de mantisa.
+  - Dado que $10^{14} \ll 2^{53} \approx 9.007 \times 10^{15}$ (el límite de resolución entera exacta de la mantisa de 53 bits de FP64), la relación $|S_k| / 2^{53} \approx 0.0111 < 1.0$ garantiza formalmente la imposibilidad de desbordamiento de mantisa.
 * **Resultado Numérico Certificado en Silicio:**  
   - **Suma Ingenua IEEE-754 (Naive):** Error = $0.8584073464102069$ (pérdida severa del residuo bajo permutaciones aleatorias).
   - **Acumulador Compensado Neumaier:** **Error = $0.0000000000000000$** (recuperación idéntica bit a bit de $\pi$ con residuo exactamente nulo, certificado en `test_neumaier_stress_hardening.py`, Exit Code 0).
-* **Garantía Teórica:** La bifurcación de Neumaier ($|s| \ge |x| \implies c += (s-t)+x$; sino $c += (x-t)+s$) recupera algebraicamente el término de redondeo de Dekker, acotando el error hacia adelante a $|e| \le 2\epsilon_{	ext{mach}}\sum |x_i|$. Como respaldo incondicional para productos internos masivos, el Teorema 7 de Lean 4 formaliza el superacumulador Kulisch de 4.288 bits libre de redondeo intermedio.
+* **Garantía Teórica:** La bifurcación de Neumaier ($|s| \ge |x| \implies c += (s-t)+x$; sino $c += (x-t)+s$) recupera algebraicamente el término de redondeo de Dekker, acotando el error hacia adelante a $|e| \le 2\epsilon_{\text{mach}}\sum |x_i|$. Como respaldo incondicional para productos internos masivos, el Teorema 7 de Lean 4 formaliza el superacumulador Kulisch de 4.288 bits libre de redondeo intermedio.
 
 #### 3. Resolución del Problema 3: Inmunidad ABA Reformulada y Doble Blindaje ante Bit-Flips Cósmicos
 Se formaliza la seguridad de la memoria compartida frente a concurrencia y fallos físicos de hardware:
-* **Cota Transaccional Invariante (Teorema 3 Lean 4):** El contador generacional `uint64_t seq` es estrictamente monótono. Un desbordamiento exige exactamente $N_{	ext{wrap}} = 2^{64}-1 = 18.446.744.073.709.551.615$ transacciones de commit. A $10^7$ commits/segundo continuos, el ciclo de wrap-around requiere más de $58.494$ años.
+* **Cota Transaccional Invariante (Teorema 3 Lean 4):** El contador generacional `uint64_t seq` es estrictamente monótono. Un desbordamiento exige exactamente $N_{\text{wrap}} = 2^{64}-1 = 18.446.744.073.709.551.615$ transacciones de commit. A $10^7$ commits/segundo continuos, el ciclo de wrap-around requiere más de $58.494$ años.
 * **Aislamiento Físico RAII (DRF ISO C++20):** Cada lector adquiere un token RAII (`PmtpLeaseToken`) que incrementa atómicamente `reader_count[slot]`. El escritor valida mediante `compare_exchange_strong` que el conteo de lectores sea idénticamente cero antes de reciclar el buffer inactivo, erradicando estructuralmente el problema ABA y lecturas desgarradas (*torn reads*).
 * **Blindaje Criptográfico ante Bit-Flips de Hardware (BLAKE2s-64):**  
   Para mitigar perturbaciones físicas por radiación cósmica en memoria RAM no-ECC, la cabecera de 64 bytes almacena un digest criptográfico BLAKE2s de 64 bits:
-  $$	ext{BLAKE2s}(	ext{seq} \parallel 	ext{slab\_id} \parallel 	ext{length} \parallel 	ext{payload}) == 	ext{stored\_digest}$$
+  $$\text{BLAKE2s}(\text{seq} \parallel \text{slab\_id} \parallel \text{length} \parallel \text{payload}) == \text{stored\_digest}$$
   Cualquier alteración de un solo bit en `seq` o en el tensor almacenado provoca el colapso instantáneo del digest, forzando al lector a descartar el slab y reintentar la lectura sin riesgo de procesar tensores corruptos (`test_seqlock_blake2s_hardening.py`, Exit Code 0).
 
 #### 4. Explicación y Resolución del Problema 4: Ortogonalidad Física de Dominios y Deconstrucción de Ruido en Heron r2
 * **Ortogonalidad Termodinámica Absoluta entre Dominios Físicos:**  
   Se desambigua formalmente que el cómputo en la variedad de Stiefel y el ruido cuántico operan en dominios físicos, espaciales y térmicos totalmente desacoplados:
-  1. **Dominio Cuántico Criogénico ($T pprox 15\,	ext{mK}$):** Los 156 qubits de IBM Heron r2 residen en la etapa de mezcla de un refrigerador de dilución. El ruido físico analizado corresponde a la relajación longitudinal de microondas en líneas de niobio ($T_1 pprox 150\,\mu	ext{s}$) y al sesgo dispersivo en cavidades resonadoras superconductoras ($\sim 1.2\,\mu	ext{s}$).
-  2. **Dominio de Silicio Clásico ($T pprox 300\,	ext{K}$):** La latencia de $0.08\,	ext{ms}$ es un tiempo de transporte macroscópico en el bus PCIe y memoria DRAM de la placa madre host a temperatura ambiente.
+  1. **Dominio Cuántico Criogénico ($T \approx 15\,\text{mK}$):** Los 156 qubits de IBM Heron r2 residen en la etapa de mezcla de un refrigerador de dilución. El ruido físico analizado corresponde a la relajación longitudinal de microondas en líneas de niobio ($T_1 \approx 150\,\mu\text{s}$) y al sesgo dispersivo en cavidades resonadoras superconductoras ($\sim 1.2\,\mu\text{s}$).
+  2. **Dominio de Silicio Clásico ($T \approx 300\,\text{K}$):** La latencia de $0.08\,\text{ms}$ es un tiempo de transporte macroscópico en el bus PCIe y memoria DRAM de la placa madre host a temperatura ambiente.
   3. **Independencia Causal:** La optimización en Stiefel en CPU host finaliza y se consolida antes de sintetizar y remitir el circuito cuántico vía Qiskit a la nube de IBM. No existe acoplamiento cruzado de ruido térmico ni interferencia entre la memoria DRAM y los transmon qubits.
 * **Naturaleza del 78.16% de Deconstrucción de Ruido:** Se explicita que el 78.16% **no es corrección activa de errores por software (QEC)**, sino un **modelo físico analítico de balance de ruido** validado en 31 trabajos reales en IBM Quantum Heron r2:
-  - En el Dodecaedro de 20 qubits (`ibm_kingston`), frente a un corrimiento experimental de energía de $\Delta E_{	ext{hw}} = +5.1097$, el modelo analítico predice $+3.9938$ (el 78.16% del total):
-    * **62.23% (+3.1800):** Sesgo asimétrico de lectura dispersiva del resonador ($P(1|0) pprox 3.80\%$ vs. $P(0|1) pprox 0.80\%$).
-    * **15.93% (+0.8138):** Decaimiento térmico longitudinal $T_1 pprox 150\,\mu	ext{s}$ durante la ejecución del ansatz.
+  - En el Dodecaedro de 20 qubits (`ibm_kingston`), frente a un corrimiento experimental de energía de $\Delta E_{\text{hw}} = +5.1097$, el modelo analítico predice $+3.9938$ (el 78.16% del total):
+    * **62.23% (+3.1800):** Sesgo asimétrico de lectura dispersiva del resonador ($P(1|0) \approx 3.80\%$ vs. $P(0|1) \approx 0.80\%$).
+    * **15.93% (+0.8138):** Decaimiento térmico longitudinal $T_1 \approx 150\,\mu\text{s}$ durante la ejecución del ansatz.
     * **21.84% residual:** Acotado en diafonía dipolar de dos qubits (crosstalk ZZ y errores CZ).
-  - Mitigación implementada: El protocolo TREX (*Twirled Readout Extinction*) aplica aleatorización Pauli-X antes de la medición, simetrizando las tasas de error a $\epsilon_{	ext{eff}} pprox 2.30\%$ e invirtiendo la matriz diagonal de calibración (`dispersive_readout_vs_t1_model.py`, Exit Code 0).
+  - Mitigación implementada: El protocolo TREX (*Twirled Readout Extinction*) aplica aleatorización Pauli-X antes de la medición, simetrizando las tasas de error a $\epsilon_{\text{eff}} \approx 2.30\%$ e invirtiendo la matriz diagonal de calibración (`dispersive_readout_vs_t1_model.py`, Exit Code 0).
 * **Validación SOTA Internacional por la Industria (Client-Side Directed Execution):**  
   La literatura y los entornos oficiales utility-scale de IBM Quantum (Qiskit Runtime 2026, Heron r2 de 156 qubits) han convergido unánimemente hacia la arquitectura **Client-Side Directed Execution**, validando de forma categórica el desacople causal formulado por POLYDIM:
-  1. **Generación Física Desnuda en Criogenia (\,	ext{mK}$):** La QPU ejecuta exclusivamente circuitos twirleados con muestreo estocástico puro, sin depender de cajas negras opacas del servidor cloud.
-  2. **Inversión Dual Desacoplada en Silicio Clásico Local (\,	ext{K}$):**  
-     - **Inversión SPAM (TREX):** Escala el vector de correlación por $\gamma_{	ext{TREX}} = 
-rac{1}{1 - 2\epsilon_{	ext{eff}}} pprox 1.0482$.
-     - **Inversión de Compuertas (Generador Ralo de Pauli-Lindblad):** Modela el ruido estocástico de capas 2Q mediante $\mathcal{L}(
-ho) = \sum_k \lambda_k (P_k 
+  1. **Generación Física Desnuda en Criogenia ($15\,\text{mK}$):** La QPU ejecuta exclusivamente circuitos twirleados con muestreo estocástico puro, sin depender de cajas negras opacas del servidor cloud.
+  2. **Inversión Dual Desacoplada en Silicio Clásico Local ($300\,\text{K}$):**  
+     - **Inversión SPAM (TREX):** Escala el vector de correlación por $\gamma_{\text{TREX}} = \frac{1}{1 - 2\epsilon_{\text{eff}}} \approx 1.0482$.
+     - **Inversión de Compuertas (Generador Ralo de Pauli-Lindblad):** Modela el ruido estocástico de capas 2Q mediante $\mathcal{L}(\rho) = \sum_k \lambda_k (P_k 
 ho P_k^\dagger - 
-ho)$, aplicando la amplificación inversa clásica $\gamma_{	ext{Lindblad}} = \exp(\sum_k \lambda_k t) pprox 1.0606$ (para 14 capas 2Q con $\lambda_{2Q} pprox 0.0042$).
-     - **Factor Dual Combinado:** $\gamma_{	ext{dual}} = \gamma_{	ext{TREX}} \cdot \gamma_{	ext{Lindblad}} pprox 1.1117$.
-  3. **Preservación Invariante en la Variedad de Stiefel:** Al proyectar el vector mitigado sobre la variedad $\mathrm{St}(k, D)$ mediante retracción polar de Newton-Schulz / Taylor orden 4 con pre-escalado de Schönhage-Björck, el defecto de isometría se mantiene en $\|W^T W - I_k\|_F = 3.499 	imes 10^{-16} \le 10^{-15}$, demostrando en silicio que la inversión clásica desacoplada no induce inestabilidad ni dilatación geométrica (dispersive_readout_vs_t1_model.py, Exit Code 0).
+ho)$, aplicando la amplificación inversa clásica $\gamma_{\text{Lindblad}} = \exp(\sum_k \lambda_k t) \approx 1.0606$ (para 14 capas 2Q con $\lambda_{2Q} \approx 0.0042$).
+     - **Factor Dual Combinado:** $\gamma_{\text{dual}} = \gamma_{\text{TREX}} \cdot \gamma_{\text{Lindblad}} \approx 1.1117$.
+  3. **Preservación Invariante en la Variedad de Stiefel:** Al proyectar el vector mitigado sobre la variedad $\mathrm{St}(k, D)$ mediante retracción polar de Newton-Schulz / Taylor orden 4 con pre-escalado de Schönhage-Björck, el defecto de isometría se mantiene en $\|W^T W - I_k\|_F = 3.499 \times 10^{-16} \le 10^{-15}$, demostrando en silicio que la inversión clásica desacoplada no induce inestabilidad ni dilatación geométrica (dispersive_readout_vs_t1_model.py, Exit Code 0).
 
 #### 5. Explicación y Resolución del Problema 5: Zero-API Incurrence y Transparencia Energética
 * **Sustitución Terminológica:** El eslogan "TCO $0 tokens" se reemplaza formalmente por **Zero-API Incurrence (Cero Gasto Marginal en Facturación de APIs Externas)**.
-* **Auditoría Energética Real:** Se transparenta el costo operativo físico del clúster soberano on-premise: 100W continuos combinados (Host 65W + ALADIN 35W), equivalentes a $0.1\,	ext{kWh} pprox \$0.015\,	ext{USD}$ por hora. Frente al costo recurrente de flotas multi-agente en APIs cloud comerciales (\$20 a \$50 por millón de tokens), el retorno de inversión amortiza el hardware en menos de 90 días.
+* **Auditoría Energética Real:** Se transparenta el costo operativo físico del clúster soberano on-premise: 100W continuos combinados (Host 65W + ALADIN 35W), equivalentes a $0.1\,\text{kWh} \approx \$0.015\,\text{USD}$ por hora. Frente al costo recurrente de flotas multi-agente en APIs cloud comerciales (\$20 a \$50 por millón de tokens), el retorno de inversión amortiza el hardware en menos de 90 días.
 * **Aislamiento Verificado:** El protocolo Air-Gapped queda certificado por `audit_zero_trust_ast.py` (**Exit Code 0**), con cero módulos de red y cero llamadas dinámicas (`eval`/`exec`).
 
 #### 6. Explicación y Resolución del Problema 6: Compilador Soberano Mathesis MTHC v1.4 y Semántica Fail-Fast en Silicio
@@ -1830,3 +1828,26 @@ Por consiguiente $E_{t+1} = \tfrac{5}{8}E_t^3 + \tfrac{15}{64}E_t^4 + \tfrac{9}{
 - **Suite Red-Team `test_option_y_redteam.py` (Exit Code 0):** `stiefel_hardened 10/10` (`0` warnings), `runtime_verifier 24/24`, `mathesis_contracts_lean4` (`lean_verified=true`, `6/6` hostiles bloqueados), `einsof3_v7_option_y 500/64` (`overlap=0`, `kernels_smoke_ok=3`). *(Los artefactos descargados en `kaggle_einsof3_outputs/option_y_v9/*` conservan `sha16=25a20807deaa7c41` por trazabilidad de corrida.)*
 - **Pipeline permanente DOCX/PDF (`E:\SUITE\tools\build_docx_suite.py`):** preprocesador endurecido para convertir etiquetas de ecuación en display math únicamente fuera de prosa y bloques de código, asegurando fórmulas OMML nativas y cero delimitadores crudos en el texto renderizado.
 - **GitHub CI (`AGT1973/polydim-suite`):** run más reciente `51658814734` (`fix(pptx5-v4)`) completado con conclusión `success`.
+
+---
+
+## Anexo Unificado de Teoría y Práctica — Síntesis de las 11 Piezas Endurecidas (`911455d`)
+
+Tras once rondas independientes de auditoría adversarial multi-modelo (`1_einsof` a `11_suite_1clic`), pruebas Red Team y consolidación inter-pieza, todos los invariantes matemáticos, criptográficos, de sistemas y de verificación quedan aplicados de forma unificada en el repositorio (CI `7/7` en verde tanto en `AGT1973/POLYDIM_EinSof` run `52417057436` como en `AGT1973/polydim-suite` run `52417053324` sobre `911455d`: Ubuntu/Windows Py 3.11–3.12, macOS 15 Intel Py 3.12, Docker ASan/UBSan + `memfd_create` y Lean 4 `polydim/Core.lean`):
+
+1. **Retículo AST Zero-Trust de 2 Niveles (`audit_zero_trust_ast.py`, Piezas 1–11):** cero carpetas excluidas.
+   - **Tier-0 Air-Gapped Core (5 módulos núcleo):** `mthc.py`, `einsof_mvm_lab/mathesis_duck_vm.py`, `pmtp/pmtp_stiefel.py`, `pmtp/pmtp_procrustes.py`, `pmtp/pmtp_admissibility.py` — `0` red/HTTP, `0` `subprocess`, `0` ejecución dinámica.
+   - **Tier-1 Capability-Bounded Perimeter (124 archivos `.py` activos):** incluye `setup_einsof.py`, `setup_mathesis.py`, los `6` servidores `mcp_servers/*.py` y `24` utilidades `tools/*.py` — `0` `eval`/`exec`/`compile`/`os.system`/`popen`/`shell=True`/evasión vía `getattr` o `sys.modules`.
+2. **Integridad Numérica y Geométrica sin Relajación Oculta (`pmtp/pmtp_stiefel.py`, `pmtp/pmtp_admissibility.py`, Piezas 2–4):**
+   - `ASSERT_STIEFEL` y los reportes de retracción polar miden la norma de Frobenius cruda $\|X^\top X - I_k\|_F$ (`math.fsum`), sin dividir silenciosamente por $k$.
+   - **Distancia de Grassmann de Doble Rama Björck–Golub (CGS2):** reemplaza $\sqrt{1-\sigma^2}$ por $\arccos(\sigma_i(A^\top B))$ cuando $\sigma_i < \sqrt{2}/2$ y $\arcsin(\sigma_j(R_2))$ sobre el complemento ortogonal re-ortogonalizado en dos pasadas $R_1 = B - A(A^\top B)$, $R_2 = R_1 - A(A^\top R_1)$ cuando $\sigma_i \ge \sqrt{2}/2$, evitando pérdida de precisión $\sqrt{\varepsilon}$.
+   - **Compuerta Gate 3 No-Tautológica (`Procrustes` Inter-Modelo):** prohíbe evaluar `cond(W*)` sobre $W^\star = U V^\top \in O(k)$ (siempre `1.0` incluso en ruido); audita la covarianza cruzada centrada en *train* $C = X_{\text{train},c}^\top Y_{\text{train},c}$, exige que el residuo *held-out* OOF supere el piso nulo empírico por permutación de filas, bloquea la corrección quiral $SO(k)$ ante degeneración $\sigma_{k-1} \approx \sigma_k$ y reporta fuga al núcleo $\eta_{\ker}$ cuando $d_{\text{in}} > d_{\text{out}}$.
+   - **Posicionamiento SOTA:** PMTP se posiciona como protocolo de **transporte autenticado y admisibilidad geométrica (Gates 1–2)**; reclamar superioridad semántica frente a colaboración latente entrenada (**LatentMAS**, ICML 2026; **Interlat**, ACL 2026) exige ablación Gate 3 reproducible multi-agente.
+3. **IPC en Memoria Compartida Crash-Safe y Libre de TOCTOU (`pmtp/pmtp_shm_bus.py`, `pmtp/pmtp_types.py`, Piezas 4, 7–8):**
+   - ABI binaria unificada de 64B (`magic=0x504D5450`, `version=1`, `SipHash-2-4` MAC-64). `read_dlpack` es *zero-copy* bajo *lease* activo de solo lectura; `read_snapshot_private_verified` se documenta como *copia privada libre de TOCTOU* (cero serialización, no *zero-copy*).
+   - **Leases Binarios con `CRC32`** y bloqueos de rango de bytes del kernel (`msvcrt.locking` / `fcntl.flock`), reemplazando reescrituras JSON.
+   - **Identidad de Proceso de Handle Único:** en Windows un único `HANDLE` (`SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION`) verifica `WaitForSingleObject(h, 0) == WAIT_TIMEOUT` + `GetProcessTimes` `CreationTime` (y `ExitTime == 0` bajo `ERROR_ACCESS_DENIED`, eliminando el falso positivo `STILL_ACTIVE == 259`); en Linux `/proc/<pid>/stat` (no zombie + `starttime`); en Darwin `/bin/ps lstart` en UTC + estado.
+4. **Perímetro HTTP e Instaladores *Fail-Closed* (`setup_einsof.py`, `setup_mathesis.py`, `einsof_mvm_lab/ollama_client.py`, `talos_tap/_security.py`, `mcp_servers/polydim_einsof_mcp.py`, Piezas 3, 6, 8, 11):**
+   - Deshabilita desvío por proxies (`ProxyHandler({})` en *loopback*/LAN), bloquea redirecciones HTTP 3xx (SSRF), rechaza esquemas distintos de `http`/`https` y credenciales embebidas, acota lecturas HTTP, soporta `--offline` *fail-closed*, excluye `.` (CWD) en la resolución `PATHEXT` de Windows, asegura salida compatible con `cp1252` y reemplaza `assert` de seguridad por `RuntimeError` para resistir `python -O`.
+5. **PostgreSQL 16 + `pgvector` + GraphRAG Atómico (`tools/`, Piezas 9–10):**
+   - Transacciones atómicas con `SAVEPOINT`, `LIKE ... ESCAPE`, *embedder* real obligatorio (sin vectores sintéticos hash disfrazados), escalado Neumaier `max_abs` (`(x / max_abs) / scaled_norm`), guarda `isfinite` + desempate total por `doc_id` en `fuse_rrf`, manejo del *cut-locus* geodésico, distinción FP64 (`:.17g`) vs. almacenamiento FP32 en PG16 y filtros anti-Base64 para nodos `VARCHAR(512)`.

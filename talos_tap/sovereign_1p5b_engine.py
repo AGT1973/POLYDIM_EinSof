@@ -146,14 +146,24 @@ _LEX_FAILED = re.compile(
 
 
 def post_ollama(ollama_url: str, path: str, payload: Dict[str, Any], timeout_s: float = 120.0) -> Dict[str, Any]:
+    from talos_tap._security import MAX_HTTP_RESPONSE_BYTES, build_no_redirect_opener, _parse_origin
+
+    scheme, host, port, _ = _parse_origin(ollama_url, allow_root_path=True)
+    if not path.startswith("/"):
+        raise ValueError(f"Ollama path must start with '/': {path!r}")
+    base = f"{scheme}://{host}" if (scheme == "http" and port == 80) or (scheme == "https" and port == 443) else f"{scheme}://{host}:{port}"
     req = urllib.request.Request(
-        f"{ollama_url.rstrip('/')}{path}",
+        f"{base}{path}",
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-        return json.loads(resp.read().decode("utf-8", errors="replace"))
+    opener = build_no_redirect_opener()
+    with opener.open(req, timeout=timeout_s) as resp:
+        data = resp.read(MAX_HTTP_RESPONSE_BYTES + 1)
+        if len(data) > MAX_HTTP_RESPONSE_BYTES:
+            raise ValueError(f"Ollama HTTP response exceeded {MAX_HTTP_RESPONSE_BYTES} bytes")
+        return json.loads(data.decode("utf-8", errors="replace"))
 
 
 def chat_ollama(

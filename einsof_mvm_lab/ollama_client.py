@@ -28,6 +28,27 @@ DEFAULT_ENDPOINTS = (
 )
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Fail-closed redirect blocker preventing SSRF bounce from local/LAN endpoints."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        raise ValueError(f"HTTP redirect blocked (status={code})")
+
+
+_MAX_OLLAMA_RESPONSE_BYTES = 16 * 1024 * 1024
+_SAFE_OLLAMA_OPENER = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}),
+    _NoRedirectHandler(),
+)
+
+
+def _read_bounded(resp: Any, limit: int = _MAX_OLLAMA_RESPONSE_BYTES) -> bytes:
+    data = resp.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"Ollama HTTP response exceeded {limit} bytes")
+    return data
+
+
 def _validate_http_endpoint(ep: str) -> str:
     if not isinstance(ep, str) or not ep.strip():
         raise ValueError(f"Invalid empty Ollama endpoint: {ep!r}")
@@ -35,6 +56,10 @@ def _validate_http_endpoint(ep: str) -> str:
     parsed = urllib.parse.urlparse(clean)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise ValueError(f"Ollama endpoint must use http:// or https:// with explicit host, got {ep!r}")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("Ollama endpoint must not embed userinfo credentials")
+    if parsed.query or parsed.fragment:
+        raise ValueError("Ollama endpoint must not include query or fragment")
     return clean
 
 
@@ -71,7 +96,7 @@ class OllamaClusterClient:
         for ep in self.endpoints:
             try:
                 req = urllib.request.Request(f"{ep}/api/tags", method="GET")
-                with urllib.request.urlopen(req, timeout=4.0) as resp:
+                with _SAFE_OLLAMA_OPENER.open(req, timeout=4.0) as resp:
                     if resp.status == 200:
                         return ep
             except Exception:
@@ -83,8 +108,8 @@ class OllamaClusterClient:
         for ep in self._ordered_candidates():
             try:
                 req = urllib.request.Request(f"{ep}/api/tags", method="GET")
-                with urllib.request.urlopen(req, timeout=10.0) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
+                with _SAFE_OLLAMA_OPENER.open(req, timeout=10.0) as resp:
+                    data = json.loads(_read_bounded(resp).decode("utf-8"))
                 self.active_endpoint = ep
                 return [m["name"] for m in data.get("models", []) if m.get("name")]
             except Exception as exc:
@@ -136,8 +161,8 @@ class OllamaClusterClient:
                 method="POST",
             )
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
-                    raw = json.loads(resp.read().decode("utf-8"))
+                with _SAFE_OLLAMA_OPENER.open(req, timeout=self.timeout_s) as resp:
+                    raw = json.loads(_read_bounded(resp).decode("utf-8"))
                 self.active_endpoint = ep
                 dt_ms = (time.perf_counter() - t0) * 1000.0
                 p_tok = int(raw.get("prompt_eval_count", 0))
@@ -181,8 +206,8 @@ class OllamaClusterClient:
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with urllib.request.urlopen(req_new, timeout=90.0) as resp:
-                    raw = json.loads(resp.read().decode("utf-8"))
+                with _SAFE_OLLAMA_OPENER.open(req_new, timeout=90.0) as resp:
+                    raw = json.loads(_read_bounded(resp).decode("utf-8"))
                 embs = raw.get("embeddings")
                 if isinstance(embs, list) and embs:
                     vec = np.asarray(embs[0], dtype=np.float64)
@@ -207,8 +232,8 @@ class OllamaClusterClient:
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with urllib.request.urlopen(req_old, timeout=90.0) as resp:
-                    raw = json.loads(resp.read().decode("utf-8"))
+                with _SAFE_OLLAMA_OPENER.open(req_old, timeout=90.0) as resp:
+                    raw = json.loads(_read_bounded(resp).decode("utf-8"))
                 vec = np.asarray(raw["embedding"], dtype=np.float64)
                 if vec.size == 0 or not np.all(np.isfinite(vec)):
                     raise ValueError("Invalid or non-finite embedding returned by Ollama /api/embeddings")
