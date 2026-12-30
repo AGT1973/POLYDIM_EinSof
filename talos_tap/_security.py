@@ -68,6 +68,171 @@ def build_no_redirect_opener() -> urllib.request.OpenerDirector:
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirectHandler())
 
 
+def _is_local_or_lan_host(host: str) -> bool:
+    h = (host or "").strip().lower().strip("[]")
+    if h in ("localhost", "ip6-localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(h)
+        return bool(ip.is_loopback or ip.is_private)
+    except ValueError:
+        return False
+
+
+def validate_http_url(
+    raw_url: str,
+    *,
+    allowed_schemes: Tuple[str, ...] = ("http", "https"),
+    reject_forbidden_ips: bool = True,
+) -> Tuple[str, str, int]:
+    """Validate scheme allowlist, reject userinfo/controls, and optionally block forbidden IPs."""
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        raise ValueError("URL must be a non-empty string")
+    cleaned = raw_url.strip()
+    if any(ord(ch) < 32 for ch in cleaned):
+        raise ValueError("URL contains control characters")
+    parts = urlsplit(cleaned)
+    scheme = parts.scheme.lower()
+    if scheme not in allowed_schemes:
+        raise ValueError(f"Disallowed URL scheme: {scheme!r}; allowed={allowed_schemes}")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError("URL userinfo credentials are not allowed")
+    host = (parts.hostname or "").strip().lower()
+    if not host:
+        raise ValueError("URL missing hostname")
+    try:
+        port = parts.port if parts.port is not None else _default_port(scheme)
+    except ValueError as exc:
+        raise ValueError(f"Invalid URL port: {exc}") from exc
+    if not (1 <= port <= 65535):
+        raise ValueError(f"URL port out of range: {port}")
+    if reject_forbidden_ips:
+        _check_host_ips(host, port)
+    return scheme, host, port
+
+
+_SENSITIVE_REDIRECT_HEADERS = ("authorization", "cookie", "proxy-authorization")
+
+
+class SafeCrossHostRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Redirect handler allowing bounded redirects while stripping credentials cross-origin or on downgrade."""
+
+    def __init__(
+        self,
+        *,
+        max_redirects: int = 5,
+        allowed_schemes: Tuple[str, ...] = ("https",),
+        reject_forbidden_ips: bool = True,
+    ) -> None:
+        super().__init__()
+        self.max_redirects = max_redirects
+        self.allowed_schemes = allowed_schemes
+        self.reject_forbidden_ips = reject_forbidden_ips
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        redirects_seen = int(getattr(req, "_safe_redirect_count", 0)) + 1
+        if redirects_seen > self.max_redirects:
+            raise ValueError(f"Too many HTTP redirects (>{self.max_redirects})")
+        old_scheme, old_host, old_port = validate_http_url(
+            req.full_url,
+            allowed_schemes=("http", "https"),
+            reject_forbidden_ips=False,
+        )
+        new_scheme, new_host, new_port = validate_http_url(
+            newurl,
+            allowed_schemes=self.allowed_schemes,
+            reject_forbidden_ips=self.reject_forbidden_ips,
+        )
+        if old_scheme == "https" and new_scheme != "https":
+            raise ValueError("HTTP redirect scheme downgrade (https -> http) blocked")
+        new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is None:
+            return None
+        new_req._safe_redirect_count = redirects_seen  # type: ignore[attr-defined]
+        cross_origin = (new_scheme, new_host, new_port) != (old_scheme, old_host, old_port)
+        if cross_origin or (old_scheme == "https" and new_scheme != "https"):
+            for hdr_dict in (new_req.headers, new_req.unredirected_hdrs):
+                for key in list(hdr_dict.keys()):
+                    if key.lower() in _SENSITIVE_REDIRECT_HEADERS:
+                        del hdr_dict[key]
+        return new_req
+
+
+def safe_http_open(
+    req: urllib.request.Request,
+    *,
+    timeout: float = 30.0,
+    allow_redirects: bool = False,
+    allowed_schemes: Tuple[str, ...] = ("http", "https"),
+    max_redirects: int = 5,
+    respect_env_proxy_for_external: bool = True,
+):
+    """Open an HTTP(S) request with scheme/userinfo checks, loopback proxy bypass, and safe redirect handling."""
+    scheme, host, _port = validate_http_url(req.full_url, allowed_schemes=allowed_schemes)
+    handlers: List[Any] = []
+    if _is_local_or_lan_host(host) or not respect_env_proxy_for_external:
+        handlers.append(urllib.request.ProxyHandler({}))
+    if allow_redirects:
+        handlers.append(
+            SafeCrossHostRedirectHandler(
+                max_redirects=max_redirects,
+                allowed_schemes=("https",) if scheme == "https" else allowed_schemes,
+            )
+        )
+    else:
+        handlers.append(NoRedirectHandler())
+    opener = urllib.request.build_opener(*handlers)
+    return opener.open(req, timeout=timeout)
+
+
+def download_file_atomic(
+    req: urllib.request.Request,
+    dest: Path,
+    *,
+    timeout: float = 60.0,
+    max_bytes: int = 64 * 1024 * 1024 * 1024,
+    allowed_schemes: Tuple[str, ...] = ("https",),
+    max_redirects: int = 5,
+    chunk_size: int = 1024 * 1024,
+) -> int:
+    """Stream an external download safely to a same-directory temp file and atomically replace ``dest``."""
+    import tempfile
+
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=str(dest.parent))
+    tmp_path = Path(tmp_name)
+    total = 0
+    try:
+        with os.fdopen(fd, "wb") as fout:
+            with safe_http_open(
+                req,
+                timeout=timeout,
+                allow_redirects=True,
+                allowed_schemes=allowed_schemes,
+                max_redirects=max_redirects,
+                respect_env_proxy_for_external=True,
+            ) as resp:
+                while True:
+                    chunk = resp.read(chunk_size)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError(f"Download exceeded max_bytes limit ({max_bytes})")
+                    fout.write(chunk)
+            fout.flush()
+            os.fsync(fout.fileno())
+        os.replace(tmp_path, dest)
+        return total
+    except Exception:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 def _default_port(scheme: str) -> int:
     if scheme == "http":
         return 80

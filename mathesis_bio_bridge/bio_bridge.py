@@ -172,7 +172,7 @@ class MathesisBioBridge:
         if res.available:
             with tempfile.TemporaryDirectory(prefix="fqc_") as tmp:
                 cmd = build_os_command(res, ["--extract", "-o", tmp, str(fpath)], path_arg_indices=[2, 3])
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+                proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
                 if proc.returncode != 0:
                     return BioBridgeReceipt(
                         tool="fastqc",
@@ -379,7 +379,7 @@ class MathesisBioBridge:
             ["-query", qpath, "-subject", spath, "-evalue", str(evalue_max), "-outfmt", "6"],
             path_arg_indices=[1, 3],
         )
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
         if proc.returncode != 0:
             return BioBridgeReceipt(
                 tool=program,
@@ -491,7 +491,7 @@ class MathesisBioBridge:
                 [str(script_path), str(cpath), str(dpath), design, str(out_res), str(out_vst)],
                 path_arg_indices=[0, 1, 2, 4, 5],
             )
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+            proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
             if proc.returncode != 0 or not out_vst.exists():
                 return BioBridgeReceipt(
                     tool="deseq2",
@@ -541,7 +541,7 @@ class MathesisBioBridge:
             target=self.profile.mathesis_target,
             compile_only=False,
         )
-        proc = subprocess.run([str(bin_path)], capture_output=True, text=True, timeout=15)
+        proc = subprocess.run([str(bin_path)], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
         return int(proc.returncode)
 
     def close(self) -> None:

@@ -571,3 +571,42 @@ class PmtpStiefelAdapter:
         if hmac.compare_digest(actual, expected_sig):
             return True, "VERIFIED_BIT_EXACT_COPY"
         return False, "BIT_INTEGRITY_OR_CHANNEL_MISMATCH"
+
+
+def unit_sphere_retract(
+    vec: Any,
+    allow_zero_fallback: bool = False,
+    fallback_seed: int = 2027,
+) -> Tuple[np.ndarray, float]:
+    """Canonical FP64 unit-sphere retraction S^{D-1} without overflow/underflow or O(D) Python list spikes.
+
+    Uses max_abs pre-scaling and block-compensated ``_chunked_fsum_sq`` so extreme scales
+    (1e200, 1e-200, subnormals 1e-320) and large dimensions (D >= 1e7) avoid intermediate
+    overflow/underflow and ``.tolist()`` memory spikes. Fails closed on empty, NaN/Inf,
+    or zero inputs unless ``allow_zero_fallback=True``.
+    """
+    arr = np.asarray(vec, dtype=np.float64).ravel()
+    if arr.size == 0:
+        raise ValueError("El vector no puede estar vacío.")
+    if not bool(np.all(np.isfinite(arr))):
+        raise ValueError("El vector contiene NaN o Inf (rechazado por Gate Stiefel).")
+    m = float(np.max(np.abs(arr)))
+    if m == 0.0:
+        if not allow_zero_fallback:
+            raise ValueError("Vector nulo (max_abs == 0.0) rechazado por invariante S^{D-1}.")
+        rng = np.random.default_rng(fallback_seed)
+        arr = rng.standard_normal(arr.size)
+        m = float(np.max(np.abs(arr)))
+    scaled = arr / m
+    if not bool(np.all(np.isfinite(scaled))):
+        raise ValueError("Escalado max_abs produjo valores no finitos (subnormal/overflow).")
+    sn = math.sqrt(max(0.0, _chunked_fsum_sq(scaled)))
+    if not math.isfinite(sn) or sn <= 0.0:
+        raise ValueError("Norma escalada inválida (rechazada por Gate Stiefel).")
+    unit = (scaled / sn).astype(np.float64)
+    if not bool(np.all(np.isfinite(unit))):
+        raise ValueError("Vector unitario no finito (rechazado por Gate Stiefel).")
+    unit_norm = math.sqrt(max(0.0, _chunked_fsum_sq(unit)))
+    defect = abs(unit_norm - 1.0)
+    return unit, float(defect)
+

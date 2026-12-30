@@ -66,6 +66,7 @@ def render_dart_graphic(
     exe = dart_bin or shutil.which("dart") or r"C:\tools\dart-sdk\bin\dart.EXE"
     proc = subprocess.run(
         [exe, "run", DART_RENDERER_SCRIPT, spec_path, html_path],
+        stdin=subprocess.DEVNULL,
         capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     if proc.returncode != 0:
@@ -112,8 +113,10 @@ def verbalize_with_exact_reinjection(
                 data=payload,
                 headers={"Content-Type": "application/json"},
             )
-            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            from talos_tap._security import read_bounded_bytes, safe_http_open
+
+            with safe_http_open(req, timeout=timeout_s, allow_redirects=False, respect_env_proxy_for_external=True) as resp:
+                data = json.loads(read_bounded_bytes(resp, max_bytes=4 * 1024 * 1024).decode("utf-8"))
                 raw_candidate = (data.get("response") or "").strip()
                 eval_count = int(data.get("eval_count") or 0)
                 eval_duration_ms = round((data.get("eval_duration") or 0) / 1e6, 3)

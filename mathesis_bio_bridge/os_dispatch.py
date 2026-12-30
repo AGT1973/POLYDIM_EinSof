@@ -85,6 +85,7 @@ def _probe_wsl2_distros() -> Tuple[bool, Tuple[str, ...]]:
     try:
         proc = subprocess.run(
             [wsl_exe, "--list", "--quiet"],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=5,
         )
@@ -107,6 +108,7 @@ def _which_in_wsl(binary: str) -> Optional[str]:
     try:
         proc = subprocess.run(
             [wsl_exe, "which", binary],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=5,

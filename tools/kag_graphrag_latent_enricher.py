@@ -123,31 +123,10 @@ KAG_CAUSAL_ANCHORS: List[Tuple[str, Tuple[str, ...], str, str]] = [
 
 
 def _exact_unit_retract(v: np.ndarray, allow_zero_fallback: bool = False, fallback_seed: int = 2027) -> Tuple[np.ndarray, float]:
-    """Normaliza un vector FP64 a S^{D-1} con escalado max_abs sin remultiplicar + fsum; fail-closed ante NaN/Inf/cero."""
-    arr = np.asarray(v, dtype=np.float64).ravel()
-    if arr.size == 0:
-        raise ValueError("El vector no puede estar vacío.")
-    if not np.all(np.isfinite(arr)):
-        raise ValueError("El vector contiene NaN o Inf (rechazado por Gate Stiefel).")
-    m = float(np.max(np.abs(arr)))
-    if m == 0.0:
-        if not allow_zero_fallback:
-            raise ValueError("Vector nulo (max_abs == 0.0) rechazado por invariante S^{D-1}.")
-        rng = np.random.default_rng(fallback_seed)
-        arr = rng.standard_normal(arr.size)
-        m = float(np.max(np.abs(arr)))
-    scaled = arr / m
-    if not np.all(np.isfinite(scaled)):
-        raise ValueError("Escalado max_abs produjo valores no finitos (subnormal/overflow).")
-    sn = math.sqrt(max(0.0, math.fsum((scaled * scaled).tolist())))
-    if not math.isfinite(sn) or sn <= 0.0:
-        raise ValueError("Norma escalada inválida (rechazada por Gate Stiefel).")
-    unit = (scaled / sn).astype(np.float64)
-    if not np.all(np.isfinite(unit)):
-        raise ValueError("Vector unitario no finito (rechazado por Gate Stiefel).")
-    unit_norm = math.sqrt(max(0.0, math.fsum((unit * unit).tolist())))
-    defect = abs(unit_norm - 1.0)
-    return unit, float(defect)
+    """Delega en la retracción esférica canónica `pmtp.pmtp_stiefel.unit_sphere_retract` (sin `.tolist()`)."""
+    from pmtp.pmtp_stiefel import unit_sphere_retract
+
+    return unit_sphere_retract(v, allow_zero_fallback=allow_zero_fallback, fallback_seed=fallback_seed)
 
 
 _FEAT_PROJ_CACHE: Dict[Tuple[str, int], Tuple[Tuple[int, int, int, int], Tuple[float, float, float, float]]] = {}

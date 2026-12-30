@@ -97,22 +97,10 @@ class HardwareRetrievalProfile:
 
 
 def _neumaier_unit_sphere(vec: Sequence[float]) -> np.ndarray:
-    """Proyecta un vector FP64 sobre S^{D-1} sin overflow/underflow usando (x/max_abs)/scaled_norm + fsum."""
-    arr = np.asarray(vec, dtype=np.float64).ravel()
-    if arr.size == 0:
-        raise ValueError("El vector de consulta no puede estar vacío.")
-    if not np.all(np.isfinite(arr)):
-        raise ValueError("El vector de consulta contiene NaN o Inf.")
-    max_abs = float(np.max(np.abs(arr)))
-    if max_abs <= 0.0:
-        raise ValueError("Vector nulo (norma 0) rechazado por invariante S^{D-1}.")
-    scaled = arr / max_abs
-    scaled_norm = math.sqrt(math.fsum((scaled * scaled).tolist()))
-    if not math.isfinite(scaled_norm) or scaled_norm <= 0.0:
-        raise ValueError("Vector degenerado: norma escalada inválida.")
-    unit = scaled / scaled_norm
-    if not np.all(np.isfinite(unit)):
-        raise ValueError("Resultado no finito tras normalización S^{D-1}.")
+    """Delega en la retracción esférica canónica `pmtp.pmtp_stiefel.unit_sphere_retract` (sin `.tolist()`)."""
+    from pmtp.pmtp_stiefel import unit_sphere_retract
+
+    unit, _defect = unit_sphere_retract(vec, allow_zero_fallback=False)
     return unit
 
 

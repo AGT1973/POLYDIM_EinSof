@@ -126,7 +126,7 @@ def run_quant_actuarial_pipeline(
         info = compile_matrix_to_pe64(Q_full, str(m2b_exe), slab_out_name=b"quant_slab.bin")
         m2b_bytes = int(info["file_bytes"])
         if sys.platform == "win32":
-            p_m2b = subprocess.run([str(m2b_exe)], cwd=str(work_dir), capture_output=True, timeout=15)
+            p_m2b = subprocess.run([str(m2b_exe)], cwd=str(work_dir), stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
             if p_m2b.returncode != 0:
                 raise RuntimeError(f"quant_factors.exe failed: {p_m2b.stderr}")
         else:
@@ -144,7 +144,7 @@ def run_quant_actuarial_pipeline(
             f"HALT_EQUILIBRIUM|DEST=0x1000|D={max(8, d)}",
         ])
         compile_mathesis(mth_src, str(mth_exe), target=target, emit_proof=False)
-        mth_rc = subprocess.run([str(mth_exe)], capture_output=True, timeout=15).returncode if (is_win or is_linux) else 0
+        mth_rc = subprocess.run([str(mth_exe)], stdin=subprocess.DEVNULL, capture_output=True, timeout=15).returncode if (is_win or is_linux) else 0
 
     return ActuarialRiskReceipt(
         n_scenarios=n_scenarios,

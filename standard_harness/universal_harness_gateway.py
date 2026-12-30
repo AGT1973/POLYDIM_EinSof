@@ -335,11 +335,20 @@ class UniversalHarnessGateway:
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=self.config.request_timeout_s) as resp:
-                raw = resp.read().decode("utf-8", errors="replace")
+            from talos_tap._security import read_bounded_bytes, safe_http_open
+
+            with safe_http_open(
+                req,
+                timeout=self.config.request_timeout_s,
+                allow_redirects=False,
+                respect_env_proxy_for_external=True,
+            ) as resp:
+                raw = read_bounded_bytes(resp, max_bytes=16 * 1024 * 1024).decode("utf-8", errors="replace")
                 return resp.status, json.loads(raw) if raw else {}
         except urllib.error.HTTPError as err:
-            raw = err.read().decode("utf-8", errors="replace")
+            from talos_tap._security import read_bounded_error
+
+            raw = read_bounded_error(err)
             try:
                 parsed = json.loads(raw)
             except Exception:

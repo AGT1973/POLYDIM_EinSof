@@ -94,7 +94,7 @@ def _detect_ram_bytes() -> int:
     sys_name = platform.system()
     if sys_name == "Darwin":
         try:
-            out = subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True, timeout=3)
+            out = subprocess.check_output(["sysctl", "-n", "hw.memsize"], stdin=subprocess.DEVNULL, text=True, timeout=3)
             return int(out.strip())
         except Exception:
             pass
@@ -139,6 +139,7 @@ def _detect_nvidia_vram_gb() -> float:
     try:
         out = subprocess.check_output(
             ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            stdin=subprocess.DEVNULL,
             text=True,
             timeout=4,
             stderr=subprocess.DEVNULL,
@@ -325,9 +326,16 @@ def probe_tcp_port(host: str, port: int, timeout: float = 1.5) -> Tuple[bool, fl
 def probe_ollama_models(base_url: str, timeout: float = 2.0) -> Tuple[bool, List[str]]:
     url = f"{base_url.rstrip('/')}/api/tags"
     try:
+        from talos_tap._security import read_bounded_bytes, safe_http_open
+
         req = urllib.request.Request(url, headers={"Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        with safe_http_open(
+            req,
+            timeout=timeout,
+            allow_redirects=False,
+            respect_env_proxy_for_external=False,
+        ) as resp:
+            data = json.loads(read_bounded_bytes(resp, max_bytes=4 * 1024 * 1024).decode("utf-8"))
             return True, [m.get("name", "") for m in data.get("models", []) if m.get("name")]
     except Exception:
         return False, []
@@ -546,15 +554,24 @@ def download_hf_artifacts(
         headers = {"Accept": "application/json", "User-Agent": f"polydim-server/{__version__}"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
+        from talos_tap._security import download_file_atomic, read_bounded_bytes, safe_http_open
+
         req = urllib.request.Request(api_url, headers=headers)
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            meta = json.loads(resp.read().decode("utf-8"))
+        with safe_http_open(
+            req,
+            timeout=15,
+            allow_redirects=True,
+            allowed_schemes=("https",),
+            respect_env_proxy_for_external=True,
+        ) as resp:
+            meta = json.loads(read_bounded_bytes(resp, max_bytes=16 * 1024 * 1024).decode("utf-8"))
         siblings = [s.get("rfilename", "") for s in meta.get("siblings", []) if s.get("rfilename")]
         import fnmatch
         matched = [
             fname for fname in siblings
             if any(fnmatch.fnmatch(fname, pat) for pat in patterns)
         ]
+        max_hf_bytes = int(os.environ.get("POLYDIM_HF_MAX_BYTES", str(64 * 1024 * 1024 * 1024)))
         for fname in matched:
             dest = _resolve_safe_hf_dest(out_dir, fname)
             file_url = f"https://huggingface.co/{repo_id}/resolve/main/{urllib.parse.quote(fname, safe='/')}"
@@ -562,8 +579,14 @@ def download_hf_artifacts(
             for attempt in range(3):
                 try:
                     freq = urllib.request.Request(file_url, headers=headers)
-                    with urllib.request.urlopen(freq, timeout=60) as fresp, open(dest, "wb") as fout:
-                        shutil.copyfileobj(fresp, fout)
+                    download_file_atomic(
+                        freq,
+                        dest,
+                        timeout=60,
+                        max_bytes=max_hf_bytes,
+                        allowed_schemes=("https",),
+                        max_redirects=5,
+                    )
                     downloaded_files.append(str(dest))
                     break
                 except urllib.error.HTTPError as exc:
@@ -601,7 +624,7 @@ def pull_ollama_gguf_models(models: List[str], dry_run: bool = False) -> List[Di
         if not ollama_bin:
             results.append({"model": m, "status": "SKIPPED_NO_OLLAMA_BINARY"})
             continue
-        proc = subprocess.run([ollama_bin, "pull", m], capture_output=True, text=True)
+        proc = subprocess.run([ollama_bin, "pull", m], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
         results.append({
             "model": m,
             "status": "PULLED_OK" if proc.returncode == 0 else "PULL_FAILED",

@@ -163,8 +163,10 @@ class EinsofStudentClient:
     def _check_ollama(self, host: str = "http://127.0.0.1:11434") -> bool:
         """Verifica si Ollama está respondiendo en local."""
         try:
+            from talos_tap._security import safe_http_open
+
             req = urllib.request.Request(f"{host}/api/tags", headers={"User-Agent": "EinsofStudentBridge"})
-            with urllib.request.urlopen(req, timeout=1.5) as resp:
+            with safe_http_open(req, timeout=1.5, allow_redirects=False, respect_env_proxy_for_external=False) as resp:
                 return resp.status == 200
         except Exception:
             return False
@@ -261,8 +263,10 @@ class EinsofStudentClient:
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            from talos_tap._security import read_bounded_bytes, safe_http_open
+
+            with safe_http_open(req, timeout=60, allow_redirects=False, respect_env_proxy_for_external=False) as resp:
+                data = json.loads(read_bounded_bytes(resp, max_bytes=8 * 1024 * 1024).decode("utf-8"))
                 text = data.get("message", {}).get("content", "")
                 return {"text": text, "model": mdl, "tokens_used": data.get("eval_count", 0)}
 
@@ -299,8 +303,10 @@ class EinsofStudentClient:
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        from talos_tap._security import read_bounded_bytes, safe_http_open
+
+        with safe_http_open(req, timeout=30, allow_redirects=False, respect_env_proxy_for_external=True) as resp:
+            data = json.loads(read_bounded_bytes(resp, max_bytes=8 * 1024 * 1024).decode("utf-8"))
             choice = data["choices"][0]["message"]["content"]
             usage = data.get("usage", {})
             return {

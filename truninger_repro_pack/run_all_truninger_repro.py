@@ -321,7 +321,7 @@ def run_item_4_mathesis_vs_numpy(out_dir: Path) -> Dict[str, Any]:
     exit_codes: List[int] = []
     for _ in range(15):
         t0 = time.perf_counter()
-        p = subprocess.run([str(bin_path)], capture_output=True, timeout=15)
+        p = subprocess.run([str(bin_path)], stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
         mth_times_ms.append((time.perf_counter() - t0) * 1000.0)
         exit_codes.append(p.returncode)
 
@@ -334,7 +334,7 @@ def run_item_4_mathesis_vs_numpy(out_dir: Path) -> Dict[str, Any]:
     np_times_ms: List[float] = []
     for _ in range(15):
         t0 = time.perf_counter()
-        p = subprocess.run([sys.executable, "-c", py_one_liner], capture_output=True, timeout=30)
+        p = subprocess.run([sys.executable, "-c", py_one_liner], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
         np_times_ms.append((time.perf_counter() - t0) * 1000.0)
         if p.returncode != 0:
             raise RuntimeError(f"NumPy baseline failed: {p.stderr.decode('utf-8', 'replace')}")

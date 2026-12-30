@@ -63,6 +63,7 @@ def log_event(fh, exp: str, record: Dict[str, Any]) -> None:
 def run_dart_raw(spec_path: str, out_html: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [DART_EXE, "run", DART_RENDERER_SCRIPT, spec_path, out_html],
+        stdin=subprocess.DEVNULL,
         capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
 

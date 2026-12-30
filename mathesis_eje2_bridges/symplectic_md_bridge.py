@@ -102,7 +102,7 @@ def run_symplectic_velocity_verlet(
         target = "win64" if is_win else "linux64"
         exe = work_dir / ("md_symplectic_step.exe" if is_win else "md_symplectic_step")
         compile_mathesis(mth_src, str(exe), target=target, emit_proof=False)
-        mth_rc = subprocess.run([str(exe)], capture_output=True, timeout=15).returncode if (is_win or is_linux) else 0
+        mth_rc = subprocess.run([str(exe)], stdin=subprocess.DEVNULL, capture_output=True, timeout=15).returncode if (is_win or is_linux) else 0
 
     return SymplecticMdResult(
         steps=steps,

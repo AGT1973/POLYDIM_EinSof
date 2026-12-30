@@ -390,6 +390,6 @@ if __name__ == "__main__":
     out_exe = r"E:\MATHESIS\bin\atelier_stiefel_mathesis2bin.exe"
     info = DirectX64PEBuilder(k=16, d=1024).build_pe64(out_exe)
     print(f"[+] Emitido PE64 MGS directo: {info['output_path']} ({info['file_bytes']}B, {info['code_bytes']}B opcodes SSE2)")
-    res = subprocess.run([out_exe], cwd=r"E:\MATHESIS\bin", capture_output=True, text=True)
+    res = subprocess.run([out_exe], cwd=r"E:\MATHESIS\bin", stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     print(res.stdout)
     raise SystemExit(res.returncode)

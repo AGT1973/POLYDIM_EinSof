@@ -102,6 +102,7 @@ def main() -> None:
         dart_exe = shutil.which("dart") or r"C:\tools\dart-sdk\bin\dart.EXE"
         bad_proc = subprocess.run(
             [dart_exe, "run", DART_RENDERER_SCRIPT, bad_spec_path, os.path.join(out_dir, "rt2_never.html")],
+            stdin=subprocess.DEVNULL,
             capture_output=True, text=True,
         )
         red_team["rt2_dart_reject_rc"] = bad_proc.returncode

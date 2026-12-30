@@ -27,7 +27,7 @@ try:  # [API_USAGE_LEDGER] registro real de uso de API keys -> PG16 api_usage_le
                 _l_sys.path.insert(0, _l_dir)
             break
     import api_usage_ledger as _l_ledger
-    _l_ledger.install()
+    _l_ledger.install(caller="sabios_dispatcher.py")
 except Exception:
     pass
 import argparse
@@ -37,6 +37,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import sys
 import time
 import urllib.error
@@ -101,15 +102,15 @@ PROVIDER_KEY_POOLS = {
     # Free-Tier ($0 USD)
     "groq": [f"Groq_Pool_{i:02d}" for i in range(1, 11)] + [f"Groq_Pool{i}" for i in range(1, 8)],
     "sambanova": [f"SambaNova_Pool_{i:02d}" for i in range(1, 11)],
-    "gemini_free": ["Gemini_Studio_Pool1", "Gemini_Studio_Pool2"],
+    "gemini_free": [],  # Deshabilitado 2026-12-30 (api_tos_circuit_breaker_and_cdp_guard.md §1: sin rotación multi-proyecto free-tier)
     "openrouter_free": ["openrouter_api_key", "OpenRouter_Ariel_Master", "OpenRouter"],
     # Paid SOTA (Bloqueadas salvo --paid)
     "bailian": ["ALIBABA_TOKEN_PLAN_ESSENTIAL", "Alibaba_Bailian_Pro", "alibaba_bailian_pro_key", "Alibaba_Bailian_Flash"],
     "kimi": ["Kimi_Moonshot_Paid_MS", "kimi_api_key", "Kimi_Moonshot_Pool1", "Kimi_Moonshot_Pool2"],
     "kimi_paid": ["Kimi_Moonshot_Paid_MS"],
     "claude": ["Claude_Pool2", "Claude_Pool3", "Claude_Pool5", "Claude_Pool6", "Claude_Pool7"],
-    "gemini": ["Gemini_Principal", "Gemini_Backup", "Gemini_Studio_Pool1", "Gemini_Studio_Pool2"],
-    "gemini_paid": ["Gemini_Paid_20USD"],
+    "gemini": ["Gemini_AIStudio_agt1973_BILLED"],
+    "gemini_paid": ["Gemini_AIStudio_agt1973_BILLED"],
     "zhipu_paid": ["Zhipu_Zai_Paid"],
     "openai": ["OpenAI_Direct_Paid_30USD", "openai_api_key"],
     "openrouter": ["openrouter_api_key", "OpenRouter_Ariel_Master", "OpenRouter"],
@@ -188,9 +189,7 @@ def load_vault_secrets():
         env_map = {
             "GROQ_API_KEY": "Groq_Pool_01",
             "SAMBANOVA_API_KEY": "SambaNova_Pool_01",
-            "GEMINI_API_KEY": "Gemini_Studio_Pool1",
-            "GEMINI_PAID_20USD_API_KEY": "Gemini_Paid_20USD",
-            "GOOGLE_API_KEY": "Gemini_Principal",
+            "GEMINI_API_KEY": "Gemini_AIStudio_agt1973_BILLED",
             "ZHIPU_API_KEY": "Zhipu_Zai_Paid",
             "ZAI_API_KEY": "Zhipu_Zai_Paid",
             "OPENAI_API_KEY": "OpenAI_Direct_Paid_30USD",
@@ -231,7 +230,81 @@ def _load_carousel_cooldowns():
         return {}
 
 
-def _mark_carousel_cooldown(hub, key_value, reason):
+PERMANENT_QUARANTINE_SECONDS = 315360000  # 10 anos: fail-closed ante HTTP 401/403 hasta revision humana
+
+
+def _quarantine_key_pg16(hub, key_alias, key_value, http_code, err_body=""):
+    """Circuit breaker fail-closed (HTTP 401/403): mueve la key a api_keys_quarantined sin exponer secretos."""
+    if not key_value:
+        return False
+    key_clean = str(key_value).strip()
+    key_fp = "fp:" + hashlib.sha256(key_clean.encode("utf-8")).hexdigest()[:12]
+    key_tail = (".." + key_clean[-4:]) if len(key_clean) >= 4 else ""
+    node = socket.gethostname() or "unknown"
+    now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        conn = get_db_connection()
+        if conn is None:
+            return False
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                UPDATE active_vault
+                SET category = 'api_keys_quarantined', updated_at = NOW()
+                WHERE category = 'api_keys'
+                  AND trim(value) = %s
+                  AND NOT EXISTS (
+                      SELECT 1 FROM active_vault v2
+                      WHERE v2.category = 'api_keys_quarantined' AND v2.key_name = active_vault.key_name
+                  )
+                RETURNING key_name
+                """,
+                (key_clean,),
+            )
+            moved = [r[0] for r in cur.fetchall()]
+            cur.execute(
+                "SELECT value FROM active_vault WHERE category = 'reference_data' AND key_name = 'API_CIRCUIT_BREAKER_QUARANTINE_LOG'"
+            )
+            row = cur.fetchone()
+            events = []
+            if row and row[0]:
+                try:
+                    loaded = json.loads(row[0])
+                    if isinstance(loaded, list):
+                        events = loaded
+                except Exception:
+                    events = []
+            events.append({
+                "ts_utc": now_iso,
+                "node": node,
+                "hub": hub,
+                "key_alias": str(key_alias),
+                "key_fp": key_fp,
+                "key_tail": key_tail,
+                "http_code": int(http_code),
+                "moved_vault_names": moved,
+                "reason": str(err_body or f"HTTP {http_code}")[:120],
+            })
+            events = events[-200:]
+            cur.execute(
+                """
+                INSERT INTO active_vault (category, key_name, value, updated_at)
+                VALUES ('reference_data', 'API_CIRCUIT_BREAKER_QUARANTINE_LOG', %s, NOW())
+                ON CONFLICT (category, key_name) DO UPDATE
+                SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (json.dumps(events, ensure_ascii=False),),
+            )
+            conn.commit()
+            return True
+        finally:
+            conn.close()
+    except Exception:
+        return False
+
+
+def _mark_carousel_cooldown(hub, key_value, reason, permanent=False, cooldown_seconds=None):
     try:
         data = _load_carousel_cooldowns()
         now = int(time.time())
@@ -246,6 +319,12 @@ def _mark_carousel_cooldown(hub, key_value, reason):
                     entry["is_active"] = False
                     entry["ultimo_motivo_paro"] = reason[:120]
                     entry["veces_agotada"] = entry.get("veces_agotada", 0) + 1
+                    if permanent:
+                        entry["tiempo_recarga_segundos"] = PERMANENT_QUARANTINE_SECONDS
+                        entry["quarantined_permanent"] = True
+                    elif cooldown_seconds is not None:
+                        prev_cd = int(entry.get("tiempo_recarga_segundos") or 0)
+                        entry["tiempo_recarga_segundos"] = max(prev_cd, int(cooldown_seconds))
                     updated = True
                     break
         if updated:
@@ -256,16 +335,21 @@ def _mark_carousel_cooldown(hub, key_value, reason):
 
 
 def resolve_candidate_keys(hub, vault):
-    """Devuelve lista ordenada de claves no enfriadas para el hub (vault + fallback carousel)."""
+    """Devuelve lista ordenada de claves no enfriadas para el hub (excluye permanentemente cuarentenadas 401/403)."""
     carousel_all = _load_carousel_cooldowns()
     carousel_hub = hub[:-5] if hub.endswith("_free") else hub
     cooldowns = carousel_all.get(hub, []) or carousel_all.get(carousel_hub, [])
     now = int(time.time())
     blocked = set()
+    perm_blocked = set()
     for e in cooldowns:
         consumed = e.get("fecha_consumo")
         rec = e.get("tiempo_recarga_segundos", 3600)
-        if consumed and now < consumed + rec:
+        is_perm = bool(e.get("quarantined_permanent")) or rec >= 86400 * 30
+        if is_perm:
+            perm_blocked.add(e.get("api_key"))
+            blocked.add(e.get("api_key"))
+        elif consumed and now < consumed + rec:
             blocked.add(e.get("api_key"))
 
     candidates = []
@@ -275,7 +359,7 @@ def resolve_candidate_keys(hub, vault):
         if val and val not in blocked and val not in seen:
             candidates.append((kname, val))
             seen.add(val)
-    # Siempre encadenar todas las keys activas del carrusel para rotacion completa ante 429/401
+    # Siempre encadenar todas las keys activas del carrusel para rotacion completa ante 429 (nunca 401/403 cuarentenadas)
     for idx, e in enumerate(cooldowns):
         cval = str(e.get("api_key") or "").strip()
         if cval and cval not in blocked and cval not in seen:
@@ -285,7 +369,7 @@ def resolve_candidate_keys(hub, vault):
     if not candidates:
         for kname in PROVIDER_KEY_POOLS.get(hub, []):
             val = vault.get(kname)
-            if val and val not in seen:
+            if val and val not in perm_blocked and val not in seen:
                 candidates.append((kname, val))
                 seen.add(val)
     return candidates
@@ -365,11 +449,16 @@ def _discover_live_model(kind, hub, base_url, key, failed_model, extra_headers=N
         return None
 
 
+BILLING_402_COOLDOWN_SECONDS = 86400  # 24h fail-closed cooldown para HTTP 402 (sin creditos)
+BILLING_402_MAX_ATTEMPTS = 2
+
+
 def _call_with_rotation(hub, candidates, request_fn, label, model, discover_fn=None):
-    """Ejecuta una llamada HTTP rotando claves ante 401/403/429 y auto-descubriendo ante 404."""
+    """Ejecuta una llamada HTTP rotando claves ante 429, cuarentenando 401/403, enfriando 24h ante 402 (fail-closed) y auto-descubriendo ante 404."""
     t0 = time.time()
     last_err = "Sin claves configuradas en active_vault"
     tried_404_discovery = False
+    billing_402_hits = 0
     for kname, key in candidates[:5]:
         try:
             text = request_fn(key, model)
@@ -407,7 +496,22 @@ def _call_with_rotation(hub, candidates, request_fn, label, model, discover_fn=N
                             last_err = f"HTTP {e.code} -> auto-discovery {alt_model} fail ({kname}): {e2}"
                 break
             err_low = err_body.lower()
-            should_rotate = e.code in (401, 402, 403, 429) or (
+            if e.code in (401, 403):
+                _quarantine_key_pg16(hub, kname, key, e.code, err_body)
+                _mark_carousel_cooldown(hub, key, f"HTTP {e.code} QUARANTINED", permanent=True)
+                continue
+            if e.code == 402:
+                billing_402_hits += 1
+                _mark_carousel_cooldown(
+                    hub,
+                    key,
+                    "HTTP 402 BILLING_EXHAUSTED",
+                    cooldown_seconds=BILLING_402_COOLDOWN_SECONDS,
+                )
+                if billing_402_hits >= BILLING_402_MAX_ATTEMPTS:
+                    break
+                continue
+            should_rotate = e.code == 429 or (
                 e.code == 400 and any(w in err_low for w in ("credit", "balance", "billing", "quota"))
             )
             if should_rotate:

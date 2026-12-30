@@ -164,7 +164,7 @@ def publish_se3_pose_zero_copy(
         exe = work_dir / ("se3_pose_verify.exe" if is_win else "se3_pose_verify")
         meta = compile_mathesis(mth_src, str(exe), target=target, emit_proof=True, verify_lean=verify_lean)
         lean_ok = bool(meta.get("lean_verified", False))
-        rc = subprocess.run([str(exe)], capture_output=True, timeout=15).returncode if (is_win or is_linux) else 0
+        rc = subprocess.run([str(exe)], stdin=subprocess.DEVNULL, capture_output=True, timeout=15).returncode if (is_win or is_linux) else 0
 
     return T_rec, Se3RelayReceipt(
         slab_descriptor=desc,

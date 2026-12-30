@@ -37,8 +37,19 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import psycopg2
 
-DEFAULT_BRAIN_ROOT = Path(r"C:\Users\eluithi\.gemini\antigravity\brain")
-DEFAULT_ARCHIVE_ROOT = Path(r"E:\_HISTORICO\BRAIN_ARCHIVE_7D")
+def _resolve_default_archive_root() -> Path:
+    env_override = os.environ.get("POLYDIM_ARCHIVE_ROOT", "").strip()
+    if env_override:
+        return Path(env_override)
+    if os.name == "nt":
+        win_root = Path("E:/_HISTORICO/BRAIN_ARCHIVE_7D")
+        if Path("E:/").exists():
+            return win_root
+    return Path.home() / "_HISTORICO" / "BRAIN_ARCHIVE_7D"
+
+
+DEFAULT_BRAIN_ROOT = Path(os.environ.get("POLYDIM_BRAIN_ROOT", "").strip() or (Path.home() / ".gemini" / "antigravity" / "brain"))
+DEFAULT_ARCHIVE_ROOT = _resolve_default_archive_root()
 
 DB_HOST = os.environ.get("PGHOST", "localhost")
 DB_PORT = int(os.environ.get("PGPORT", "5432"))
