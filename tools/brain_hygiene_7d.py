@@ -35,7 +35,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-import psycopg2
 
 def _resolve_default_archive_root() -> Path:
     env_override = os.environ.get("POLYDIM_ARCHIVE_ROOT", "").strip()
@@ -137,6 +136,8 @@ def _try_aladin_embed_768(text: str) -> Optional[List[float]]:
 
 
 def _pg_connect():
+    import psycopg2
+
     kwargs: Dict[str, Any] = {
         "dbname": "polydim_vec_db",
         "host": DB_HOST,
