@@ -11,6 +11,7 @@
  *   4. Acumulador compensado de Neumaier con deriva relativa <= 10^-15.
  */
 
+#define _DEFAULT_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>

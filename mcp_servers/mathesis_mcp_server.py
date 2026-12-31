@@ -133,7 +133,10 @@ def atomic_write_bytes(target_path: Path, data: bytes) -> None:
 
 def exact_compensated_sum(arr: np.ndarray) -> float:
     """[PERF-01] Acumulador compensado exacto en C (math.fsum / Shewchuk-Neumaier)."""
-    return math.fsum(np.asarray(arr, dtype=np.float64).ravel().tolist())
+    arr_fp64 = np.asarray(arr, dtype=np.float64)
+    if not np.all(np.isfinite(arr_fp64)):
+        raise ValueError("Non-finite input (NaN/Inf) detected in exact_compensated_sum")
+    return math.fsum(arr_fp64.ravel().tolist())
 
 
 def stiefel_polar_retraction_order4(A: np.ndarray) -> tuple[np.ndarray, float]:
