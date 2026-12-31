@@ -728,6 +728,12 @@ def derive_pmtp_key16(key_raw: bytes) -> bytes:
     return hashlib.sha256(key_raw).digest()[:16]
 
 
+def _resolve_siphash_manifest_path(base_dir: str) -> str:
+    import os
+    override = os.environ.get("PMTP_SIPHASH_MANIFEST_PATH", "").strip()
+    return override if override else os.path.join(base_dir, "atelier_siphash_manifest.json")
+
+
 def _verify_native_manifest_sha256(candidate: str, filename: str, base_dir: str) -> bool:
     """Verifica el SHA-256 de una biblioteca nativa contra atelier_siphash_manifest.json (H-05)."""
     import hashlib
@@ -735,7 +741,7 @@ def _verify_native_manifest_sha256(candidate: str, filename: str, base_dir: str)
     import os
     import warnings
 
-    manifest_path = os.path.join(base_dir, "atelier_siphash_manifest.json")
+    manifest_path = _resolve_siphash_manifest_path(base_dir)
     if not os.path.exists(manifest_path):
         warnings.warn(
             f"Manifesto SHA-256 ausente ({manifest_path}); se rechaza carga FFI de {filename}.",
@@ -786,7 +792,7 @@ def _load_native_siphash():
                 from pmtp.native_loader import load_verified_cdll
                 lib = load_verified_cdll(
                     candidate,
-                    manifest_path=os.path.join(base_dir, "atelier_siphash_manifest.json"),
+                    manifest_path=_resolve_siphash_manifest_path(base_dir),
                     strict=True,
                 )
                 fn_checked = getattr(lib, "pmtp_siphash24_u64_checked", None)
